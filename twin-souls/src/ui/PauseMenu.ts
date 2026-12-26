@@ -165,10 +165,10 @@ export class PauseMenu {
   }
   /** Shown where the unfinished chapter stops. */
   partEnd(): Promise<void> {
-    const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll'].includes(x.id));
+    const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll', 'west_watch', 'nameless', 'army', 'vanguard'].includes(x.id));
     const hidden = MOUNTAIN_FINDS.filter((f) => d.flags[f]).length;
-    return new Promise((r) => this.show('ending', el('h1', { text: 'To be continued' }), el('p', { class: 'sub', text: `Chapter Two: ${MOUNTAIN_TITLE}. This part ends at the calling of the roll. What lies beneath Cairnhold comes next.` }), el('ul', { class: 'deeds' }, ...here.map((x) => el('li', { text: x.text }))),
-      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${hidden} of ${MOUNTAIN_FINDS.length} pieces of hidden gear found.` }), this.item('Keep exploring', () => { this.close(); r(); })));
+    return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter Two' }), el('p', { class: 'sub', text: `${MOUNTAIN_TITLE}: what the mountain will remember` }), el('ul', { class: 'deeds' }, ...here.map((x) => el('li', { text: x.text }))),
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${hidden} of ${MOUNTAIN_FINDS.length} pieces of hidden gear found.` }), this.item('Keep exploring the mountain', () => { this.close(); r(); })));
   }
   /** The end of Chapter One, which leads straight on. Returns what the player chose to do. */
   ending(): Promise<Onward> {

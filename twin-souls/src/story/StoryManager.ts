@@ -16,6 +16,7 @@ import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
 import type { Onward } from '../ui/PauseMenu';
+import { Finale, MARCHERS } from './Finale';
 import { WARD } from '../world/CairnholdShape';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
@@ -33,15 +34,20 @@ export class StoryManager {
   patrols: Patrol[] = [];
   private obeliskTimer = 0;
   private corinTalked = false;
-  constructor(private readonly game: Game) {}
+  private readonly finale: Finale;
+  constructor(private readonly game: Game) { this.finale = new Finale(game, this); }
 
   // --- Setting the scene from the story flags ------------------------------
 
-  private person(look: LookId, x: number, y: number, z: number, yaw: number): Actor {
+  person(look: LookId, x: number, y: number, z: number, yaw: number): Actor {
     const g = this.game, body = createCharacter(g.scene, g.world.materials, look), model = look === 'spearman' ? giveSpear(body, g.scene, g.world.materials) : body;
     g.world.atmosphere.castShadow(model.root.getChildMeshes());
     return new Actor(model, x, y, z, yaw);
   }
+  /** Takes someone out of the world for good. */
+  drop(a: Actor): void { const i = this.people.findIndex((p) => p.actor === a); if (i >= 0) { this.people.splice(i, 1); this.remove(a); } }
+  /** Before a great scene, so that nobody wanders into it. */
+  clearPatrols(): void { this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); this.patrols = []; }
   private remove(a: Actor): void { this.game.world.atmosphere.removeCasters(a.model.root.getChildMeshes()); a.model.dispose(); }
 
   /** What can be used and set off in this chapter. */
@@ -53,9 +59,10 @@ export class StoryManager {
     this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
     this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
     if (this.game.chapter === 2) {
-      this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) });
-      for (const r of RESIDENTS) this.people.push({ id: r.id, name: r.name, talk: r.id, actor: this.person(r.look, ...r.at) });
-      this.settle(); this.placePatrols(MOUNTAIN_PATROLS); return;
+      const gone = this.game.state.has('chapter_two_complete') ? MARCHERS : [];
+      if (!gone.includes('kerrow')) this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) });
+      for (const r of RESIDENTS) if (!gone.includes(r.id)) this.people.push({ id: r.id, name: r.name, talk: r.id, actor: this.person(r.look, ...r.at) });
+      this.settle(); this.finale.populate(); this.placePatrols(MOUNTAIN_PATROLS); return;
     }
     const s = this.game.state, done = s.has('chapter_complete');
     this.people.push({ id: 'maren', name: 'Maren', talk: 'maren', actor: this.person('maren', 42.3, 0.06, 19.2, Math.PI) });
@@ -87,12 +94,12 @@ export class StoryManager {
   }
   /** Adds or removes people after a choice, without disturbing anyone else. */
   refresh(): void {
-    if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     const s = this.game.state;
+    for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
+    if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
     if (s.has('tam_safe') && !s.has('chapter_complete')) this.people.find((p) => p.id === 'tam')?.actor.place(...TAM_SAFE);
-    for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
   }
   private addWren(inSquare: boolean): void { this.people.push({ id: 'wren', name: 'Wren', talk: 'wren', actor: inSquare ? this.person('wren', 2.9, 0, 3.0, -2.2) : this.person('wren', -41, 0.06, -19.4, 0) }); }
   private addCompanion(): void {
@@ -257,6 +264,11 @@ export class StoryManager {
       set_out: () => { void this.onward(() => g.menu.setOut()); },
       towers_meet: () => { void this.towersMeet(); },
       roll_call: () => { void this.rollCall(); },
+      go_down: () => this.finale.goDown(), go_up: () => this.finale.goUp(), enter_hall: () => this.finale.enterHall(), leave_hall: () => this.finale.leaveHall(),
+      west_watch: () => { void this.finale.westWatch(); },
+      first_rank: () => { void this.finale.firstRank(); },
+      offer: () => { void this.finale.offer(); },
+      finale: () => { void this.finale.run(); },
       mountain_arrival: () => { void this.mountainArrival(); },
     };
     if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
@@ -289,11 +301,11 @@ export class StoryManager {
   }
 
   /** Story fights must be won to go on, so defeat offers another attempt with potions and health restored. */
-  private async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}, ideal?: { x: number; z: number }): Promise<Outcome> {
+  async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}, ideal?: { x: number; z: number }, ally?: { name: string; power: number }): Promise<Outcome> {
     const g = this.game, potions = g.inventory.count('potion'), at = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.yaw };
     for (;;) {
       prepare();
-      const outcome = await g.fight({ enemies, actors, rule: rule(), ideal });
+      const outcome = await g.fight({ enemies, actors, rule: rule(), ideal, ally });
       if (outcome !== 'defeat') return outcome;
       await g.menu.defeat(true);
       const missing = potions - g.inventory.count('potion'); if (missing > 0) g.inventory.add('potion', missing);
@@ -438,12 +450,12 @@ export class StoryManager {
     });
     g.save();
   }
-  /** The nightly roll. It is as far as the chapter has been built. */
+  /** The nightly roll, and what answers it from below. */
   private async rollCall(): Promise<void> {
     const g = this.game, kerrow = this.people.find((p) => p.id === 'kerrow')!.actor;
     await g.playScene(async () => {
       await g.fade(async () => { g.player.place(1000.4, WARD.y, 112.4, 2.2); g.focusOn(kerrow); }); g.audio.play('bell');
-      await g.dialogue.run('roll_call'); g.camera.bump(0.2); g.save(); await g.menu.partEnd();
+      await g.dialogue.run('roll_call'); g.audio.play('stone'); g.camera.bump(0.2); g.hud.think('Stone, moving on stone. Behind the granary. Something down there has opened a door.');
     });
     g.save();
   }

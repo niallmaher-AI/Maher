@@ -34,6 +34,8 @@ const SUNLIGHT = { village: new Color3(1, 0.60, 0.33), mountain: new Color3(0.86
 export type Climate = keyof typeof SUNLIGHT;
 const POOL = 4;
 
+/** Flakes begun each second on the mountain. */
+const SNOW = 150;
 export class Atmosphere {
   readonly sun: DirectionalLight;
   readonly sources: LightSource[] = [];
@@ -97,7 +99,7 @@ export class Atmosphere {
     p.particleTexture = this.puffTexture(); p.emitter = this.follow as unknown as AbstractMesh;
     p.minEmitBox = new Vector3(-16, 1, -16); p.maxEmitBox = new Vector3(16, 10, 16);
     p.color1 = new Color4(0.86, 0.9, 1, 0.85); p.color2 = new Color4(0.7, 0.76, 0.9, 0.7); p.colorDead = new Color4(0.7, 0.76, 0.9, 0);
-    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = 150; p.updateSpeed = 1 / 60;
+    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = SNOW; p.updateSpeed = 1 / 60;
     p.direction1 = new Vector3(0.6, -1.3, -0.3); p.direction2 = new Vector3(1.7, -0.8, 0.6); p.gravity = Vector3.Zero(); p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     return p;
   }
@@ -277,6 +279,7 @@ export class Atmosphere {
     const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9);
     if (Math.abs(target - this.depth) > 0.001) this.setDepth(this.depth + (target - this.depth) * Math.min(1, dt * 4));
     this.follow.position.set(x, y, z);
+    if (this.snow) this.snow.emitRate = target > 0 ? 0 : SNOW; // None falls indoors
 
     for (const s of this.smokes) {
       const near = y > -3 && Math.hypot(s.x - x, s.z - z) < 75, running = s.system.isStarted() && !s.system.isStopping();

@@ -43,6 +43,7 @@ import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade } from './Chapters';
 import { Clock } from './Clock';
 import { Gamepad } from './Gamepad';
+import { isBelow, regionAt } from '../world/VaultShape';
 import { GameState, newGame, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
@@ -136,6 +137,7 @@ export class Game {
       if (flag === 'wren_freed' || flag === 'patrol_dismissed' || flag === 'tam_safe') this.refreshPeople = true;
     };
     this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else { this.input.unlock(); this.build.close(); } };
+    this.quests.region = () => (this.chapter === 2 ? regionAt(this.player.x, this.player.y) : 'above');
     this.consequences.onNotice = (text, kind) => this.hud.notice(text, kind);
     this.consequences.onRun = (action) => this.story.run(action);
     this.quests.onSideStory = (title, finished) => this.hud.notice(finished ? `Side story finished: ${title}` : `Side story: ${title}. See your inventory ({inventory})`);
@@ -219,7 +221,7 @@ export class Game {
   async fight(o: FightOptions): Promise<Outcome> {
     this.life.clearTheWay();
     const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
-    const outcome = await this.stage.run({ ...o, ally: companion }); this.state.mode = 'dialogue'; return outcome;
+    const outcome = await this.stage.run({ ...o, ally: o.ally ?? companion }); this.state.mode = 'dialogue'; return outcome;
   }
   rewards(enemies: string[]): void {
     const xp = enemies.reduce((n, e) => n + ENEMIES[e].xp, 0), gold = enemies.reduce((n, e) => n + ENEMIES[e].gold, 0);
@@ -310,7 +312,7 @@ export class Game {
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
     this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(this.chapter, this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter, this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

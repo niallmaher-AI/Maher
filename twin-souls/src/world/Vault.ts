@@ -40,8 +40,14 @@ const glow = (b: Builder, x: number, y: number, z: number, strength = 6, range =
 /** One of the dead who has stood so long that the stone has taken him. */
 function stander(b: Builder, x: number, z: number, ry: number): void {
   const k = b.between(0.75, 1.05), h = b.between(0.94, 1.06), c = Math.sin(ry), s = Math.cos(ry);
-  b.cylinder('ancient', x, 0, z, 0.5, 1.0 * h, { sides: 9, top: 0.72, tint: cold(k), rough: 0.03 }); b.cylinder('ancient', x, 0.98 * h, z, 0.4, 0.5 * h, { sides: 9, top: 1.2, tint: cold(k), rough: 0.03 });
-  b.ball('ancient', x, 1.46 * h, z, 0.52, 0.2, 0.4, { ry, tint: cold(k) }); b.ball('ancient', x + c * 0.03, 1.56 * h, z + s * 0.03, 0.25, 0.32, 0.27, { ry, tint: cold(k * 1.1) });
+  const stone = { ry, tint: cold(k * 1.5), rough: 0.02 }, at = (side: number, ahead: number) => [x + s * side + c * ahead, z - c * side + s * ahead] as const;
+  // Legs, a long mail coat, shoulders, and arms that end where the hands rest on the hilt of a sword.
+  for (const side of [-1, 1]) { const [lx, lz] = at(side * 0.12, 0); b.cylinder('ancient', lx, 0, lz, 0.2, 0.55 * h, { ...stone, sides: 7 }); }
+  b.cylinder('ancient', x, 0.45 * h, z, 0.5, 0.6 * h, { ...stone, sides: 10, top: 0.72 }); b.ball('ancient', x, 1.0 * h, z, 0.46, 0.72 * h, 0.32, stone); b.ball('ancient', x, 1.33 * h, z, 0.62, 0.24, 0.3, stone);
+  const [hx, hz] = at(0, 0.27); for (const side of [-1, 1]) { const [ax, az] = at(side * 0.28, 0), [ex, ez] = at(side * 0.33, 0.06); b.beam('ancient', [ax, 1.36 * h, az], [ex, 1.05 * h, ez], 0.13, { tint: stone.tint }); b.beam('ancient', [ex, 1.05 * h, ez], [hx, 0.98 * h, hz], 0.1, { tint: stone.tint }); }
+  b.box('black', hx, 0, hz, 0.09, 0.95 * h, 0.03, { ry }); b.box('black', hx, 0.86 * h, hz, 0.3, 0.04, 0.05, { ry });
+  // A bowed head in a pointed helmet.
+  const [nx, nz] = at(0, 0.05); b.ball('ancient', nx, 1.56 * h, nz, 0.23, 0.3, 0.26, stone); b.cylinder('ancient', nx, 1.6 * h, nz, 0.29, 0.22, { ...stone, sides: 9, top: 0.15 });
 }
 
 function landing(b: Builder): void {
@@ -54,14 +60,14 @@ function muster(b: Builder): void {
   for (const s of [-1, 1]) for (const z of [18, 26]) { b.solid('ancient', 1100 + s * 6.4, 0, z, 1.1, 6, 1.1, { tint: cold(1.25), tile: 2 }); b.box('ancient', 1100 + s * 6.4, 0, z, 1.5, 0.4, 1.5, { tint: cold(1.4) }); }
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) stander(b, 1100 + s * 8.2, 16 + i * 2.3, -s * Math.PI / 2);
   for (const s of [-1, 1]) b.blocker(1100 + s * 8.3, 0, 22, 1.2, 2, 14); rubble(b, 1106.4, 28.4, 0.8, 0, true, 'ancient');
-  brazier(b, 1093.4, 28.2); brazier(b, 1106.6, 15.8); glow(b, 1100, 4.4, 22); b.finish('vault-muster', true);
+  brazier(b, 1093.4, 28.2); brazier(b, 1106.6, 15.8); glow(b, 1100, 4.4, 22); for (const s of [-1, 1]) glow(b, 1100 + s * 6.5, 2.6, 22, 5, 9); b.finish('vault-muster', true);
 }
 
 function niches(b: Builder): void {
   // Rows of upright niches, most of them still full.
   for (let z = 37.5; z < 57; z += 1.9) for (const s of [-1, 1]) {
     if (s < 0 && z > 42.5) continue; const x = 1100 + s * 11.6;
-    b.box('black', x + s * 0.3, 0, z, 0.2, 2.3, 1.2); b.box('ancient', x, 0, z + 0.86, 0.7, 2.7, 0.35, { tint: cold(1.3) }); b.box('ancient', x, 2.4, z, 0.7, 0.35, 1.5, { tint: cold(1.3) }); if (b.random() < 0.72) stander(b, x + s * 0.05, z, -s * Math.PI / 2);
+    b.box('black', x + s * 0.3, 0, z, 0.2, 2.3, 1.2); b.box('ancient', x, 0, z + 0.86, 0.7, 2.7, 0.35, { tint: cold(1.3) }); b.box('ancient', x, 2.4, z, 0.7, 0.35, 1.5, { tint: cold(1.3) }); if (b.random() < 0.72 && !(s > 0 && Math.abs(z - 48.9) < 0.1)) stander(b, x + s * 0.05, z, -s * Math.PI / 2);
   }
   b.blocker(1111.6, 0, 47, 0.9, 2.7, 22); b.blocker(1088.4, 0, 40, 0.9, 2.7, 6);
   // The gallery, where whoever counted them used to stand.
@@ -81,7 +87,7 @@ function lastMuster(b: Builder): void {
   for (let r = 0; r < 3; r++) b.cylinder('ancient', 1100, 0, 78, 14 - r * 4.4, 0.02 + r * 0.012, { sides: 40, tint: cold(1.15 + r * 0.25) });
   // The second inscription, over the place where he stood.
   b.box('ancient', 1100, 0, 91.7, 5.2, 4.6, 0.5, { tint: cold(1.7) }); for (let i = 0; i < 5; i++) b.box('black', 1100, 3.7 - i * 0.42, 91.44, i === 4 ? 1.5 : 3.8, 0.12, 0.03); b.box('ancient', 1100, 0.9, 91.42, 4, 0.9, 0.06, { tint: cold(0.9), rough: 0.05 }); b.ball('cloth', 1101.7, 1.7, 91.4, 0.26, 0.26, 0.08, { tint: [0.6, 0.03, 0.03] });
-  for (const [x, z] of [[1091, 72], [1109, 72], [1091, 84], [1109, 84]]) brazier(b, x, z, 0, 1.05); glow(b, 1100, 7, 78, 9, 20); glow(b, 1100, 4, 89, 5, 10); b.finish('vault-last', true);
+  for (const [x, z] of [[1091, 72], [1109, 72], [1091, 84], [1109, 84]]) brazier(b, x, z, 0, 1.05); glow(b, 1100, 7, 78, 9, 20); for (const s of [-1, 1]) glow(b, 1100 + s * 10.5, 3, 78, 6, 13); glow(b, 1100, 4, 89, 5, 10); b.finish('vault-last', true);
 }
 
 /** Warm, orderly and well lit: the only room on the mountain that has been kept for a guest. */

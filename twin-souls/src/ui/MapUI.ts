@@ -5,14 +5,17 @@ import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { GATE, halfWidth, LEDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CAIRNHOLD } from '../world/CairnholdShape';
+import { HALL, HALL_X, regionAt, VAULT } from '../world/VaultShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
-type Level = 'surface' | 'under' | 'mountain';
+type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
   surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
+  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' },
 };
+const SHEET_OF = { above: 'mountain', vault: 'vault', hall: 'hall' } as const;
 const CELL = 8;
 /** The same yellow star as on the compass: where the story goes next. */
 function star(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
@@ -35,7 +38,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 2 ? 'mountain' : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -44,12 +47,12 @@ export class MapUI {
     for (const place of this.places(level)) if (!data.discovered.includes(place.id) && Math.hypot(place.x - p.x, place.z - p.z) < place.radius) { data.discovered.push(place.id); this.game.hud.notice(`Discovered: ${place.name}`); }
   }
 
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'mountain' ? MOUNTAIN_PLACES : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
-    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', mountain = this.level === 'mountain', { scale, x: ox, z: oz, name } = SHEETS[this.level];
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', mountain = this.level === 'mountain', deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
     this.title.textContent = name;
-    this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
+    this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && !deep && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
     const X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
     c.fillStyle = '#c9b48a'; c.fillRect(0, 0, W, H);
     const seen = new Set(data.explored), known = (x: number, z: number) => seen.has(`${this.level}:${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`);
@@ -58,6 +61,7 @@ export class MapUI {
     c.clip(); c.fillStyle = '#dccba3'; c.fillRect(0, 0, W, H);
     c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
     if (mountain) this.drawPass(c, X, Y, scale);
+    else if (deep) for (const r of [...deep].sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)) { c.fillStyle = '#9a8fa8'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); }
     else if (!under) {
       c.lineCap = 'round';
       for (const [x1, z1, x2, z2, w] of ROADS) { c.strokeStyle = '#b79c6c'; c.lineWidth = w * scale; c.beginPath(); c.moveTo(X(x1), Y(z1)); c.lineTo(X(x2), Y(z2)); c.stroke(); }
@@ -75,10 +79,10 @@ export class MapUI {
     c.textAlign = 'center'; c.font = '600 21px "EB Garamond", serif';
     const label = (text: string, x: number, z: number, colour = '#26190f') => { c.lineWidth = 5; c.strokeStyle = 'rgba(222,206,168,.9)'; c.strokeText(text, X(x), Y(z)); c.fillStyle = colour; c.fillText(text, X(x), Y(z)); };
     for (const place of this.places(this.level)) if (data.discovered.includes(place.id)) { c.fillStyle = '#7a1f12'; c.beginPath(); c.arc(X(place.x), Y(place.z), 5, 0, 7); c.fill(); label(place.name, place.x, place.z + (under ? 1.4 : 2.6)); }
-    if (!mountain && this.game.state.has('hatch_open')) { if (known(-29, 4) || !under) label('Tunnel entrance', -29, under ? 3 : -4, '#7a1f12'); }
-    if (!mountain && this.game.state.has('altar_open')) label('Tunnel entrance', 0, under ? 51 : 43.5, '#7a1f12');
-    const t = this.game.quests.target; if (t && (t[1] < -3) === under) star(c, X(t[0]), Y(t[2]), 17);
-    if ((p.y < -3) === under) { c.save(); c.translate(X(p.x), Y(p.z)); c.rotate(p.yaw); c.fillStyle = '#12304f'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -15); c.lineTo(10, 11); c.lineTo(0, 5); c.lineTo(-10, 11); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+    if (!mountain && !deep && this.game.state.has('hatch_open')) { if (known(-29, 4) || !under) label('Tunnel entrance', -29, under ? 3 : -4, '#7a1f12'); }
+    if (!mountain && !deep && this.game.state.has('altar_open')) label('Tunnel entrance', 0, under ? 51 : 43.5, '#7a1f12');
+    const t = this.game.quests.target; if (t && (deep ? true : (t[1] < -3) === under)) star(c, X(t[0]), Y(t[2]), 17);
+    if (deep || (p.y < -3) === under) { c.save(); c.translate(X(p.x), Y(p.z)); c.rotate(p.yaw); c.fillStyle = '#12304f'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -15); c.lineTo(10, 11); c.lineTo(0, 5); c.lineTo(-10, 11); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     c.font = '700 26px "Cinzel", serif'; c.fillStyle = '#26190f'; c.fillText('N', W - 48, 62); c.beginPath(); c.moveTo(W - 48, 72); c.lineTo(W - 56, 98); c.lineTo(W - 40, 98); c.fill();
   }
 

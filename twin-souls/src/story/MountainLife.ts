@@ -5,6 +5,7 @@ import { PIECES } from '../data/buildables';
 import type { Game } from '../game/Game';
 import type { LightSource } from '../world/Atmosphere';
 import { CAIRNHOLD, twinsJoined } from '../world/CairnholdShape';
+import { isBelow } from '../world/VaultShape';
 import { GATE, PASS, RAVINE, roadHeight, roadX } from '../world/MountainShape';
 
 const RANKS = 14, SPACING = 1.9;
@@ -55,13 +56,13 @@ export class MountainLife {
 
   /** The wind in the gorge is too strong to dash through. Otherwise the leap would make the bridge pointless. */
   get dashBlocked(): boolean {
-    const { player: p, world } = this.game; if (!this.here || p.z < RAVINE.south - 3 || p.z > RAVINE.north + 1) return false;
+    const { player: p, world } = this.game; if (!this.here || isBelow(p.y) || p.z < RAVINE.south - 3 || p.z > RAVINE.north + 1) return false;
     return !p.grounded || world.collision.groundAt(p.x, p.z + (p.z < 6 ? 3 : -3), p.y) < RAVINE.bank - 2;
   }
 
   /** Only while exploring. */
   update(dt: number): void {
-    if (!this.here) return;
+    if (!this.here || isBelow(this.game.player.y)) return; // None of this reaches the vault or the hall
     const g = this.game, p = g.player;
     // The ranks keep ahead of Kael, and slow down when he does. They never stop for him.
     const tail = this.lead - RANKS * SPACING, gap = tail - p.z;

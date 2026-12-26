@@ -22,3 +22,7 @@ export const VAULT: Room[] = [
 export const GALLERY = { minX: 1088, maxX: 1092, minZ: 44, maxZ: 54, top: VAULT_Y + 5 };
 
 export const HALL = { x0: 1142, x1: 1158, z0: 0, z1: 26, y: -6, high: 8 };
+export const HALL_X = (HALL.x0 + HALL.x1) / 2;
+/** Which part of the mountain somebody at this point is in. */
+export type Region = 'above' | 'vault' | 'hall';
+export const regionAt = (x: number, y: number): Region => (!isBelow(y) ? 'above' : x > 1130 ? 'hall' : 'vault');

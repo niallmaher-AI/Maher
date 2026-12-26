@@ -8,12 +8,11 @@ import type { InteractionDef, TriggerDef } from './interactions';
 import type { QuestStep, SideStory } from './quests';
 import { WARD } from '../world/CairnholdShape';
 import { roadHeight, roadX } from '../world/MountainShape';
-import { GALLERY, HALL, VAULT_Y as V } from '../world/VaultShape';
+import { GALLERY, HALL, HALL_X, VAULT_Y as V } from '../world/VaultShape';
 
 const Y = WARD.y;
 /** The black door in the ward, seen from in front. */
 export const VAULT_DOOR = [1017, Y, 132.4] as const;
-export const HALL_X = (HALL.x0 + HALL.x1) / 2;
 /** Where General Thrale stands to receive a guest. */
 export const THRALE_AT = [HALL_X, HALL.y + 0.2, HALL.z1 - 3.6, Math.PI] as const;
 
@@ -26,9 +25,9 @@ export const FINALE_PLACES = [
 
 export const FINALE_QUEST: QuestStep[] = [
   { id: 'm_down', done: 'm_vault', objective: 'Go down to the oldest dead, through the black door behind the granary', target: [...VAULT_DOOR], xp: 15 },
-  { id: 'm_ranks', done: 'm_rank_stilled', objective: 'Fight your way down to the last muster, and quiet the dead who have no names', target: [1100, V, 80], from: [...VAULT_DOOR], xp: 60 },
-  { id: 'm_offer', done: 'm_choice', objective: 'The General has sent for you. Go to the Hall of the Banner', target: [1000, Y, 131.6], xp: 30 },
-  { id: 'm_end', done: 'chapter_two_complete', objective: 'Stand by what you told the General', target: [1000, Y, 131.6], xp: 0 },
+  { id: 'm_ranks', done: 'm_rank_stilled', objective: 'Fight your way down to the last muster, and quiet the dead who have no names', target: [1100, V, 80], from: { above: [...VAULT_DOOR] }, xp: 60 },
+  { id: 'm_offer', done: 'm_choice', objective: 'The General has sent for you. Go to the Hall of the Banner', target: [1000, Y, 131.6], from: { vault: [1104, V, 89.6], hall: [THRALE_AT[0], HALL.y, THRALE_AT[2]] }, xp: 30 },
+  { id: 'm_end', done: 'chapter_two_complete', objective: 'Stand by what you told the General. They are waiting for you beyond the hall door', target: [1000, Y, 131.6], from: { vault: [1104, V, 89.6], hall: [HALL_X, HALL.y, 1.4] }, xp: 0 },
 ];
 
 export const FINALE_STORIES: SideStory[] = [
@@ -52,11 +51,15 @@ export const FINALE_INTERACTIONS: InteractionDef[] = [
   { id: 'vault_door', at: [...VAULT_DOOR], radius: 2.4, prompt: 'Go down to the vault', repeat: true, if: [{ flag: 'm_roll_called' }], do: [{ run: 'go_down' }] },
   { id: 'vault_stair', at: [1100, V, 3.2], radius: 2.4, prompt: 'Climb back up to the ward', repeat: true, do: [{ run: 'go_up' }] },
   { id: 'vault_rise', at: [1104, V, 89.6], radius: 2.2, prompt: 'Take the old stair up to the ward', repeat: true, if: [{ flag: 'm_rank_stilled' }], do: [{ run: 'go_up' }] },
-  { id: 'west_watch', at: [1109.8, V, 48.9], radius: 2.2, prompt: 'Look at the two men in the niche', if: [{ flag: 'beat_vault_niches' }], talk: 'west_watch' },
+  { id: 'west_watch', at: [1109.8, V, 48.9], radius: 2.2, prompt: 'Look at the two men in the niche', repeat: true, if: [{ flag: 'beat_vault_niches' }, { notFlag: 'watch_called' }], do: [{ run: 'west_watch' }] },
   { id: 'nightiron', at: [1090.7, GALLERY.top, 49], radius: 2, prompt: 'Take the black iron from the lectern', secret: true, do: [{ give: 'nightiron_guard' }, { set: 'nightiron_found' }, { xp: 40 }],
     read: { title: 'The counting place', body: 'Whoever kept the count stood here, with the whole hall below them.\n\nThe last line cut into the lectern is a tally, and after it, in a hurry, one word.\n\nALL.\n\nA cross-guard of black iron lies beneath it. Umbra has gone very quiet, as you do when you see somebody that you used to know.\n\n(Open your inventory ({inventory}) to fit it.)' } },
   { id: 'second_inscription', at: [1100, V, 89.9], radius: 2.2, prompt: 'Read the inscription', repeat: true, if: [{ flag: 'm_rank_stilled' }], talk: 'second_inscription' },
   { id: 'hall_table', at: [HALL_X - 2.6, HALL.y, 8], radius: 1.7, prompt: 'Look at the table', repeat: true, read: { title: 'A table laid for eighty', body: 'The plates are pewter, and polished. At each place there is a card with a name.\n\nOne of the cards is new. The ink is still wet, and the hand is very even.\n\nSIR KAEL.' } },
+  { id: 'thrale_talk', at: [THRALE_AT[0], THRALE_AT[1], THRALE_AT[2]], radius: 2.6, prompt: 'Speak to General Thrale', repeat: true, if: [{ notFlag: 'm_choice' }], do: [{ run: 'offer' }] },
+  { id: 'hall_enter', at: [1000, Y, 131.8], radius: 2.2, prompt: 'Go in to the General', repeat: true, if: [{ flag: 'm_rank_stilled' }, { notFlag: 'm_choice' }], do: [{ run: 'enter_hall' }] },
+  { id: 'hall_empty', at: [1000, Y, 131.8], radius: 2.2, prompt: 'Go into the empty hall', repeat: true, if: [{ flag: 'chapter_two_complete' }], do: [{ run: 'enter_hall' }] },
+  { id: 'stand_by_it', at: [1000, Y, 131.8], radius: 2.2, prompt: 'Go out to them', repeat: true, if: [{ flag: 'm_choice' }, { notFlag: 'chapter_two_complete' }], do: [{ run: 'finale' }] },
   { id: 'hall_out', at: [HALL_X, HALL.y, 1.4], radius: 2, prompt: 'Go out to the ward', repeat: true, do: [{ run: 'leave_hall' }] },
 ];
 
@@ -168,11 +171,11 @@ export const FINALE_DIALOGUE: Record<string, Conversation> = {
     nodes: {
       a: { text: 'Nobody moves. There is a sword standing in the snow, and nobody is holding it. The place where he stood is only a place.', to: 'b' },
       b: { text: 'Then Sergeant Kerrow comes out of the line. She stops in front of you, with her heels together, and she salutes. Behind her, four hundred of them do the same. It makes one sound.', to: 'c' },
-      c: { who: 'Sergeant Kerrow', text: 'He\'d have wanted it done properly. You\'re free to go, Sir Kael. That was his word, so now it\'s mine.', choices: [
-        { text: '"I am sorry, Sergeant."', to: 'sorry' }, { text: '"Then stay here. All of you. It is over."', to: 'stay' },
+      c: { who: 'Sergeant Kerrow', text: 'He said the command was mine, if you beat him. He\'d have wanted it done properly. You\'re free to go, Sir Kael. That was his word, so now it\'s mine.', choices: [
+        { text: '"I am sorry, Sergeant."', to: 'sorry' }, { text: '"Then rest, all of you. I could let you go as well."', to: 'stay' },
       ] },
       sorry: { who: 'Sergeant Kerrow', text: 'Don\'t be. Did you see his face? I served with him eleven years and forty more, and I never once saw him put it down.', to: 'd' },
-      stay: { who: 'Sergeant Kerrow', text: 'No, sir. It was his grievance, but it\'s our winter. Four hundred and eleven of us still have something to say to the King.', to: 'd' },
+      stay: { who: 'Sergeant Kerrow', text: 'You couldn\'t. He was beaten fairly, sir, and he was willing. That\'s the only way out there is for us, and we\'re not willing. It was his grievance, but it\'s our winter.', to: 'd' },
       d: { text: 'A bell is ringing at the gate. There are torches on the road: living men, with the King\'s colours, and engineers with saws. They have come to shut the pass again.', to: 'e' },
       e: { text: 'Kerrow does not raise her voice. "Walls," she says, and they go up and stand there, all of them, shoulder to shoulder, with their eyes alight. Down on the road the torches stop. One of them is dropped. Then they are all running.', to: 'f' },
       f: { who: 'Sergeant Kerrow', text: 'Well. Now they know. Open the gates.' },
