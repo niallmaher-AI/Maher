@@ -64,7 +64,7 @@ export class Game {
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, quality: 'medium' };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, sprint: false, quality: 'medium' };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
@@ -127,6 +127,7 @@ export class Game {
       else if (this.inventoryUI.isOpen || this.mapUI.isOpen) this.closePanels();
       else if (mode === 'paused') this.resume(); else if (mode !== 'menu') this.pause();
     }
+    if (e.code === 'KeyR' && mode === 'explore') this.toggleSprint();
     if (e.code === 'KeyI') this.togglePanel('inventory');
     if (e.code === 'KeyM') this.togglePanel('map');
   }
@@ -154,6 +155,8 @@ export class Game {
   }
   pause(): void { const m = this.state.mode; if (m === 'menu' || m === 'paused' || this.menu.isOpen) return; this.pausedFrom = m; this.state.mode = 'paused'; this.menu.pause(); }
   resume(): void { this.menu.close(); this.state.mode = this.pausedFrom; }
+
+  toggleSprint(): void { this.settings.sprint = !this.settings.sprint; this.applySettings(); this.audio.play('click'); }
 
   togglePanel(which: 'inventory' | 'map'): void {
     const panel = which === 'inventory' ? this.inventoryUI : this.mapUI, wasOpen = panel.isOpen;
@@ -195,7 +198,7 @@ export class Game {
 
   private loadSettings(): void { try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ } this.applySettings(); }
   applySettings(): void {
-    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume;
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.player.sprintOn = s.sprint;
     if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }

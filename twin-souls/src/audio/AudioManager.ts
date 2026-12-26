@@ -2,8 +2,14 @@
  * TEMPORARY SOUND. Every sound is generated with the browser's Web Audio API, so there are no audio files.
  * The rest of the game only calls play('hit') or setPlace('tunnels'). To use recordings later, load them here and play them
  * from the same two functions.
+ *
+ * Loudness: small built-in speakers cannot play much below 250 Hz, so every sound also has something above that. The
+ * browser playthrough measures each one and fails if any would be too quiet to hear.
  */
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal';
+
+/** Level of the wind outdoors. */
+const WIND = 0.6;
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -11,19 +17,27 @@ export class AudioManager {
   private noise: AudioBuffer | null = null;
   private wind: GainNode | null = null;
   private drone: GainNode | null = null;
+  private place = '';
   private _volume = 0.7;
 
   /** Browsers only allow sound after a click or key press, so this is called from the first one. */
   start(): void {
-    if (this.context) { if (this.context.state === 'suspended') void this.context.resume(); return; }
+    if (this.context) { if (this.context.state !== 'running') void this.context.resume(); return; }
     try {
       const c = new AudioContext(); this.context = c;
-      this.master = c.createGain(); this.master.gain.value = this._volume; this.master.connect(c.destination);
+      this.master = c.createGain(); this.master.gain.value = this._volume; 
+      // A soft limit: quiet sounds pass unchanged, and loud moments are rounded off instead of distorting.
+      const limit = c.createWaveShaper(); limit.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.2) / 1.2);
+      this.master.connect(limit); limit.connect(c.destination);
+      // Safari and macOS can stop the sound when another program or output device takes over. Start it again on return.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.start(); });
       this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.ambience(c, this.master);
     } catch { this.context = null; }
   }
+  /** True once the browser has allowed sound. */
+  get running(): boolean { return this.context?.state === 'running'; }
   get volume(): number { return this._volume; }
   set volume(v: number) { this._volume = v; if (this.master) this.master.gain.value = v; }
 
@@ -32,23 +46,25 @@ export class AudioManager {
     const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.8;
     const lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = 0.09; depth.gain.value = 170; lfo.connect(depth); depth.connect(f.frequency); lfo.start();
-    this.wind = c.createGain(); this.wind.gain.value = 0.07; n.connect(f); f.connect(this.wind); this.wind.connect(out); n.start();
+    this.wind = c.createGain(); this.wind.gain.value = WIND; n.connect(f); f.connect(this.wind); this.wind.connect(out); n.start();
     // A low, slightly out-of-tune chord for the places underground.
     this.drone = c.createGain(); this.drone.gain.value = 0;
-    for (const hz of [55, 55.6, 82.4, 110.7]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 100 ? 0.12 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
+    for (const hz of [55, 55.6, 82.4, 110.7, 220.6, 277.9, 330.4, 331.5]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 200 ? 0.2 : hz > 100 ? 0.15 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
     this.drone.connect(out);
   }
   setPlace(place: 'surface' | 'tunnels' | 'sanctuary', fighting: boolean): void {
-    if (!this.context) return;
+    // The game asks every frame, but only a change needs a new fade.
+    const wanted = `${place} ${fighting}`; if (!this.context || wanted === this.place) return;
+    this.place = wanted;
     const t = this.context.currentTime;
-    this.wind?.gain.setTargetAtTime(place === 'surface' ? 0.07 : 0.015, t, 1.5);
-    this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'tunnels' ? 0.1 : 0.17) + (fighting ? 0.12 : 0), t, 1.2);
+    this.wind?.gain.setTargetAtTime(place === 'surface' ? WIND : WIND * 0.25, t, 1.5);
+    this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'tunnels' ? 0.16 : 0.22) + (fighting ? 0.14 : 0), t, 1.2);
   }
 
   private burst(length: number, frequency: number, q: number, level: number, type: BiquadFilterType = 'bandpass', slide = 1, delay = 0): void {
     const c = this.context!, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; f.type = type; f.frequency.setValueAtTime(frequency, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, frequency * slide), t + length); f.Q.value = q;
-    g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0001, t + length); s.connect(f); f.connect(g); g.connect(this.master!); s.start(t, Math.random()); s.stop(t + length);
+    g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(level * 0.01, t + length); s.connect(f); f.connect(g); g.connect(this.master!); s.start(t, Math.random()); s.stop(t + length);
   }
   private tone(hz: number, length: number, level: number, type: OscillatorType = 'sine', slide = 1, delay = 0): void {
     const c = this.context!, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -59,22 +75,22 @@ export class AudioManager {
   play(name: SoundName): void {
     if (!this.context || !this.noise) return;
     switch (name) {
-      case 'step': this.burst(0.09, 260 + Math.random() * 160, 0.8, 0.13, 'lowpass', 0.5); break;
-      case 'jump': this.burst(0.16, 500, 0.7, 0.1, 'bandpass', 1.6); break;
-      case 'swing': this.burst(0.2, 900, 1.6, 0.26, 'bandpass', 2.4); break;
-      case 'hit': this.burst(0.16, 380, 0.7, 0.55, 'lowpass', 0.3); this.tone(130, 0.18, 0.3, 'triangle', 0.5); break;
-      case 'block': for (const h of [1240, 1870, 2730]) this.tone(h, 0.4, 0.08, 'triangle', 0.985); this.burst(0.08, 2600, 1, 0.3); break;
-      case 'hurt': this.burst(0.25, 240, 0.8, 0.6, 'lowpass', 0.4); this.tone(90, 0.3, 0.35, 'sine', 0.6); break;
-      case 'light': [523, 659, 784, 1047].forEach((h, i) => this.tone(h, 0.9, 0.09, 'sine', 1, i * 0.06)); break;
-      case 'heal': [392, 523, 659].forEach((h, i) => this.tone(h, 0.8, 0.09, 'sine', 1, i * 0.09)); break;
+      case 'step': this.burst(0.11, 650 + Math.random() * 300, 0.8, 0.75, 'lowpass', 0.5); break;
+      case 'jump': this.burst(0.18, 500, 0.7, 0.8, 'bandpass', 1.6); break;
+      case 'swing': this.burst(0.22, 900, 1.6, 1.3, 'bandpass', 2.4); break;
+      case 'hit': this.burst(0.18, 1100, 0.7, 0.9, 'lowpass', 0.3); this.tone(260, 0.18, 0.35, 'triangle', 0.5); break;
+      case 'block': for (const h of [1240, 1870, 2730]) this.tone(h, 0.4, 0.14, 'triangle', 0.985); this.burst(0.08, 2600, 1, 0.6); break;
+      case 'hurt': this.burst(0.25, 800, 0.8, 0.8, 'lowpass', 0.4); this.tone(180, 0.3, 0.4, 'triangle', 0.6); break;
+      case 'light': [523, 659, 784, 1047].forEach((h, i) => this.tone(h, 0.9, 0.16, 'sine', 1, i * 0.06)); break;
+      case 'heal': [392, 523, 659].forEach((h, i) => this.tone(h, 0.8, 0.17, 'sine', 1, i * 0.09)); break;
       case 'shadow': this.tone(170, 0.8, 0.3, 'sawtooth', 0.25); this.burst(0.6, 1400, 1.2, 0.25, 'bandpass', 0.1); break;
       case 'shatter': this.burst(0.5, 3200, 0.7, 0.4, 'highpass', 0.6); [1500, 2100, 2900].forEach((h, i) => this.tone(h, 0.5, 0.06, 'triangle', 0.9, i * 0.03)); break;
-      case 'stone': this.burst(2.4, 110, 1, 0.8, 'lowpass', 0.8); this.tone(48, 2.2, 0.25, 'sine', 0.85); break;
-      case 'pickup': this.tone(660, 0.16, 0.1, 'triangle'); this.tone(990, 0.3, 0.09, 'triangle', 1, 0.07); break;
-      case 'click': this.tone(420, 0.06, 0.07, 'triangle'); break;
-      case 'page': this.burst(0.22, 2400, 0.6, 0.12, 'highpass', 0.7); break;
-      case 'level': [392, 494, 587, 784].forEach((h, i) => this.tone(h, 1.3, 0.1, 'triangle', 1, i * 0.12)); break;
-      case 'encounter': this.tone(73, 1.8, 0.4, 'sawtooth', 0.94); this.tone(77.8, 1.8, 0.3, 'sawtooth', 0.94); this.burst(0.9, 200, 1, 0.4, 'lowpass', 0.4); break;
+      case 'stone': this.burst(2.4, 110, 1, 0.8, 'lowpass', 0.8); this.burst(2.2, 520, 1.2, 0.9, 'bandpass', 0.7); this.tone(48, 2.2, 0.25, 'sine', 0.85); break;
+      case 'pickup': this.tone(660, 0.16, 0.28, 'triangle'); this.tone(990, 0.3, 0.26, 'triangle', 1, 0.07); break;
+      case 'click': this.tone(520, 0.09, 0.32, 'triangle'); break;
+      case 'page': this.burst(0.22, 2400, 0.6, 0.3, 'highpass', 0.7); break;
+      case 'level': [392, 494, 587, 784].forEach((h, i) => this.tone(h, 1.3, 0.18, 'triangle', 1, i * 0.12)); break;
+      case 'encounter': this.tone(73, 1.8, 0.4, 'sawtooth', 0.94); this.tone(77.8, 1.8, 0.3, 'sawtooth', 0.94); this.tone(311, 1.8, 0.12, 'sawtooth', 0.94); this.burst(0.9, 200, 1, 0.4, 'lowpass', 0.4); break;
     }
   }
 }

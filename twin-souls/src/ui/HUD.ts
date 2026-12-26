@@ -15,6 +15,7 @@ export class HUD {
   private readonly strip = el('div', { class: 'strip' });
   private readonly marker = el('div', { class: 'marker', title: 'Objective' });
   private readonly timer = el('div', { class: 'timer' });
+  private readonly sprint = el('button', { class: 'sprint', onclick: () => this.game.toggleSprint() }, el('kbd', { text: 'R' }), el('span', { text: 'Sprint: off' }));
   private readonly flash = el('div', { class: 'flash' });
   private thoughtUntil = 0;
   private objectiveText = '';
@@ -25,13 +26,16 @@ export class HUD {
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
-      this.prompt, el('div', { class: 'keys' }, ...[['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause']].map(([k, t]) => el('span', {}, el('kbd', { text: k }), t))));
+      this.prompt, el('div', { class: 'keys' }, this.sprint, ...[['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause']].map(([k, t]) => el('span', {}, el('kbd', { text: k }), t))));
+    // Never let the button keep the keyboard, or Space would press it instead of jumping.
+    this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);
   }
 
   update(): void {
     const { stats, energy, quests, state } = this.game, mode = state.mode;
     this.root.classList.toggle('hidden', mode === 'menu' || mode === 'combat' || mode === 'dialogue');
+    const running = this.game.settings.sprint; this.sprint.classList.toggle('on', running); this.sprint.lastElementChild!.textContent = running ? 'Sprint: on' : 'Sprint: off';
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
     if (this.objectiveText !== quests.objective) { this.objectiveText = quests.objective; this.objective.textContent = this.objectiveText; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }

@@ -22,6 +22,9 @@ p { margin: 0; }
 .objective { position: absolute; right: 28px; top: 26px; width: 300px; text-align: right; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, .7); } .objective h2 { font-size: .8em; color: var(--gold); } .objective.fresh { animation: arrive 1.2s; }
 .compass { position: absolute; top: 24px; left: 50%; width: min(400px, 34vw); height: 28px; transform: translateX(-50%); border-bottom: 1px solid var(--line); } .strip span, .marker { position: absolute; transform: translateX(-50%); } .strip span { font: 600 17px var(--head); text-shadow: 0 1px 4px #000; } .strip .minor { font-size: 12px; top: 4px; color: var(--dim); } .marker { bottom: -7px; width: 12px; height: 12px; background: var(--gold); rotate: 45deg; translate: 0 0; box-shadow: 0 0 8px #000; }
 .keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 1.1em; font-size: .85em; text-shadow: 0 1px 4px #000; }
+.keys { align-items: center; }
+.sprint { padding: .25em .7em; }
+.sprint.on { border-color: var(--gold); color: var(--gold); background: rgba(84, 62, 38, .92); }
 .prompt { position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: .4em 1em; opacity: 0; white-space: nowrap; } .prompt.on { opacity: 1; }
 .thought { position: absolute; left: 50%; bottom: 11%; width: min(640px, 60vw); transform: translateX(-50%); text-align: center; font-size: 1.18em; font-style: italic; text-shadow: 0 1px 4px #000, 0 0 18px #000; opacity: 0; transition: opacity .6s; } .thought.on { opacity: 1; }
 .notices { position: absolute; left: 28px; top: 26px; display: grid; gap: 6px; justify-items: start; } .notice { background: var(--panel); border: 1px solid var(--line); padding: .25em .8em; animation: arrive .35s; transition: opacity .5s; font-size: .95em; } .notice.level { color: var(--gold); font-family: var(--head); } .notice.gone { opacity: 0; }

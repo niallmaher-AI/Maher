@@ -111,14 +111,29 @@ async function saved() {
   check(run, 1, 'The application starts in the browser', await ev(() => !!document.querySelector('.menu.on.title'))); await ev(() => D.advance(0.5)); await shot('title');
   const drawn = await ev(() => { D.render(); const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); D.render(); x.drawImage(document.querySelector('#game'), 0, 0, 32, 32); return new Set(x.getImageData(0, 0, 32, 32).data).size; });
   check(run, 2, 'The 3D scene renders without errors', drawn > 20 && !errors.length, `${drawn} distinct colour values`);
+  // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
+  const loud = await ev(async () => {
+    const Live = window.AudioContext, list = [];
+    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter']) {
+      const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
+      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
+      const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
+      s.buffer = raw; a.type = b.type = 'highpass'; a.frequency.value = b.frequency.value = 250; s.connect(a).connect(b).connect(q.destination); s.start(); const d = (await q.startRendering()).getChannelData(0);
+      let best = 0; for (let i = 0; i + 2400 < d.length; i += 2400) { let sum = 0; for (let k = 0; k < 2400; k++) sum += d[i + k] ** 2; best = Math.max(best, sum / 2400); }
+      list.push({ name, level: Math.round(10 * Math.log10(best + 1e-12)), peak: raw.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0) });
+    }
+    window.AudioContext = Live; return list;
+  });
+  check(run, 'sound', 'Every sound can be heard on small speakers', loud.every((l) => l.level > -33 && l.peak < 1), loud.map((l) => `${l.name} ${l.level} dB`).join(', '));
   await ev(() => click('New Game')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
     const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
-    D.key('keyup', 'KeyW'); D.key('keyup', 'ShiftLeft'); await D.advance(0.5); let top = p.y; const y = p.y; D.tap('Space'); for (let i = 0; i < 40; i++) { await D.advance(1 / 30); top = Math.max(top, p.y); } out.jump = top - y; out.landed = p.grounded;
+    D.key('keyup', 'ShiftLeft'); await D.press('KeyR'); await D.advance(0.5); z = p.z; await D.advance(1); out.toggled = p.z - z; out.shown = document.querySelector('.sprint').innerText.includes('on'); document.querySelector('.sprint').click(); await D.advance(0.5); z = p.z; await D.advance(1); out.off = p.z - z;
+    D.key('keyup', 'KeyW'); await D.advance(0.5); let top = p.y; const y = p.y; D.tap('Space'); for (let i = 0; i < 40; i++) { await D.advance(1 / 30); top = Math.max(top, p.y); } out.jump = top - y; out.landed = p.grounded;
     const yaw = game.camera.yaw, canvas = document.querySelector('#game'); canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); window.dispatchEvent(new MouseEvent('mousemove', { movementX: 200 })); await D.advance(0.1); window.dispatchEvent(new MouseEvent('mouseup')); out.turn = Math.abs(game.camera.yaw - yaw); return out;
   });
-  check(run, 3, 'Kael walks, runs, jumps and turns the camera', move.walk > 1.5 && move.run > move.walk * 1.4 && move.jump > 0.6 && move.landed && move.turn > 0.1, Object.entries(move).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(2) : v}`).join(', '));
+  check(run, 3, 'Kael walks, runs, jumps and turns the camera', move.walk > 1.5 && move.run > move.walk * 1.4 && move.toggled > move.walk * 1.4 && move.shown && move.off < move.walk * 1.1 && move.jump > 0.6 && move.landed && move.turn > 0.1, Object.entries(move).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(2) : v}`).join(', '));
   const solid = await ev(async () => {
     // Run at buildings, trees and fences from many directions for a while, and make sure Kael is never inside anything.
     const c = game.world.collision, p = game.player; let worst = 0, sank = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const home = [p.x, p.y, p.z];

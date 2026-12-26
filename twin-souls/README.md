@@ -30,7 +30,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 |---|---|
 | W A S D | Move |
 | Mouse | Look. Click the game first, or hold a button and drag |
-| Shift | Sprint |
+| R | Sprint on or off. The button at the bottom right shows which |
+| Shift | Sprint while held |
 | Space | Jump |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
@@ -78,6 +79,7 @@ There are no third-party art or sound assets. The two typefaces, Cinzel and EB G
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The village draws about 900 objects and more than a million triangles a frame at medium quality. If a computer cannot keep up, the game lowers its own graphics setting.
 - The download is about 1.7 MB compressed, because all of Babylon.js is included.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
+- Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save.
 - Tested in Chromium. Firefox and Safari have not been tested.
 

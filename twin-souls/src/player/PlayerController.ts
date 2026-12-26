@@ -21,6 +21,9 @@ export class PlayerController {
   onLand: () => void = () => {};
   onBoundary: () => void = () => {};
 
+  /** Set by the sprint switch. Holding Shift sprints whether this is on or off. */
+  sprintOn = false;
+
   constructor(private readonly input: InputManager, private readonly world: CollisionWorld, private readonly model: CharacterModel) {}
 
   get speed(): number { return Math.hypot(this.vx, this.vz); }
@@ -40,7 +43,7 @@ export class PlayerController {
     const length = Math.hypot(ahead, side);
     if (length > 1) { ahead /= length; side /= length; } // Diagonals must not be faster.
     const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
-    const top = i.isHeld('ShiftLeft', 'ShiftRight') ? M.sprintSpeed : M.walkSpeed;
+    const top = this.sprintOn || i.isHeld('ShiftLeft', 'ShiftRight') ? M.sprintSpeed : M.walkSpeed;
     const wantX = (sin * ahead + cos * side) * top, wantZ = (cos * ahead - sin * side) * top;
 
     // 2. Ease the current speed towards the wanted speed.

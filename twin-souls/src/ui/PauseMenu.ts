@@ -3,8 +3,8 @@ import type { Game } from '../game/Game';
 import type { Quality } from '../world/Atmosphere';
 import { el } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; quality: Quality }
-export const CONTROLS: [string, string][] = [['W A S D', 'Move'], ['Mouse', 'Look (click the game first, or hold a button and drag)'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['E', 'Interact, continue'], ['Q', 'Dash, once Umbra allows it'], ['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights'], ['Tab', 'Change target in a fight']];
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; sprint: boolean; quality: Quality }
+export const CONTROLS: [string, string][] = [['W A S D', 'Move'], ['Mouse', 'Look (click the game first, or hold a button and drag)'], ['R', 'Sprint on or off'], ['Shift', 'Sprint while held'], ['Space', 'Jump'], ['E', 'Interact, continue'], ['Q', 'Dash, once Umbra allows it'], ['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights'], ['Tab', 'Change target in a fight']];
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -37,8 +37,10 @@ export class PauseMenu {
     const s = this.game.settings, apply = () => this.game.applySettings();
     const slider = (label: string, min: number, max: number, value: number, set: (v: number) => void) => { const i = el('input'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = '0.05'; i.value = String(value); i.addEventListener('input', () => { set(Number(i.value)); apply(); }); return el('label', {}, el('span', { text: label }), i); };
     const check = el('input'); check.type = 'checkbox'; check.checked = s.invertY; check.addEventListener('change', () => { s.invertY = check.checked; apply(); });
+    const run = el('input'); run.type = 'checkbox'; run.checked = s.sprint; run.addEventListener('change', () => { s.sprint = run.checked; apply(); });
     const q = el('select'); for (const [v, t] of [['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Quality; apply(); });
-    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), slider('Volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Back', back));
+    const status = el('p', { class: 'sub' });
+    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), slider('Volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on (R)' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
   }
   controls(back: () => void): void { this.show('pause', el('h1', { text: 'Controls' }), el('dl', { class: 'controls' }, ...CONTROLS.flatMap(([k, t]) => [el('dt', {}, el('kbd', { text: k })), el('dd', { text: t })])), this.item('Back', back)); }
 
