@@ -13,7 +13,7 @@ import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
 import type { CharacterModel } from '../player/CharacterModel';
-import { createCharacter } from '../player/HumanoidModel';
+import { createCharacter } from '../player/PersonModel';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
 import { ConsequenceManager } from '../story/ConsequenceManager';
@@ -65,7 +65,7 @@ export class Game {
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'medium' };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'high' };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];

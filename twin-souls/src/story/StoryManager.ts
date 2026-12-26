@@ -7,7 +7,7 @@ import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interaction
 import { ITEMS } from '../data/items';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
-import { createCharacter, type LookId } from '../player/HumanoidModel';
+import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';

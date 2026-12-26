@@ -252,7 +252,7 @@ function sanctuary(make: Make, scene: Scene, materials: Materials, collision: Co
     b.box('ancient', 20, 0.9, z, 0.95, 5.4, 0.24, { tint: t, tile: 5 }); b.lathe('ancient', 20, 6.3, z, [[0.18, 0], [0.18, 1.5]], 1, 1, { tint: t * 0.8 }); b.box('ancient', 20, 6.1, z, 2.6, 0.38, 0.42, { tint: t }); b.ball('ancient', 20, 7.95, z, 0.5, 0.5, 0.5, { tint: t });
     const glow = materials.drawn(`idol:${s}`, 256, (c, n) => drawGlyph(c, n, s < 0 ? 'sun' : 'moon'), { emissive: (s < 0 ? SOLARA_COLOUR : UMBRA_COLOUR).scale(s < 0 ? 1.1 : 1.7) });
     sign(glow, 20 - 1.32, Y + 0.45, z, Math.PI / 2, 0.75, 0.75); sign(glow, 20 - 0.5, Y + 4.4, z, Math.PI / 2, 0.8, 0.8);
-    atmosphere.addLight(18, Y + 3.2, z, s < 0 ? SOLARA_COLOUR : UMBRA_COLOUR, s < 0 ? 6 : 8, 17, false);
+    atmosphere.addLight(18, Y + 4.5, z, s < 0 ? SOLARA_COLOUR : UMBRA_COLOUR, s < 0 ? 10 : 11, 24, false);
   }
   const blades = materials.drawn('blades:hall', 512, (c, s) => drawGlyph(c, s, 'blades'), { emissive: new Color3(0.6, 0.5, 0.75) });
   sign(blades, 20, Y + 0.675 + 0.96 + 0.18, 42, Math.PI / 2, 1.1, 1.1, Math.PI / 2);

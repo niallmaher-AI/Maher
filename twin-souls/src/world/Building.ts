@@ -4,6 +4,7 @@
  */
 import type { Builder } from './Builder';
 import { barrel, bed, bench, crate, rubble, table } from './Props';
+import type { ShapeOptions } from './MeshBatch';
 import { clamp, noise, randomFrom } from './Noise';
 
 export interface HouseSpec {
@@ -74,18 +75,31 @@ function floorRect(b: Builder, w: number, d: number): [number, number, number, n
   return [c.x - rx, c.x + rx, c.z - rz, c.z + rz];
 }
 
-/** One wall, built from columns about a metre wide. Each column can be a different height, which gives the broken outline. */
+/**
+ * One wall, built from columns about a metre wide. Each column can be a different height. Its top is drawn as a row of narrow
+ * slopes that meet the next column's, with some stones or plaster missing, so the outline looks broken instead of stepped.
+ */
 function wallRun(b: Builder, h: HouseSpec, s: { x: number; z: number; length: number; turn: number; door: boolean }, wall: number, seed: number): void {
   const n = Math.max(3, Math.round(s.length / 1.05)) | 1, col = s.length / n, c = Math.cos(s.turn), k = Math.sin(s.turn);
   const doorHalf = Math.max(0.8, col * 0.75);
   const put = (lx: number) => ({ x: s.x + lx * c, z: s.z - lx * k });
+  const brokenAt = (i: number) => clamp((noise(i * 0.55 + seed, seed * 0.37, 3) - 0.28) * 2.1) * h.damage;
+  const topAt = (t: number) => { const lost = brokenAt(t - 0.5), jag = Math.min(1, lost * 5); return Math.max(0.5, wall * (1 - lost) + jag * ((noise(t * 2.6, seed, 12) - 0.5) * 0.7 + (noise(t * 7.3, seed, 13) - 0.5) * 0.34)); };
+  /** Fills column i from height `from` up to the broken top. */
+  const crown = (key: 'masonry' | 'plaster', i: number, from: number, o: ShapeOptions) => {
+    const parts = brokenAt(i) > 0.02 || brokenAt(i + 0.5) > 0.02 || brokenAt(i - 0.5) > 0.02 ? 4 : 1;
+    for (let k = 0; k < parts; k++) {
+      const a = topAt(i + k / parts), z = topAt(i + (k + 1) / parts), middle = (a + z) / 2, q = put((i + (k + 0.5) / parts) * col - s.length / 2);
+      if (Math.min(a, z) > from + 0.03) b.box(key, q.x, from, q.z, col / parts + 0.004, middle - from, THICK, { ...o, slope: z - a });
+    }
+  };
   for (let i = 0; i < n; i++) {
     const lx = (i + 0.5) * col - s.length / 2, p = put(lx), isDoor = s.door && Math.abs(lx) < doorHalf;
-    const broken = clamp((noise(i * 0.55 + seed, seed * 0.37, 3) - 0.28) * 2.1) * h.damage;
+    const broken = brokenAt(i);
     const height = Math.max(0.55, wall * (1 - broken)) + b.between(-0.08, 0.08), soot = 0.35 + h.damage * 0.45;
     const o = { ry: s.turn, tint: b.between(0.82, 1), soot, ground: 0.35 };
     if (isDoor) {
-      if (height > 2.35) b.box(h.stone ? 'masonry' : 'plaster', p.x, 2.2, p.z, col + 0.01, height - 2.2, THICK, o);
+      if (height > 2.35) crown(h.stone ? 'masonry' : 'plaster', i, 2.2, o);
       continue;
     }
     const window = !s.door ? i % 3 === 1 && height > 2.2 : i === 1 && height > 2.2;
@@ -94,7 +108,7 @@ function wallRun(b: Builder, h: HouseSpec, s: { x: number; z: number; length: nu
     if (window) {
       const sill = h.tallWindows ? 1.7 : 1.05, head = h.tallWindows ? Math.min(4.7, height - 0.2) : 1.95;
       b.box(main, p.x, base, p.z, col + 0.01, sill - base, THICK, o);
-      b.box(main, p.x, head, p.z, col + 0.01, height - head, THICK, o);
+      crown(main, i, head, o);
       if (h.tallWindows) {
         b.box('masonry', p.x, sill - 0.12, p.z, col + 0.1, 0.14, THICK + 0.2, { ry: s.turn, tint: 1.1 });
         b.box('metal', p.x, sill, p.z, 0.04, head - sill, 0.04, { ry: s.turn, tint: 0.1 });
@@ -104,7 +118,7 @@ function wallRun(b: Builder, h: HouseSpec, s: { x: number; z: number; length: nu
       b.box('charred', p.x, 1.0, p.z, col, 0.09, THICK + 0.12, { ry: s.turn, tint: 1.6 }); b.box('charred', p.x, 1.9, p.z, col, 0.09, THICK + 0.1, { ry: s.turn, tint: 1.6 });
       if (b.random() > 0.5) b.box('planks', p.x + k * 0.22 + c * col * 0.4, 1.02, p.z + c * 0.22 - k * col * 0.4, 0.42, 0.88, 0.05, { ry: s.turn + 0.5, tint: 0.4 });
     } else if (height > base) {
-      b.box(main, p.x, base, p.z, col + 0.01, height - base, THICK, { ...o, rough: broken > 0.05 ? 0.05 : 0 });
+      crown(main, i, base, o);
     }
     b.blocker(p.x, -0.2, p.z, col + 0.02, height + 0.2, THICK, s.turn);
     if (!h.stone) {
@@ -113,7 +127,7 @@ function wallRun(b: Builder, h: HouseSpec, s: { x: number; z: number; length: nu
       if (i % 2 === 0) b.box('charred', e.x, 0.5, e.z, 0.17, Math.max(0.2, height - 0.4), THICK + 0.09, { ry: s.turn, tint: 1.7, rough: 0.01 });
       if (height > wall * 0.86) b.box('charred', p.x, height - 0.16, p.z, col + 0.02, 0.17, THICK + 0.09, { ry: s.turn, tint: 1.7 });
       if (height > 2 && i % 4 === 2 && !window) { const q = put(lx - col / 2), r = put(lx + col / 2); b.beam('charred', [q.x, 0.6, q.z], [r.x, 2.1, r.z], 0.13, { tint: 1.6 }, THICK + 0.08); }
-    } else if (broken > 0.1) b.rock('masonry', p.x, height, p.z, col * 0.8, 0.4, THICK * 1.2, { ry: s.turn, tint: 0.8 });
+    } else if (broken > 0.1) b.rock('masonry', p.x, topAt(i + 0.5), p.z, col * 0.45, 0.3, THICK * 1.1, { ry: s.turn, tint: 0.8 });
   }
   if (s.door) for (const side of [-1, 1]) {
     const p = put(side * (Math.ceil((doorHalf - col / 2) / col) * col + col / 2));

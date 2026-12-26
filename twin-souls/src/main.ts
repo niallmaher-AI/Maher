@@ -7,6 +7,7 @@ import '@fontsource/eb-garamond/600.css';
 import './ui/style.css';
 import { INTERACTIONS } from './data/interactions';
 import { Game } from './game/Game';
+import { loadPeople } from './player/People';
 import { el } from './ui/dom';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -17,6 +18,7 @@ document.body.append(loading);
 // Let the browser draw the loading message before the heavy work begins.
 requestAnimationFrame(() => setTimeout(async () => {
   try {
+    await loadPeople();
     const game = new Game(canvas, layer);
     // Add ?debug to the address to inspect the game from the browser console, as the automated tests do.
     const debug = new URLSearchParams(location.search).has('debug');

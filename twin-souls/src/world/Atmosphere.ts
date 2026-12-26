@@ -5,11 +5,13 @@
  * afford, so only four real "flame lights" exist. They move to whichever flames are nearest to Kael, fading out and in.
  */
 import {
-  CascadedShadowGenerator, Color3, Color4, CreatePlane, DefaultRenderingPipeline, DirectionalLight, DynamicTexture, HemisphericLight, ImageProcessingConfiguration,
-  Light, Mesh, ParticleSystem, PointLight, RawTexture, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexData, type AbstractMesh, type Camera, type InstancedMesh,
+  CascadedShadowGenerator, Color3, Color4, ColorCurves, CreatePlane, CreateSphere, CubeTexture, DefaultRenderingPipeline, DirectionalLight, DynamicTexture, HemisphericLight,
+  ImageProcessingConfiguration, Light, Mesh, ParticleSystem, PointLight, Scene, SSAO2RenderingPipeline, TransformNode, Vector3,
+  type AbstractMesh, type Camera, type InstancedMesh, type ShaderMaterial,
 } from '@babylonjs/core';
-import { clamp, fbm, lerp, step01 } from './Noise';
-import type { Materials } from './Materials';
+import { asset } from '../game/Assets';
+import { clamp, lerp } from './Noise';
+import { flameMaterial, installMist, skyMaterial, SUN, WindPlugin } from './Shaders';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -20,13 +22,12 @@ export interface LightSource {
 }
 
 /** The look of one depth of the world. We blend between them as Kael goes down. */
-interface Mood { sky: number; skyColour: Color3; groundColour: Color3; sun: number; fog: number; fogColour: Color3; exposure: number }
+interface Mood { sky: number; skyColour: Color3; groundColour: Color3; around: number; sun: number; fog: number; fogColour: Color3; exposure: number }
 const MOODS: Mood[] = [
-  { sky: 0.85, skyColour: new Color3(0.66, 0.74, 0.90), groundColour: new Color3(0.36, 0.30, 0.25), sun: 6.2, fog: 0.0085, fogColour: new Color3(0.50, 0.45, 0.40), exposure: 1.75 },
-  { sky: 0.42, skyColour: new Color3(0.55, 0.50, 0.50), groundColour: new Color3(0.28, 0.20, 0.15), sun: 0, fog: 0.024, fogColour: new Color3(0.016, 0.012, 0.010), exposure: 1.9 },
-  { sky: 0.55, skyColour: new Color3(0.42, 0.45, 0.66), groundColour: new Color3(0.24, 0.17, 0.28), sun: 0, fog: 0.016, fogColour: new Color3(0.012, 0.012, 0.028), exposure: 1.9 },
+  { sky: 1.7, skyColour: new Color3(0.60, 0.64, 0.82), groundColour: new Color3(0.42, 0.31, 0.25), around: 3.4, sun: 7.5, fog: 0.0125, fogColour: new Color3(0.33, 0.25, 0.235), exposure: 1.75 },
+  { sky: 0.65, skyColour: new Color3(0.55, 0.50, 0.50), groundColour: new Color3(0.28, 0.20, 0.15), around: 0.1, sun: 0, fog: 0.022, fogColour: new Color3(0.010, 0.008, 0.007), exposure: 1.7 },
+  { sky: 1.15, skyColour: new Color3(0.42, 0.45, 0.66), groundColour: new Color3(0.24, 0.17, 0.28), around: 0.16, sun: 0, fog: 0.014, fogColour: new Color3(0.010, 0.010, 0.024), exposure: 1.7 },
 ];
-const SUN = new Vector3(0.58, -0.46, 0.66).normalize();
 const POOL = 4;
 
 export class Atmosphere {
@@ -41,17 +42,22 @@ export class Atmosphere {
   private readonly ash: ParticleSystem;
   private readonly follow: TransformNode;
   private flame: Mesh | null = null;
+  private flameLook: ShaderMaterial | null = null;
+  private occlusion: SSAO2RenderingPipeline | null = null;
+  private readonly embers: ParticleSystem;
   private readonly flames: { node: InstancedMesh; seed: number; size: number }[] = [];
   private readonly smokes: { system: ParticleSystem; x: number; z: number }[] = [];
   private time = 0;
   private depth = 0;
 
-  constructor(private readonly scene: Scene, private readonly materials: Materials, private readonly camera: Camera) {
-    scene.fogMode = Scene.FOGMODE_EXP2;
+  constructor(private readonly scene: Scene, private readonly camera: Camera) {
+    installMist(); scene.fogMode = Scene.FOGMODE_EXP2;
+    // The photographed sky also lights the world: every surface receives light, and shows reflections, from all directions.
+    scene.environmentTexture = CubeTexture.CreateFromPrefilteredData(asset('sky/dusk.env'), scene); this.skyLook = skyMaterial(scene);
     this.sky = new HemisphericLight('sky-light', new Vector3(0, 1, 0), scene);
     this.sky.specular = new Color3(0.25, 0.25, 0.28);
     this.sun = new DirectionalLight('sun', SUN, scene);
-    this.sun.diffuse = new Color3(1, 0.78, 0.54); this.sun.specular = this.sun.diffuse;
+    this.sun.diffuse = new Color3(1, 0.60, 0.33); this.sun.specular = this.sun.diffuse;
     for (let i = 0; i < POOL; i++) {
       const light = new PointLight(`flame-light-${i}`, Vector3.Zero(), scene);
       light.falloffType = Light.FALLOFF_STANDARD; light.intensity = 0;
@@ -59,46 +65,16 @@ export class Atmosphere {
     }
     this.dome = this.buildSky();
     this.follow = new TransformNode('ash-follow', scene);
-    this.ash = this.buildAsh();
+    this.ash = this.buildAsh(); this.embers = this.buildEmbers();
     this.setDepth(0);
   }
 
   // --- Sky -----------------------------------------------------------------
 
+  private readonly skyLook: ShaderMaterial;
   private buildSky(): Mesh {
-    const W = 1024, H = 384, data = new Uint8Array(W * H * 4), sunAngle = Math.atan2(-SUN.x, -SUN.z), sunHeight = Math.asin(-SUN.y);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-      const azimuth = x / W * Math.PI * 2, height = y / H * Math.PI / 2;
-      const around = Math.cos(azimuth - sunAngle) * Math.cos(height) * Math.cos(sunHeight) + Math.sin(height) * Math.sin(sunHeight);
-      const glow = Math.pow(clamp(around), 10), halo = Math.pow(clamp(around), 2.5), up = Math.pow(Math.sin(height), 0.55);
-      // Cloud layer, flattened towards the horizon the way a real overcast looks.
-      const flat = 1 / (Math.sin(height) + 0.22), cx = Math.sin(azimuth) * Math.cos(height) * flat, cz = Math.cos(azimuth) * Math.cos(height) * flat;
-      const cloud = step01(0.38, 0.72, fbm(cx * 1.5 + 9, cz * 1.5 + 4, 5, 90)), detail = fbm(cx * 4 + 2, cz * 4, 4, 91);
-      let r = lerp(0.60, 0.25, up) + halo * 0.22, g = lerp(0.53, 0.29, up) + halo * 0.12, b = lerp(0.47, 0.36, up) + halo * 0.01;
-      const shade = 0.55 + detail * 0.65;
-      r = lerp(r, 0.40 * shade + glow * 0.5 + halo * 0.14, cloud * 0.85); g = lerp(g, 0.37 * shade + glow * 0.34 + halo * 0.08, cloud * 0.85); b = lerp(b, 0.37 * shade + glow * 0.16, cloud * 0.85);
-      r += glow * 0.35; g += glow * 0.25; b += glow * 0.12;
-      // Two lines of distant hills.
-      for (const [base, size, tone, seed] of [[0.075, 0.13, 0.80, 7], [0.02, 0.10, 0.55, 8]] as const) {
-        const ridge = base + size * fbm(Math.sin(azimuth) * 3 + 9, Math.cos(azimuth) * 3 + 9, 5, seed);
-        if (height < ridge) { r = 0.46 * tone + halo * 0.1; g = 0.42 * tone + halo * 0.06; b = 0.40 * tone; }
-      }
-      const haze = step01(0.1, 0, height);
-      data[i] = clamp(lerp(r, 0.70, haze * 0.8)) * 255; data[i + 1] = clamp(lerp(g, 0.655, haze * 0.8)) * 255; data[i + 2] = clamp(lerp(b, 0.61, haze * 0.8)) * 255; data[i + 3] = 255;
-    }
-    const texture = RawTexture.CreateRGBATexture(data, W, H, this.scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-    texture.wrapU = Texture.WRAP_ADDRESSMODE; texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-    const dome = new Mesh('sky', this.scene), positions: number[] = [], uvs: number[] = [], indices: number[] = [], nx = 48, ny = 16, R = 400;
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-      const h = -0.35 + (Math.PI / 2 + 0.35) * j / ny, a = i / nx * Math.PI * 2;
-      positions.push(Math.sin(a) * Math.cos(h) * R, Math.sin(h) * R, Math.cos(a) * Math.cos(h) * R);
-      uvs.push(i / nx, Math.max(0.002, h / (Math.PI / 2)));
-      if (i < nx && j < ny) { const k = j * (nx + 1) + i; indices.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1); }
-    }
-    const v = new VertexData(); v.positions = positions; v.uvs = uvs; v.indices = indices; v.normals = positions.map((p) => -p / R); v.applyToMesh(dome);
-    const m = new StandardMaterial('sky', this.scene);
-    m.emissiveTexture = texture; m.disableLighting = true; m.backFaceCulling = false; m.fogEnabled = false; m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black();
-    dome.material = m; dome.infiniteDistance = true; dome.applyFog = false; dome.isPickable = false; dome.alwaysSelectAsActiveMesh = true;
+    const dome = CreateSphere('sky', { diameter: 800, segments: 24 }, this.scene);
+    dome.material = this.skyLook; dome.infiniteDistance = true; dome.applyFog = false; dome.isPickable = false; dome.alwaysSelectAsActiveMesh = true;
     return dome;
   }
 
@@ -113,19 +89,7 @@ export class Atmosphere {
   /** A flame that is drawn as a flickering card facing the camera, plus a light source. */
   addFlame(x: number, y: number, z: number, size: number, parent: TransformNode | null, lit = true): { light: LightSource | null; mesh: InstancedMesh } {
     if (!this.flame) {
-      const m = this.materials.drawn('flame', 128, (c, s) => {
-        const layer = (width: number, top: number, stops: [number, string][]) => {
-          const g = c.createRadialGradient(s / 2, s * 0.72, 0, s / 2, s * 0.6, s * 0.5);
-          for (const [at, colour] of stops) g.addColorStop(at, colour);
-          c.fillStyle = g; c.beginPath(); c.moveTo(s / 2, s * top);
-          c.bezierCurveTo(s * (0.5 + width * 0.5), s * 0.42, s * (0.5 + width), s * 0.6, s * (0.5 + width * 0.75), s * 0.82);
-          c.quadraticCurveTo(s / 2, s * 1.0, s * (0.5 - width * 0.75), s * 0.82);
-          c.bezierCurveTo(s * (0.5 - width), s * 0.6, s * (0.5 - width * 0.3), s * 0.42, s / 2, s * top); c.fill();
-        };
-        c.clearRect(0, 0, s, s); c.filter = 'blur(4px)';
-        layer(0.27, 0.06, [[0, 'rgba(255,170,60,.95)'], [0.5, 'rgba(255,90,15,.7)'], [1, 'rgba(160,20,0,0)']]);
-        layer(0.15, 0.34, [[0, 'rgba(255,250,210,1)'], [0.6, 'rgba(255,200,90,.8)'], [1, 'rgba(255,120,20,0)']]);
-      }, { emissive: new Color3(2.2, 1.7, 1.2), additive: true });
+      const m = this.flameLook = flameMaterial(this.scene);
       this.flame = CreatePlane('flame', { size: 1 }, this.scene);
       this.flame.material = m; this.flame.isVisible = false; this.flame.isPickable = false;
     }
@@ -170,6 +134,16 @@ export class Atmosphere {
     return p;
   }
 
+  /** Sparks still drifting up from the ruins. */
+  private buildEmbers(): ParticleSystem {
+    const p = new ParticleSystem('embers', 90, this.scene);
+    p.particleTexture = this.puffTexture(); p.emitter = this.follow as unknown as AbstractMesh; p.minEmitBox = new Vector3(-13, 0, -13); p.maxEmitBox = new Vector3(13, 2.5, 13);
+    p.color1 = new Color4(3.2, 1.1, 0.25, 1); p.color2 = new Color4(2.2, 0.6, 0.1, 1); p.colorDead = new Color4(0.4, 0.04, 0, 0);
+    p.minSize = 0.018; p.maxSize = 0.045; p.minLifeTime = 2.5; p.maxLifeTime = 6; p.emitRate = 13; p.updateSpeed = 1 / 60; p.blendMode = ParticleSystem.BLENDMODE_ADD;
+    p.direction1 = new Vector3(0.1, 0.3, -0.2); p.direction2 = new Vector3(0.9, 1.1, 0.5); p.gravity = Vector3.Zero(); p.noiseStrength = new Vector3(1, 0.5, 1); p.start();
+    return p;
+  }
+
   /** A short burst of light or shadow for sword magic. Small on purpose. */
   burst(x: number, y: number, z: number, colour: Color3, count = 40, rising = false): void {
     const p = new ParticleSystem('burst', count, this.scene);
@@ -198,7 +172,7 @@ export class Atmosphere {
 
   setQuality(q: Quality): void {
     this.shadows?.dispose(); this.shadows = null;
-    this.pipeline?.dispose(); this.pipeline = null;
+    this.pipeline?.dispose(); this.pipeline = null; this.occlusion?.dispose(); this.occlusion = null;
     const engine = this.scene.getEngine(), ratio = window.devicePixelRatio || 1;
     engine.setHardwareScalingLevel(q === 'low' ? 1.4 : q === 'medium' ? 1 : 1 / Math.min(ratio, 1.5));
     if (q !== 'low') {
@@ -210,12 +184,21 @@ export class Atmosphere {
       this.casters.forEach((m) => s.addShadowCaster(m, false));
       this.shadows = s;
     }
+    if (q === 'high') {
+      // Ambient occlusion: darkens corners and the places where things touch, which the sky's light cannot reach.
+      const o = new SSAO2RenderingPipeline('corners', this.scene, { ssaoRatio: 0.5, blurRatio: 1 }, [this.camera], true);
+      o.radius = 1.4; o.totalStrength = 1.05; o.base = 0.05; o.samples = 12; o.maxZ = 60; o.minZAspect = 0.4; o.expensiveBlur = true;
+      this.occlusion = o;
+    }
     const p = new DefaultRenderingPipeline('look', true, this.scene, [this.camera]);
-    p.fxaaEnabled = q !== 'low'; p.samples = q === 'high' ? 4 : 1;
-    p.bloomEnabled = q !== 'low'; p.bloomThreshold = 0.82; p.bloomWeight = 0.42; p.bloomKernel = 72; p.bloomScale = 0.5;
+    p.fxaaEnabled = q !== 'low'; p.samples = q === 'high' ? 4 : 1; p.sharpenEnabled = q !== 'low'; p.sharpen.edgeAmount = 0.22; p.sharpen.colorAmount = 1;
+    p.bloomEnabled = q !== 'low'; p.bloomThreshold = 0.9; p.bloomWeight = 0.38; p.bloomKernel = 84; p.bloomScale = 0.5;
     const image = p.imageProcessing;
     image.toneMappingEnabled = true; image.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    image.contrast = 1.18; image.vignetteEnabled = true; image.vignetteWeight = 2.2; image.vignetteStretch = 0.4; image.vignetteColor = new Color4(0.02, 0.01, 0.01, 0);
+    image.contrast = 1.22;
+    // Colour grading, as in film: cool shadows against warm highlights.
+    const grade = new ColorCurves(); grade.shadowsHue = 225; grade.shadowsDensity = 38; grade.highlightsHue = 32; grade.highlightsDensity = 20; grade.globalSaturation = 4; image.colorCurves = grade; image.colorCurvesEnabled = true;
+    image.vignetteEnabled = true; image.vignetteWeight = 1.5; image.vignetteStretch = 0.4; image.vignetteColor = new Color4(0.02, 0.01, 0.01, 0);
     image.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     p.grainEnabled = q === 'high'; p.grain.intensity = 5; p.grain.animated = true;
     this.pipeline = p;
@@ -230,15 +213,15 @@ export class Atmosphere {
     const i = Math.min(1, Math.floor(depth)), t = clamp(depth - i), a = MOODS[i], b = MOODS[i + 1];
     this.sky.intensity = lerp(a.sky, b.sky, t); Color3.LerpToRef(a.skyColour, b.skyColour, t, this.sky.diffuse); Color3.LerpToRef(a.groundColour, b.groundColour, t, this.sky.groundColor);
     this.sun.intensity = lerp(a.sun, b.sun, t);
-    this.scene.fogDensity = lerp(a.fog, b.fog, t); Color3.LerpToRef(a.fogColour, b.fogColour, t, this.scene.fogColor);
-    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1);
+    this.scene.environmentIntensity = lerp(a.around, b.around, t); this.scene.fogDensity = lerp(a.fog, b.fog, t); Color3.LerpToRef(a.fogColour, b.fogColour, t, this.scene.fogColor);
+    const f = this.scene.fogColor; this.skyLook.setColor3('mist', f); this.scene.clearColor.set(f.r, f.g, f.b, 1);
     if (this.pipeline) this.pipeline.imageProcessing.exposure = lerp(a.exposure, b.exposure, t);
     this.dome.setEnabled(depth < 0.98);
     if (this.shadows) this.sun.shadowEnabled = depth < 0.98;
   }
 
   update(dt: number, x: number, y: number, z: number): void {
-    this.time += dt;
+    this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time);
     // Blend from daylight to tunnel over the first staircase, and from tunnel to sanctuary over the second.
     const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9);
     if (Math.abs(target - this.depth) > 0.001) this.setDepth(this.depth + (target - this.depth) * Math.min(1, dt * 4));
@@ -248,7 +231,7 @@ export class Atmosphere {
       const near = y > -3 && Math.hypot(s.x - x, s.z - z) < 75, running = s.system.isStarted() && !s.system.isStopping();
       if (near && !running) s.system.start(); else if (!near && running) s.system.stop();
     }
-    this.ash.emitRate = y > -3 ? 40 : 12;
+    this.ash.emitRate = y > -3 ? 40 : 12; this.embers.emitRate = y > -3 ? 13 : 0;
 
     for (const f of this.flames) {
       const n = Math.sin(this.time * 11 + f.seed) * 0.08 + Math.sin(this.time * 23 + f.seed * 3) * 0.06;
@@ -265,7 +248,7 @@ export class Atmosphere {
       if (!keep && p.level === 0) p.source = free.shift() ?? null;
       const s = p.source;
       if (!s) { p.light.intensity = 0; continue; }
-      p.light.position.set(s.x, s.y, s.z); p.light.diffuse.copyFrom(s.colour); p.light.specular.copyFrom(s.colour); p.light.range = s.range;
+      p.light.position.set(s.x, s.y, s.z); p.light.diffuse.copyFrom(s.colour); s.colour.scaleToRef(0.35, p.light.specular); p.light.range = s.range;
       const flick = s.flicker ? 0.88 + Math.sin(this.time * 9 + s.x) * 0.07 + Math.sin(this.time * 17 + s.z) * 0.05 : 1;
       p.light.intensity = s.intensity * p.level * flick * (y > -3 ? 0.6 : 1);
     }
