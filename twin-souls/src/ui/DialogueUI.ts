@@ -1,7 +1,7 @@
 /** The conversation box, and the parchment used for documents. */
 import type { Choice, Node as TalkNode } from '../data/dialogue';
 import { controls } from '../game/Controls';
-import { el, keycap } from './dom';
+import { el, fixedKey, keycap } from './dom';
 
 interface Line { who?: string; text: string }
 
@@ -37,7 +37,7 @@ export class DialogueUI {
       const here = this.history.length;
       this.remember({ who: node.who, text: node.text });
       const finish = (answer: Choice | null | 'skip') => () => { this.options = []; this.goBack = this.skip = null; if (answer && answer !== 'skip') this.remember({ who: 'Your answer', text: answer.text }); resolve(answer); };
-      const current = () => this.draw(node, choices.length ? choices.map((c, i) => ({ key: el('kbd', { text: String(i + 1) }), text: c.text, tag: c.tag, act: finish(c) })) : [{ key: keycap('interact'), text: 'Continue', act: finish(null) }],
+      const current = () => this.draw(node, choices.length ? choices.map((c, i) => ({ key: fixedKey(String(i + 1)), text: c.text, tag: c.tag, act: finish(c) })) : [{ key: keycap('interact'), text: 'Continue', act: finish(null) }],
         here > 0 ? () => review(here - 1) : null, choices.length ? null : finish('skip'));
       // Looking back only shows old lines again. It never changes what was said or chosen.
       const review = (i: number): void => this.draw(this.history[i], [{ key: keycap('interact'), text: i + 1 < here ? 'Next line' : 'Return to the conversation', act: () => (i + 1 < here ? review(i + 1) : current()) }], i > 0 ? () => review(i - 1) : null, i + 1 < here ? current : null, true);

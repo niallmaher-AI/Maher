@@ -4,6 +4,9 @@ import { newGame, type Chapter, type SaveData } from './GameState';
 /** One place for each chapter, so that starting the second can never overwrite the first. */
 const KEYS: Record<Chapter, string> = { 1: 'twin-souls.save.v1', 2: 'twin-souls.chapter-two.v1' };
 
+/** Marks a file as one of ours. */
+const BACKUP_MARK = 'the-twin-souls';
+
 /** localStorage can be blocked (private windows, embedded pages). The game must still run without it. */
 function storage(): Storage | null {
   try {
@@ -32,7 +35,31 @@ export class SaveManager {
     return data?.chapter === chapter ? data : null;
   }
 
+  /**
+   * A copy of every saved chapter, as text for a file. Browsers can delete what a page has stored (Safari does after seven
+   * days without a visit), and a save cannot move to another computer or web address by itself. A file solves both.
+   */
+  backup(): string | null {
+    const saves = ([1, 2] as Chapter[]).map((c) => this.load(c)).filter((s) => s !== null);
+    return saves.length ? JSON.stringify({ game: BACKUP_MARK, made: new Date().toISOString(), saves }) : null;
+  }
+  /** Puts the chapters in a backup back. Chapters that are not in it stay as they are. */
+  restore(saves: SaveData[]): boolean {
+    try { for (const s of saves) this.store!.setItem(KEYS[s.chapter], JSON.stringify(s)); return true; } catch { return false; }
+  }
+
   clear(chapter: Chapter): void { this.store?.removeItem(KEYS[chapter]); }
+}
+
+/** Reads a backup file. Returns null unless every save in it is sound, so that a wrong file can never spoil a good save. */
+export function parseBackup(text: string): SaveData[] | null {
+  try {
+    const file = JSON.parse(text) as { game?: string; saves?: unknown[] };
+    if (file?.game !== BACKUP_MARK || !Array.isArray(file.saves) || !file.saves.length) return null;
+    const record = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const saves = file.saves.map((s) => parseSave(JSON.stringify(s)));
+    return saves.every((s): s is SaveData => !!s && s.chapter in KEYS && Number.isFinite(s.gold) && [s.inventory, s.flags, s.equipment].every(record) && [s.decisions, s.skills, s.discovered, s.explored].every(Array.isArray)) ? saves : null;
+  } catch { return null; }
 }
 
 /** Reads a save, rejecting anything damaged. Missing fields are filled in from a fresh game. */

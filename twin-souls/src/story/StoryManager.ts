@@ -183,13 +183,16 @@ export class StoryManager {
   private async fightPatrol(patrol: Patrol): Promise<void> {
     const g = this.game, { def } = patrol;
     await g.playScene(async () => {
-      const before = { x: g.player.x, y: g.player.y, z: g.player.z };
-      const outcome = await g.fight({ enemies: def.members, actors: patrol.actors, ...(def.ambush && { entrance: 'leap' as const, ideal: { x: (def.ambush.area.minX + def.ambush.area.maxX) / 2, z: (def.ambush.area.minZ + def.ambush.area.maxZ) / 2 } }) });
-      if (outcome === 'defeat') {
-        await g.menu.defeat(false);
-        g.revive(0.6); patrol.alert = false; patrol.calm = 9; patrol.next = 1;
-        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(def.route[0][0] + i, def.y, def.route[0][1]); }); if (def.ambush) this.hide(patrol);
-        g.player.place(before.x, before.y, before.z);
+      const { x, y, z, yaw } = g.player, { health, energy } = g.state.data.stats, potions = g.inventory.count('potion'), places = patrol.actors.map((a) => [a.x, a.y, a.z, a.yaw] as const);
+      const { ambush } = def, ground = ambush && { entrance: 'leap' as const, ideal: { x: (ambush.area.minX + ambush.area.maxX) / 2, z: (ambush.area.minZ + ambush.area.maxZ) / 2 } };
+      while (await g.fight({ enemies: def.members, actors: patrol.actors, ...ground }) === 'defeat') {
+        const next = await g.menu.defeat(false), used = potions - g.inventory.count('potion'); if (used > 0) g.inventory.add('potion', used);
+        // Everything as it was, but never so hurt that the fight cannot be won.
+        g.state.data.stats.health = Math.min(health, g.stats.maxHealth); g.state.data.stats.energy = energy; g.revive(0.6); g.player.place(x, y, z, yaw);
+        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(...places[i]); });
+        if (next === 'again') continue;
+        patrol.alert = false; patrol.calm = 9; patrol.next = 1;
+        patrol.actors.forEach((a, i) => a.place(def.route[0][0] + i, def.y, def.route[0][1])); if (ambush) this.hide(patrol);
         return;
       }
       g.rewards(def.members); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);

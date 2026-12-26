@@ -1,0 +1,26 @@
+/**
+ * What "The story so far" can say, in story order. A line is told once its flag is set. `chapter` is only needed to tell a
+ * line in another chapter than the one being played; left out, it belongs to whichever chapter has the flag.
+ */
+import type { Chapter } from '../game/GameState';
+
+export interface RecapLine { flag: string; chapter?: Chapter; text: string }
+export const RECAP: RecapLine[] = [
+  { chapter: 1, flag: 'reached_square', text: 'Kael came back to Harrowmere, the village he once refused to burn. Somebody else had burned it.' },
+  { chapter: 1, flag: 'wren_freed', text: 'He dug Wren Hale out from beneath her father\'s workshop.' },
+  { chapter: 1, flag: 'corin_saved', text: 'Her father Corin rose against him as one of the Forsaken. Kael reached the man inside, and Corin showed him the tavern hatch.' },
+  { chapter: 1, flag: 'corin_lost', text: 'Her father Corin rose against him as one of the Forsaken, and fell by his hand.' },
+  { chapter: 1, flag: 'entered_underground', text: 'Following the pull of his swords, he found a way beneath the village.' },
+  { chapter: 1, flag: 'door_open', text: 'A great stone door opened for the two swords, and for nothing else.' },
+  { chapter: 1, flag: 'read_prophecy', text: 'In the Sanctuary of Two Souls he read of a darkness to come, and of a betrayed knight who would carry both blades.' },
+  { chapter: 1, flag: 'trial_light', text: 'He stood until dawn in the Trial of Light.' },
+  { chapter: 1, flag: 'trial_shadow', text: 'He faced his own likeness in the Trial of Shadow.' },
+  { chapter: 1, flag: 'trial_unity', text: 'He overcame the Guardian, and Solara and Umbra woke in his hands.' },
+  { chapter: 1, flag: 'chapter_complete', text: 'He carried their light back up to the village.' },
+
+  { chapter: 2, flag: 'm_ravine', text: 'Marching lights led Kael up Cairn Pass, to a gorge with no bridge.' },
+  { chapter: 2, flag: 'm_crossed', text: 'He built his own way across.' },
+  { chapter: 2, flag: 'scout_found', text: 'On a high ledge he found the last camp of a scout called Wick.' },
+  { chapter: 2, flag: 'm_challenged', text: 'At the gate of Cairnhold a dead sergeant, Maud Kerrow, asked for his name.' },
+  { chapter: 2, flag: 'm_admitted', text: 'She let him in, once he had wiped his boots.' },
+];

@@ -15,6 +15,8 @@ export interface Fighter {
   /** What it will do on its next turn. The player can see this. */
   intent: EnemyMove;
   turnsTaken: number;
+  /** What Kael has done to the heavy attack it is preparing: 'broken' costs it the turn, 'weakened' halves the blow. */
+  interrupted?: 'broken' | 'weakened';
 }
 
 export interface ActionView {
@@ -39,6 +41,7 @@ export type CombatEvent =
   | { t: 'energy'; energy: number }
   | { t: 'meter'; value: number }
   | { t: 'ward'; ward: 'sun' | 'moon'; up: boolean }
+  | { t: 'interrupted'; enemy: number; how: 'broken' | 'weakened' }
   | { t: 'enemyDown'; enemy: number }
   | { t: 'intents' }
   | { t: 'end'; outcome: Outcome };
