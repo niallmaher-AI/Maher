@@ -6,12 +6,15 @@
  */
 import {
   CascadedShadowGenerator, Color3, Color4, ColorCurves, CreatePlane, CreateSphere, CubeTexture, DefaultRenderingPipeline, DirectionalLight, DynamicTexture, HemisphericLight,
-  ImageProcessingConfiguration, Light, Mesh, ParticleSystem, PointLight, Scene, SSAO2RenderingPipeline, TransformNode, Vector3,
+  ImageProcessingConfiguration, Light, Mesh, ParticleSystem, PBRMaterial, PointLight, Scene, SSAO2RenderingPipeline, TransformNode, Vector3,
   type AbstractMesh, type Camera, type InstancedMesh, type ShaderMaterial,
 } from '@babylonjs/core';
 import { asset } from '../game/Assets';
+import { lookAt, mix, moonAt, sunAt, type Climate, type Look, type Rgb } from './DayNight';
 import { clamp, lerp } from './Noise';
-import { flameMaterial, installMist, skyMaterial, SUN, WindPlugin } from './Shaders';
+import { Precipitation } from './Precipitation';
+import { flameMaterial, installMist, outside, PHOTO_SUN, skyMaterial, tellMist, towards, WindPlugin } from './Shaders';
+import { Weather } from './Weather';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -21,17 +24,13 @@ export interface LightSource {
   flicker: boolean; enabled: boolean;
 }
 
-/** The look of one depth of the world. We blend between them as Kael goes down. */
-interface Mood { sky: number; skyColour: Color3; groundColour: Color3; around: number; sun: number; fog: number; fogColour: Color3; exposure: number }
-const MOODS: Mood[] = [
-  { sky: 1.7, skyColour: new Color3(0.60, 0.64, 0.82), groundColour: new Color3(0.42, 0.31, 0.25), around: 3.4, sun: 7.5, fog: 0.0125, fogColour: new Color3(0.33, 0.25, 0.235), exposure: 1.75 },
-  { sky: 0.65, skyColour: new Color3(0.55, 0.50, 0.50), groundColour: new Color3(0.28, 0.20, 0.15), around: 0.1, sun: 0, fog: 0.022, fogColour: new Color3(0.010, 0.008, 0.007), exposure: 1.7 },
-  { sky: 1.15, skyColour: new Color3(0.42, 0.45, 0.66), groundColour: new Color3(0.24, 0.17, 0.28), around: 0.16, sun: 0, fog: 0.014, fogColour: new Color3(0.010, 0.010, 0.024), exposure: 1.7 },
+/** The look underground, where no weather reaches: first the tunnels, then the Sanctuary. The surface comes from DayNight.ts. */
+const DEEP: Look[] = [
+  { ...lookAt(19, 'village'), sky: 0.65, skyColour: [0.55, 0.50, 0.50], groundColour: [0.28, 0.20, 0.15], around: 0.1, sun: 0, fog: 0.022, fogColour: [0.010, 0.008, 0.007], exposure: 1.7, aroundTint: [1, 1, 1], glow: 0 },
+  { ...lookAt(19, 'village'), sky: 1.15, skyColour: [0.42, 0.45, 0.66], groundColour: [0.24, 0.17, 0.28], around: 0.16, sun: 0, fog: 0.014, fogColour: [0.010, 0.010, 0.024], exposure: 1.7, aroundTint: [1, 1, 1], glow: 0 },
 ];
-/** Chapter Two: late, cold light, with more fog and a weak sun. It takes the place of the first mood above. */
-const MOUNTAIN: Mood = { sky: 1.5, skyColour: new Color3(0.50, 0.62, 0.92), groundColour: new Color3(0.36, 0.41, 0.54), around: 1.4, sun: 2.8, fog: 0.021, fogColour: new Color3(0.15, 0.20, 0.31), exposure: 1.45 };
-const SUNLIGHT = { village: new Color3(1, 0.60, 0.33), mountain: new Color3(0.86, 0.86, 1) };
-export type Climate = keyof typeof SUNLIGHT;
+/** The title screen always shows the sunset. */
+const TITLE_HOUR = 19;
 const POOL = 4;
 
 export class Atmosphere {
@@ -44,8 +43,10 @@ export class Atmosphere {
   private readonly casters: AbstractMesh[] = [];
   private pipeline: DefaultRenderingPipeline | null = null;
   private readonly ash: ParticleSystem;
-  private snow: ParticleSystem | null = null;
-  private climate: Climate = 'village';
+  readonly weather = new Weather();
+  readonly falling: Precipitation;
+  /** How strongly the sun shines here and now, from 0 to 1. The shafts of light in the chapel follow it. */
+  sunshine = 1;
   private readonly follow: TransformNode;
   private flame: Mesh | null = null;
   private flameLook: ShaderMaterial | null = null;
@@ -62,17 +63,18 @@ export class Atmosphere {
     scene.environmentTexture = CubeTexture.CreateFromPrefilteredData(asset('sky/dusk.env'), scene); this.skyLook = skyMaterial(scene);
     this.sky = new HemisphericLight('sky-light', new Vector3(0, 1, 0), scene);
     this.sky.specular = new Color3(0.25, 0.25, 0.28);
-    this.sun = new DirectionalLight('sun', SUN, scene);
+    this.sun = new DirectionalLight('sun', towards(326, 19).scale(-1), scene);
     this.sun.diffuse = new Color3(1, 0.60, 0.33); this.sun.specular = this.sun.diffuse;
     for (let i = 0; i < POOL; i++) {
       const light = new PointLight(`flame-light-${i}`, Vector3.Zero(), scene);
       light.falloffType = Light.FALLOFF_STANDARD; light.intensity = 0;
       this.pool.push({ light, source: null, level: 0 });
     }
+    this.falling = new Precipitation(scene, camera);
     this.dome = this.buildSky();
     this.follow = new TransformNode('ash-follow', scene);
     this.ash = this.buildAsh(); this.embers = this.buildEmbers();
-    this.setDepth(0);
+    this.shine();
   }
 
   // --- Sky -----------------------------------------------------------------
@@ -84,22 +86,11 @@ export class Atmosphere {
     return dome;
   }
 
-  /** Changes the light, the sky and what falls from it. */
+  /** Says where we are. Ash and sparks belong to the burned village. */
   setClimate(climate: Climate): void {
-    if (climate === this.climate) return;
-    this.climate = climate; this.sun.diffuse = this.sun.specular = SUNLIGHT[climate];
     this.skyLook.setFloat('cold', climate === 'mountain' ? 1 : 0);
-    if (climate === 'mountain') { this.ash.stop(); this.embers.stop(); (this.snow ??= this.buildSnow()).start(); } else { this.snow?.stop(); this.ash.start(); this.embers.start(); }
-    this.setDepth(this.depth);
-  }
-  private buildSnow(): ParticleSystem {
-    const p = new ParticleSystem('snow', 900, this.scene);
-    p.particleTexture = this.puffTexture(); p.emitter = this.follow as unknown as AbstractMesh;
-    p.minEmitBox = new Vector3(-16, 1, -16); p.maxEmitBox = new Vector3(16, 10, 16);
-    p.color1 = new Color4(0.86, 0.9, 1, 0.85); p.color2 = new Color4(0.7, 0.76, 0.9, 0.7); p.colorDead = new Color4(0.7, 0.76, 0.9, 0);
-    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = 150; p.updateSpeed = 1 / 60;
-    p.direction1 = new Vector3(0.6, -1.3, -0.3); p.direction2 = new Vector3(1.7, -0.8, 0.6); p.gravity = Vector3.Zero(); p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    return p;
+    if (climate === 'mountain') { this.ash.stop(); this.embers.stop(); } else { this.ash.start(); this.embers.start(); }
+    this.shine();
   }
 
   // --- Fire, smoke and ash -------------------------------------------------
@@ -232,36 +223,59 @@ export class Atmosphere {
     image.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     p.grainEnabled = q === 'high'; p.grain.intensity = 5; p.grain.animated = true;
     this.pipeline = p;
-    this.setDepth(this.depth);
+    this.shine();
   }
 
   // --- Every frame ---------------------------------------------------------
 
-  /** 0 is the village, 1 the tunnels, 2 the sanctuary. Values in between are blended. */
-  setDepth(depth: number): void {
-    this.depth = depth;
-    const i = Math.min(1, Math.floor(depth)), t = clamp(depth - i), a = i === 0 && this.climate === 'mountain' ? MOUNTAIN : MOODS[i], b = MOODS[i + 1];
-    this.sky.intensity = lerp(a.sky, b.sky, t); Color3.LerpToRef(a.skyColour, b.skyColour, t, this.sky.diffuse); Color3.LerpToRef(a.groundColour, b.groundColour, t, this.sky.groundColor);
-    this.sun.intensity = lerp(a.sun, b.sun, t);
-    this.scene.environmentIntensity = lerp(a.around, b.around, t); this.scene.fogDensity = lerp(a.fog, b.fog, t); Color3.LerpToRef(a.fogColour, b.fogColour, t, this.scene.fogColor);
-    const f = this.scene.fogColor; this.skyLook.setColor3('mist', f); this.scene.clearColor.set(f.r, f.g, f.b, 1);
-    if (this.pipeline) this.pipeline.imageProcessing.exposure = lerp(a.exposure, b.exposure, t);
-    this.dome.setEnabled(depth < 0.98);
-    if (this.shadows) this.sun.shadowEnabled = depth < 0.98;
+  private readonly toSun = new Vector3();
+  private readonly toMoon = new Vector3();
+  private tinted = -1;
+  /** Works out all the light for this moment, from the hour, the weather and how deep Kael is. */
+  private shine(): void {
+    const w = this.weather, title = !this.running, hour = title ? TITLE_HOUR : w.sky.hour, night = title ? 0 : w.night, open = title ? lookAt(hour, 'village') : w.look();
+    const i = Math.min(1, Math.floor(this.depth)), t = clamp(this.depth - i), l = mix(i === 0 ? open : DEEP[0], DEEP[i], t), set = (c: Color3, v: Rgb) => c.set(v[0], v[1], v[2]);
+    this.sky.intensity = l.sky; set(this.sky.diffuse, l.skyColour); set(this.sky.groundColor, l.groundColour);
+
+    // One light is the sun by day and the moon by night. It fades out before it changes over, so nobody sees it jump.
+    const sun = sunAt(hour), moon = moonAt(hour), byDay = sun.height > -3, at = byDay ? sun : moon;
+    towards(sun.bearing, sun.height, this.toSun); towards(moon.bearing, moon.height, this.toMoon);
+    towards(at.bearing, Math.max(at.height, 12), this.sun.direction).scaleInPlace(-1); // Never flatter than this, or shadows stretch for ever.
+    this.sun.intensity = l.sun * (byDay ? clamp((sun.height + 2) / 5) : clamp((-3 - sun.height) / 4) * clamp((moon.height + 6) / 9)); set(this.sun.diffuse, l.sunColour); this.sun.specular = this.sun.diffuse;
+    this.sunshine = byDay ? clamp(this.sun.intensity / 6) : this.sun.intensity / 40;
+
+    this.scene.environmentIntensity = l.around; this.scene.fogDensity = l.fog; set(this.scene.fogColor, l.fogColour); tellMist(this.scene, sun.bearing, Math.max(sun.height, 0), l.glow * (1 - this.depth));
+    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1); if (this.pipeline) this.pipeline.imageProcessing.exposure = l.exposure;
+
+    // The photographed light comes from one sunset. Turning it follows the sun, and tinting it suits it to the hour.
+    const around = this.scene.environmentTexture as CubeTexture; around.rotationY = (PHOTO_SUN - sun.bearing) * Math.PI / 180 + 0.0001;
+    if (Math.abs(this.time - this.tinted) > 0.25) { this.tinted = this.time; for (const m of this.scene.materials) if (m instanceof PBRMaterial) m.reflectionColor.set(...l.aroundTint); }
+
+    const s = this.skyLook, cloud = title ? 0.1 : w.air.cloud, light = lerp(1, 0.55, clamp((cloud - 0.4) / 0.6)); s.setColor3('mist', f); s.setVector3('sunAt', this.toSun); s.setVector3('moonAt', this.toMoon);
+    s.setColor3('zenith', set(this.paint.zenith, open.zenith)); s.setColor3('horizon', set(this.paint.horizon, open.horizon)); s.setFloat('photo', open.photo); s.setFloat('glow', open.glow); s.setFloat('cloud', cloud); s.setFloat('night', night); s.setFloat('time', this.time); s.setFloat('turn', (PHOTO_SUN - sun.bearing) / 360);
+    const lit = lerp(1, 0.045, night) * light; s.setColor3('cloudLit', this.paint.lit.set((open.horizon[0] * 0.8 + open.sunColour[0] * 0.55) * lit, (open.horizon[1] * 0.8 + open.sunColour[1] * 0.55) * lit, (open.horizon[2] * 0.8 + open.sunColour[2] * 0.55) * lit));
+    s.setColor3('cloudDark', this.paint.dark.set((open.horizon[0] * 0.5 + open.zenith[0] * 0.5) * light, (open.horizon[1] * 0.5 + open.zenith[1] * 0.5) * light, (open.horizon[2] * 0.5 + open.zenith[2] * 0.5) * light));
+    this.dome.setEnabled(this.depth < 0.98); if (this.shadows) this.sun.shadowEnabled = this.depth < 0.98;
+    outside.wet = title ? 0 : w.wet; outside.rain = title ? 0 : w.air.rain; outside.cover = title ? 0 : w.cover; outside.night = night * (1 - Math.min(1, this.depth));
   }
+  /** The sky program keeps hold of each colour it is given, so every one needs its own. */
+  private readonly paint = { zenith: new Color3(), horizon: new Color3(), lit: new Color3(), dark: new Color3(), falling: new Color3() };
+  /** False on the title screen, where time stands still. */
+  running = false;
 
   update(dt: number, x: number, y: number, z: number): void {
-    this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time);
-    // Blend from daylight to tunnel over the first staircase, and from tunnel to sanctuary over the second.
-    const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9);
-    if (Math.abs(target - this.depth) > 0.001) this.setDepth(this.depth + (target - this.depth) * Math.min(1, dt * 4));
+    this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time); this.weather.update(dt, this.running);
+    // 0 is the surface, 1 the tunnels and 2 the Sanctuary. The first staircase blends one pair, and the second the next.
+    const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9); this.depth = Math.abs(target - this.depth) > 0.001 ? this.depth + (target - this.depth) * Math.min(1, dt * 4) : target;
+    this.shine();
+    const f = this.scene.fogColor, night = this.weather.night, pale = lerp(1.5, 2.6, night); this.falling.update(dt, this.weather.air, this.paint.falling.set(f.r * pale + 0.05, f.g * pale + 0.055, f.b * pale + 0.07), this.running && y > -3);
     this.follow.position.set(x, y, z);
 
     for (const s of this.smokes) {
       const near = y > -3 && Math.hypot(s.x - x, s.z - z) < 75, running = s.system.isStarted() && !s.system.isStopping();
       if (near && !running) s.system.start(); else if (!near && running) s.system.stop();
     }
-    this.ash.emitRate = y > -3 ? 40 : 12; this.embers.emitRate = y > -3 ? 13 : 0;
+    const damp = 1 - this.weather.air.rain; this.ash.emitRate = y > -3 ? 40 * damp : 12; this.embers.emitRate = y > -3 ? 13 * damp : 0;
 
     for (const f of this.flames) {
       const n = Math.sin(this.time * 11 + f.seed) * 0.08 + Math.sin(this.time * 23 + f.seed * 3) * 0.06;
@@ -280,7 +294,7 @@ export class Atmosphere {
       if (!s) { p.light.intensity = 0; continue; }
       p.light.position.set(s.x, s.y, s.z); p.light.diffuse.copyFrom(s.colour); s.colour.scaleToRef(0.35, p.light.specular); p.light.range = s.range;
       const flick = s.flicker ? 0.88 + Math.sin(this.time * 9 + s.x) * 0.07 + Math.sin(this.time * 17 + s.z) * 0.05 : 1;
-      p.light.intensity = s.intensity * p.level * flick * (y > -3 ? 0.6 : 1);
+      p.light.intensity = s.intensity * p.level * flick * (y > -3 ? lerp(0.6, 1.25, night) : 1); // By night, fires are what the eye finds first.
     }
   }
 }

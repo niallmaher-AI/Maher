@@ -155,7 +155,7 @@ export class BuildManager {
       for (const [id, n] of costs) inventory.remove(id, n);
       this.plan.add(p); this.raise(p); audio.play(p.kind === 'stone_wall' ? 'block' : 'hit');
     }
-    this.redrawAround(p); if (p.level === 0) this.clearGrass();
+    this.redrawAround(p); this.keepDry(); if (p.level === 0) this.clearGrass();
     this.game.state.data.built = this.plan.store(); this.game.saveSoon(); this.aim();
   }
 
@@ -168,7 +168,7 @@ export class BuildManager {
     this.plan.restore(this.game.state.data.built);
     for (const p of this.plan.pieces) this.raise(p);
     for (const key of this.chunksFor(this.plan.pieces)) this.draw(key);
-    this.clearGrass();
+    this.clearGrass(); this.keepDry();
   }
 
   /** How far the ground lies below a piece on the lowest storey, where a footing is needed to fill the gap. 0 if none is. */
@@ -199,6 +199,8 @@ export class BuildManager {
     this.game.world.collision.remove([...s.boxes, ...s.other]); for (const part of [...s.boxes, ...s.other]) if (!('dx' in part)) this.own.delete(part); this.solid.delete(p);
     const f = this.fires.get(p); if (f) { this.game.world.atmosphere.removeFlame(f); this.fires.delete(p); }
   }
+  /** Rain and snow stop at the roofs. */
+  private keepDry(): void { this.game.world.shelter(this.plan.pieces.filter((p) => p.kind === 'roof' || (p.kind === 'floor' && p.level > 0)).map((p) => ({ x: p.x, z: p.z, w: 1.1, d: 1.1, turn: 0, top: heightOf(p) + (p.kind === 'roof' ? 0.8 : 0.1) }))); }
   private clearGrass(): void { this.game.world.vegetation.clearGrass(this.plan.pieces.filter((p) => p.level === 0 && (p.kind === 'floor' || p.kind === 'campfire')).map((p) => ({ minX: p.x - 1, maxX: p.x + 1, minZ: p.z - 1, maxZ: p.z + 1 }))); }
 
   /** Neighbours share corner posts and roof ends, so everything within a cell of a change is redrawn too. */

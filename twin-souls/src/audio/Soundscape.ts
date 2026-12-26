@@ -7,10 +7,10 @@
 import { hall, Instruments, pitch } from './Instruments';
 import type { Layer, Scene } from './scores/types';
 
-const STEADY = ['wind', 'leaves', 'water', 'hum'] as const, EVENTS = ['fire', 'drips', 'birds', 'chimes'] as const;
+const STEADY = ['wind', 'leaves', 'water', 'hum', 'rain'] as const, EVENTS = ['fire', 'drips', 'birds', 'chimes', 'owl'] as const;
 type EventLayer = (typeof EVENTS)[number];
 /** The average number of seconds between two events. */
-const EVERY: Record<EventLayer, number> = { fire: 0.22, drips: 2.6, birds: 7, chimes: 17 };
+const EVERY: Record<EventLayer, number> = { fire: 0.22, drips: 2.6, birds: 7, chimes: 17, owl: 34 };
 /** Notes that agree with the music of any chapter written so far. */
 const CHIMES = ['A4', 'E4', 'D5', 'A5'];
 const AHEAD = 0.6;
@@ -19,12 +19,28 @@ const FADE = 1.4;
 /** Balances these sounds under the music. */
 const LEVEL = 0.24;
 
+/** The sky as the ear knows it, each from 0 to 1. `hush` is the quiet that snow and mist bring. */
+export interface Skies { rain: number; wind: number; hush: number; night: number }
+/** The weather the scenes in scores/ were written for. */
+export const FAIR: Skies = { rain: 0, wind: 0.2, hush: 0, night: 0 };
+
+/** What the weather does to a scene in the open air. A scene without birds has no owl either, because the story relies on that silence. */
+export function weathered(scene: Scene, s: Skies): Scene {
+  const calm = 1 - s.hush * 0.3, gust = (1 + (s.wind - FAIR.wind) * 0.6) * calm, out: Scene = { ...scene, wind: (scene.wind ?? 0) * gust, leaves: (scene.leaves ?? 0) * gust * (1 - s.night * 0.4), rain: s.rain, birds: (scene.birds ?? 0) * (1 - s.night) * (1 - s.rain), owl: scene.birds ? s.night * (1 - s.rain) : 0 };
+  if (scene.fire) out.fire = scene.fire * (1 - s.rain * 0.5); return out;
+}
+
 export class Soundscape {
   private readonly output: GainNode;
   private readonly layers: Record<Layer, GainNode>;
   private readonly noise: AudioBuffer;
   private readonly band: Instruments;
-  private readonly next: Record<EventLayer, number> = { fire: 0, drips: 0, birds: 0, chimes: 0 };
+  private readonly next: Record<EventLayer, number> = { fire: 0, drips: 0, birds: 0, chimes: 0, owl: 0 };
+  private place: Scene = {};
+  private level = 1;
+  private open = false;
+  private skies = FAIR;
+  /** The mixture playing now, with the weather included. */
   private scene: Scene = {};
   private _volume = 0.5;
 
@@ -33,10 +49,11 @@ export class Soundscape {
     this.output = c.createGain(); this.output.connect(to); this.setLevel();
     const cave = c.createConvolver(), wet = c.createGain(); cave.buffer = hall(c, 2.4); wet.gain.value = 0.8; cave.connect(wet); wet.connect(this.output);
     const layer = (echo = false) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.output); if (echo) g.connect(cave); return g; };
-    this.layers = { wind: layer(), leaves: layer(), water: layer(), hum: layer(), fire: layer(), drips: layer(true), birds: layer(true), chimes: layer(true) };
+    this.layers = { wind: layer(), leaves: layer(), water: layer(), hum: layer(), fire: layer(), drips: layer(true), birds: layer(true), chimes: layer(true), rain: layer(), owl: layer(true) };
     this.noise = softNoise(c, 11);
     this.stream('wind', 340, 0.6, 1.5, 0.043, 110); this.stream('leaves', 1900, 0.4, 0.5, 0.071, 350);
     this.stream('water', 520, 0.7, 0.8, 0.11, 40); this.stream('water', 1250, 0.9, 0.4, 0.17, 120);
+    this.stream('rain', 780, 0.35, 0.42, 0.05, 90); this.stream('rain', 3100, 0.5, 0.34, 0.083, 260);
     // A low hum for the places underground, on G and D, to agree with the music there.
     for (const [hz, level] of [[98, 0.08], [146.8, 0.06], [196, 0.035], [293.7, 0.016]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.value = level; o.connect(g); g.connect(this.layers.hum); o.start(); }
   }
@@ -52,9 +69,12 @@ export class Soundscape {
     n.connect(f); f.connect(g); g.connect(this.layers[layer]); n.start(0, Math.random() * 10);
   }
 
-  /** `level` turns the whole scene down, for example during a fight. */
-  setScene(scene: Scene, level = 1): void {
-    const t = this.c.currentTime; this.scene = scene;
+  /** `level` turns the whole scene down, for example during a fight. `open` says whether the weather reaches this place. */
+  setScene(scene: Scene, level = 1, open = false): void { this.place = scene; this.level = level; this.open = open; this.blend(); }
+  /** Keeps the place and its level, and changes only what the sky does to it. */
+  setWeather(skies: Skies): void { this.skies = skies; this.blend(); }
+  private blend(): void {
+    const t = this.c.currentTime, scene = this.scene = this.open ? weathered(this.place, this.skies) : this.place, level = this.level;
     for (const id of [...STEADY, ...EVENTS]) this.layers[id].gain.setTargetAtTime((scene[id] ?? 0) * level, t, FADE);
   }
 
@@ -73,6 +93,7 @@ export class Soundscape {
     if (id === 'fire') this.crackle(to, t, some(700, 2100), some(0.02, 0.07), some(0.1, 0.5));
     else if (id === 'drips') { const hz = some(620, 1050); this.glide(to, t, hz, hz * 1.35, 0.09, some(0.03, 0.07)); }
     else if (id === 'birds') { let at = t; const hz = some(1900, 2500), notes = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < notes; i++) { const h = hz * some(0.88, 1.15); this.glide(to, at, h, h * some(0.94, 1.08), 0.16, some(0.012, 0.024)); at += some(0.2, 0.34); } }
+    else if (id === 'owl') { const hz = some(330, 380); for (const [at, long] of [[0, 0.38], [0.85, 0.16], [1.1, 0.7]]) this.glide(to, t + at, hz, hz * 0.96, long, 0.05); }
     else this.band.bell(to, pitch(CHIMES[Math.floor(Math.random() * CHIMES.length)]), t, some(0.02, 0.04));
   }
   private crackle(to: AudioNode, t: number, hz: number, length: number, level: number): void {

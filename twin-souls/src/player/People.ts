@@ -10,6 +10,7 @@
 import { Bone, BoundingInfo, Color3, Constants, Matrix, Mesh, PBRMaterial, Skeleton, Texture, TransformNode, Vector3, VertexData, type Scene } from '@babylonjs/core';
 import { asset } from '../game/Assets';
 import type { MaterialKey, Materials } from '../world/Materials';
+import { MoonEdgePlugin } from '../world/Shaders';
 import { MODEL_FILES } from './Appearance';
 
 interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array }
@@ -96,5 +97,6 @@ function surface(scene: Scene, materials: Materials, name: string, look: { dead?
     if (kind === 'hair') { m.albedoTexture!.hasAlpha = true; m.useAlphaFromAlbedoTexture = true; m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST; m.alphaCutOff = 0.42; }
     if (kind === 'brow' || kind === 'lash' || kind === 'beard') { m.albedoTexture!.hasAlpha = true; m.useAlphaFromAlbedoTexture = true; m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND; m.zOffset = -1; m.alphaMode = Constants.ALPHA_COMBINE; }
   }
+  if (kind !== 'eyes') new MoonEdgePlugin(m);
   cache.set(key, m); return m;
 }

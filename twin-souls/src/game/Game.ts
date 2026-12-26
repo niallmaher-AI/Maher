@@ -296,6 +296,7 @@ export class Game {
     this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
     this.audio.setPlace(this.chapter, this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

@@ -1,4 +1,5 @@
 /** Saving and loading through the browser's localStorage, which survives closing the browser. */
+import { readSky } from '../world/Weather';
 import { newGame, type Chapter, type SaveData } from './GameState';
 
 /** One place for each chapter, so that starting the second can never overwrite the first. */
@@ -44,6 +45,6 @@ export function parseSave(raw: string): SaveData | null {
     const fresh = newGame();
     // Saves from before building was added have neither list.
     const built = Array.isArray(parsed.built) ? parsed.built.filter(Array.isArray) : [], gathered = Array.isArray(parsed.gathered) ? parsed.gathered : [];
-    return { ...fresh, ...parsed, built, gathered, stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
+    return { ...fresh, ...parsed, built, gathered, sky: readSky(parsed.sky, parsed.chapter === 2 ? 'mountain' : 'village'), stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
   } catch { return null; }
 }

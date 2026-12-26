@@ -7,11 +7,14 @@
  * browser playthrough measures each one and fails if any would be too quiet to hear.
  */
 import { Music } from './Music';
-import { Soundscape } from './Soundscape';
+import { FAIR, Soundscape, type Skies } from './Soundscape';
 import { pieceFor, sceneFor } from './scores';
 import type { Place } from './scores/types';
 
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
+
+/** Places where the weather can be heard. */
+const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain']);
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -63,7 +66,17 @@ export class AudioManager {
     const wanted = `${chapter} ${place} ${fighting}`; if (!this.context || wanted === this.place) return;
     this.place = wanted;
     this.music?.play(pieceFor(chapter, place, fighting), fighting);
-    this.nature?.setScene(sceneFor(chapter, place), fighting ? 0.5 : 1);
+    this.nature?.setScene(sceneFor(chapter, place), fighting ? 0.5 : 1, OPEN_AIR.has(place));
+  }
+
+  private sky = '';
+  /** The weather changes the background sounds of places in the open air. Null means fair weather by day, as on the title screen. */
+  setWeather(now: { air: { rain: number; snow: number; mist: number; wind: number }; night: number } | null): void {
+    if (!this.nature) return;
+    // Rounded to twentieths, so that a new fade begins only when there is something to hear.
+    const step = (v: number) => Math.round(v * 20) / 20, w: Skies = now ? { rain: step(now.air.rain), wind: step(now.air.wind), hush: step(Math.max(now.air.snow, now.air.mist)), night: step(now.night) } : FAIR;
+    const wanted = JSON.stringify(w); if (wanted === this.sky) return;
+    this.sky = wanted; this.nature.setWeather(w);
   }
 
   private burst(length: number, frequency: number, q: number, level: number, type: BiquadFilterType = 'bandpass', slide = 1, delay = 0): void {

@@ -16,7 +16,7 @@ export interface Piece {
 }
 
 /** The natural sounds that can be mixed. How each is made is in Soundscape.ts. */
-export type Layer = 'wind' | 'leaves' | 'water' | 'hum' | 'fire' | 'drips' | 'birds' | 'chimes';
+export type Layer = 'wind' | 'leaves' | 'water' | 'hum' | 'fire' | 'drips' | 'birds' | 'chimes' | 'rain' | 'owl';
 /** How loud each sound is, where 1 is its normal level. Sounds that are left out are silent. */
 export type Scene = Partial<Record<Layer, number>>;
 
