@@ -18,6 +18,8 @@ export interface CharacterModel {
   speed: number;
   /** Holding a ladder. `speed` is then how fast the character climbs. */
   climbing: boolean;
+  /** Crouched, whether moving or still. */
+  sneaking: boolean;
   /** Stand ready to fight. */
   guard: boolean;
   /** Plays a one-off action. A held action (fall, kneel, defend) stays until clear() is called. */

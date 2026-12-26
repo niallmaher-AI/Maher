@@ -30,8 +30,11 @@ export const SIDE_DIALOGUE: Record<string, Conversation> = {
     },
   },
   hesper: {
-    start: [{ if: [{ flag: 'chapter_complete' }], node: 'end' }, { if: [{ flag: 'ewe_freed' }, { notFlag: 'ewe_thanked' }], node: 'thanks' }, { if: [{ flag: 'hesper_met' }], node: 'hub' }, { node: 'a' }],
+    start: [{ if: [{ flag: 'chapter_complete' }], node: 'end' }, { if: [{ flag: 'ewe_freed' }, { notFlag: 'ewe_thanked' }], node: 'thanks' }, { if: [{ flag: 'hesper_met' }, { flag: 'field_mercy' }, { notFlag: 'hesper_heard' }], node: 'rested' }, { if: [{ flag: 'hesper_met' }, { flag: 'field_deceit' }, { notFlag: 'hesper_heard' }], node: 'coats' }, { if: [{ flag: 'hesper_met' }, { flag: 'field_fear' }, { notFlag: 'hesper_heard' }], node: 'driven' }, { if: [{ flag: 'hesper_met' }], node: 'hub' }, { node: 'a' }],
     nodes: {
+      rested: { who: 'Hesper', text: 'The two from the bottom field lay down. I watched them do it. You told them something, and I shan\'t ask what. Here, that\'s cheese in there, and there\'s a stone lady out past the west fields who likes a bit of bread. Tell her I sent you.', do: [{ set: 'hesper_heard' }, { give: 'ration', count: 2 }], to: 'hub' },
+      coats: { who: 'Hesper', text: 'The two from the bottom field came by. They asked me if I\'d seen any little coats. I\'d a fair idea who had sent them, and I said no, and off they went to look again. They\'ll be looking a good while.', do: [{ set: 'hesper_heard' }], to: 'hub' },
+      driven: { who: 'Hesper', text: 'They came up as far as the stones with their aprons over their heads. I\'ve known them all my life. I sang to them until they put them down again. You sit over there, if you\'re sitting.', do: [{ set: 'hesper_heard' }], to: 'hub' },
       a: { text: 'An old woman sits among the standing stones with a crook across her knees, singing to a field with no sheep in it.', do: [{ set: 'hesper_met' }], to: 'b' },
       b: { who: 'Hesper', text: 'Forty years I\'ve grazed this hill. Fire goes round the stones, you know. It went round me with them. I had thirty ewes that night and I\'ve one now, and I\'ve lost her.', to: 'hub' },
       hub: { who: 'Hesper', text: 'Sit, if you\'re sitting.',

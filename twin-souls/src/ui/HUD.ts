@@ -15,9 +15,12 @@ export class HUD {
   private readonly notices = el('div', { class: 'notices' });
   private readonly strip = el('div', { class: 'strip' });
   private readonly marker = el('div', { class: 'marker', title: 'Where the story goes next' });
+  /** While sneaking or being chased: whether anybody has noticed. */
+  private readonly watch = el('div', { class: 'watch' }, el('span'), el('i'));
   private readonly timer = el('div', { class: 'timer' });
   private readonly sprint = el('button', { class: 'sprint', onclick: () => this.game.toggleSprint() }, keycap('sprintToggle'), el('span', { text: 'Sprint: off' }));
   private readonly buildKey = el('span', {}, keycap('build'), 'Build');
+  private readonly sneakKey = el('span', {}, keycap('sneak'), el('span', { text: 'Sneak' }));
   private readonly flash = el('div', { class: 'flash' });
   private thoughtUntil = 0;
   private objectiveText = '';
@@ -27,8 +30,8 @@ export class HUD {
     for (const [name, a] of [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]] as const) { const s = el('span', { text: name, class: name.length > 1 ? 'minor' : '' }); s.dataset.a = String(a); this.strip.append(s); }
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
-      compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
-      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
+      compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer, this.watch,
+      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, this.sneakKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
     this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);
@@ -39,6 +42,10 @@ export class HUD {
     this.root.classList.toggle('hidden', mode === 'menu' || mode === 'combat' || mode === 'dialogue');
     this.buildKey.style.display = this.game.canBuild ? '' : 'none';
     const running = this.game.settings.sprint; this.sprint.classList.toggle('on', running); this.sprint.lastElementChild!.textContent = running ? 'Sprint: on' : 'Sprint: off';
+    const low = this.game.player.sneaking, watch = mode === 'explore' ? this.game.story.watch : null;
+    this.sneakKey.lastElementChild!.textContent = low ? 'Stand up' : 'Sneak';
+    this.watch.className = `watch${watch && (low || watch.seen) ? ' on' : ''}${watch?.seen ? ' seen' : watch && watch.suspicion > 0 ? ' unsure' : ''}`;
+    if (watch) { this.watch.firstElementChild!.textContent = watch.seen ? 'Seen' : watch.suspicion > 0 ? 'They have noticed something' : watch.near ? 'Hidden' : 'Sneaking'; (this.watch.lastElementChild as HTMLElement).style.width = `${(watch.seen ? 1 : watch.suspicion) * 100}%`; }
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
     const goal = controls.fill(quests.objective);

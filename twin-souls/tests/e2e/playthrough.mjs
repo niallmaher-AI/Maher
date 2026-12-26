@@ -5,7 +5,8 @@
  * A fifth plays the first part of Chapter Two.
  * A sixth tries the fighting, comfort and backup features.
  * A seventh plays with a pretend game controller.
- * Name a run (saved, defeated, side, features, pad, building, crossing or mountain) to do only that one.
+ * An eighth sneaks past patrols, talks to them, and hears what people say about it.
+ * Name a run (saved, defeated, side, features, pad, quiet, building, crossing or mountain) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -178,7 +179,7 @@ async function saved() {
 
   const square = await ev(() => go(0, 0, -7)); await shot('square');
   const finds = await ev(async () => { const r = []; for (const id of ['decree', 'statue', 'well', 'anvil', 'ledger']) r.push(await act(id)); return r; });
-  const people = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after']), await meet('brannoc', ['desert', 'healing potion', 'Whistle'])]); await ev(() => D.advance(0.3));
+  const people = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after']), await meet('brannoc', ['desert', 'healing potion', 'more of you', 'Whistle'])]); await ev(() => D.advance(0.3));
   const wren = await ev(() => meet('wren', ['digging', 'way under', 'find him']));
   const far = await ev(async () => { const r = []; for (const id of ['farm_chest', 'barn_sacks', 'camp', 'dispatch']) r.push(await act(id)); return r; });
   check(run, 5, 'Kael can enter and explore Harrowmere', square === 'arrived' && await ev(() => game.state.data.discovered.length) > 5, `${await ev(() => game.state.data.discovered.join(', '))}`);
@@ -639,7 +640,64 @@ async function mountain() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated, side, features, pad, building, crossing, mountain };
+/** Everything about avoiding a fight, played with the real keys. */
+async function quiet() {
+  const run = 'quiet', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => {
+    window.patrol = (id) => game.story.patrols.find((q) => q.def.id === id);
+    window.sign = () => (document.querySelector('.watch.on')?.innerText ?? '');
+    /** Puts a patrol somewhere open, facing a given way, and keeps it on the spot. */
+    window.post = (id, x, z, yaw) => { const q = patrol(id); q.alert = false; q.suspicion = 0; q.calm = 0; q.slip = null; q.next = 0; q.def = { ...q.def, speed: 0 }; q.actors.forEach((a, i) => a.place(x + i * 1.1, q.def.y, z, yaw)); q.def.route = [[x, z], [x, z]]; for (const a of q.actors) a.walk = ((walk) => function (tx, tz, speed, ...rest) { return speed ? walk.call(this, tx, tz, speed, ...rest) : 0; })(a.walk); return q; };
+    /** Holds W and steers through points, sneaking or not, until something happens. */
+    window.creep = async (points) => { const p = game.player; let most = 0, low = true; D.key('keydown', 'KeyW'); for (const [x, z] of points) for (let i = 0; i < 900 && Math.hypot(x - p.x, z - p.z) > 0.4; i++) { game.camera.yaw = Math.atan2(x - p.x, z - p.z); await D.advance(1 / 30); most = Math.max(most, game.story.watch.suspicion); low &&= p.sneaking; if (game.state.mode !== 'explore') { D.key('keyup', 'KeyW'); return { mode: game.state.mode, most, low }; } } D.key('keyup', 'KeyW'); return { mode: 'explore', most, low, sign: sign() }; };
+    window.xp = () => { const s = game.state.data.stats; let n = s.xp; for (let l = 1; l < s.level; l++) n += 60 + (l - 1) * 50; return n; };
+  });
+
+  const crouch = await ev(async () => { const p = game.player, out = {}, tall = () => { const head = game.kael.root.getDescendants(false, (n) => n.name === 'head')[0]; head.computeWorldMatrix(true); return head.getAbsolutePosition().y - p.y; }; await D.advance(0.5); out.tall = tall(); await D.press('KeyC'); await D.advance(1); out.low = tall(); if (window.crouchShot) return out; out.sign = sign(); let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.4); z = p.z; await D.advance(1); out.speed = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.3); out.stoodToRun = !p.sneaking; D.key('keyup', 'ShiftLeft'); D.key('keyup', 'KeyW'); await D.press('KeyC'); await D.press('Space'); out.stoodToJump = !p.sneaking; await D.advance(1); return out; });
+  check(run, 'crouch', 'C crouches, moves slowly, and running or jumping stands Kael up again', crouch.low < crouch.tall - 0.15 && crouch.speed > 1.4 && crouch.speed < 2.1 && crouch.stoodToRun && crouch.stoodToJump && /Sneaking|Hidden/.test(crouch.sign), JSON.stringify(crouch));
+
+  // The bottom field: open ground, two of the dead.
+  const past = await ev(async () => { const p = game.player; post('field_forsaken', -42, 16, 0); p.place(-39, 0, 4, 0); await D.press('KeyC'); const before = xp(); const r = await creep([[-38.6, 10], [-38, 14]]); window.half = true; return { ...r, before }; }); await shot('sneaking');
+  const beyond = await ev(async () => { const r = await creep([[-35, 18], [-34, 28]]); return { ...r, after: xp(), paid: game.state.has('paid_field_forsaken'), still: !!patrol('field_forsaken') }; });
+  check(run, 'past', 'Sneaking past a patrol earns the experience of the fight, and leaves them where they are', past.mode === 'explore' && beyond.mode === 'explore' && beyond.low && beyond.after - past.before === 36 && beyond.still, JSON.stringify({ past, beyond }));
+  const back = await ev(async () => { const p = game.player; post('lone_soldier', 14, 62, 0); p.place(14, 0, 50, 0); p.sneaking = true; const before = xp(); await creep([[14, 55]]); const r = await creep([[14, 48]]); return { ...r, gained: xp() - before }; });
+  check(run, 'back', 'Creeping up and turning back earns nothing', back.mode === 'explore' && back.gained === 0, JSON.stringify(back));
+  const seen = await ev(async () => { const p = game.player, out = {}; post('lone_soldier', 14, 62, Math.PI); p.place(14, 0, 53, 0); p.sneaking = true; D.key('keydown', 'KeyW'); game.camera.yaw = 0; for (let i = 0; i < 400 && !(game.story.watch.suspicion > 0.4); i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); out.warned = sign(); D.key('keydown', 'KeyS'); await D.advance(1.6); D.key('keyup', 'KeyS'); await D.advance(1.5); out.escaped = game.state.mode === 'explore' && !patrol('lone_soldier').alert; out.after = sign(); return out; });
+  check(run, 'warning', 'Kael is warned before he is seen, with time to back away', /noticed something/.test(seen.warned) && seen.escaped && /Hidden/.test(seen.after), JSON.stringify(seen));
+
+  // On foot he is seen as before, and now they speak first.
+  const talk = await ev(async () => { const p = game.player, before = xp(); p.sneaking = false; for (let i = 0; i < 400 && game.state.mode === 'explore'; i++) { const a = patrol('lone_soldier').actors[0]; game.camera.yaw = Math.atan2(a.x - p.x, a.z - p.z); D.key('keydown', 'KeyW'); await D.advance(1 / 30); } D.key('keyup', 'KeyW'); await D.advance(0.5); return { mode: game.state.mode, before }; }); await shot('parley');
+  const rest = await ev(async () => { await D.talk(['stand easy']); await D.advance(2); return { mode: game.state.mode, xp: xp(), gone: !patrol('lone_soldier'), flag: game.state.has('soldier_mercy') }; }); await shot('at-rest');
+  check(run, 'talk', 'The dead soldier can be dismissed instead of fought, for the same experience', talk.mode === 'dialogue' && rest.mode === 'explore' && rest.xp - talk.before === 26 && rest.gone && rest.flag, JSON.stringify({ talk, rest }));
+  const wrong = await ev(async () => { const p = game.player, before = xp(); p.place(-42, 0, 11, 0); post('field_forsaken', -42, 15, 0); await D.advance(0.2); for (let i = 0; i < 200 && game.state.mode === 'explore'; i++) await D.advance(1 / 30); await D.talk(['you will burn']); const fighting = game.state.mode; await settle('plain'); return { fighting, won: game.state.has('beat_field_forsaken'), gained: xp() - before }; });
+  check(run, 'wrong', 'The wrong words start the fight, and a patrol already passed gives no experience twice', wrong.fighting === 'combat' && wrong.won && wrong.gained === 0, JSON.stringify(wrong));
+
+  // People hear about it.
+  const heard = await ev(async () => {
+    const out = {}; game.state.set('maren_met'); game.state.set('maren_fed'); game.state.data.gold = 100; const known = () => ['mercy', 'fear', 'deceit'].find((m) => game.consequences.allowed([{ known: m }])) ?? null; out.one = known();
+    const visit = async (answers) => { D.log.length = 0; const potions = game.inventory.count('potion'), gold = game.state.data.gold, r = await meet('maren', answers); return { r, text: D.log.join(' / '), potions: game.inventory.count('potion') - potions, gold: game.state.data.gold - gold }; };
+    game.state.set('brannoc_helped'); out.two = known(); out.kind = await visit(['buy a potion']);
+    for (const f of ['brannoc_helped', 'soldier_mercy', 'maren_heard']) delete game.state.data.flags[f]; game.state.set('soldier_deceit'); game.state.set('kings_deceit'); game.state.set('patrol_dismissed'); await D.advance(0.2); out.three = known(); out.liar = await visit(['buy a potion']); return out;
+  });
+  check(run, 'heard', 'Maren greets a merciful Kael and a lying one differently, and charges them differently', heard.one === null && heard.two === 'mercy' && heard.three === 'deceit' && heard.kind.r === 'ok' && heard.liar.r === 'ok' && heard.kind.potions === 2 && heard.kind.gold === -8 && heard.liar.potions === 1 && heard.liar.gold === -20, JSON.stringify(heard));
+
+  // The ambush that Niall shaped still springs, on tiptoe or not.
+  const ambush = await ev(async () => { const p = game.player; p.place(-29, -7, 30, 0); await D.advance(0.3); p.sneaking = true; const r = await creep([[-29, 36], [-29, 42]]); const lines = D.log.length; await D.advance(0.5); return { mode: r.mode, spoke: D.log.length > lines, at: D.pos() }; }); await shot('ambush');
+  check(run, 'ambush', 'The tunnel ambush still springs well inside the room, and is not talked away', ambush.mode !== 'explore' && !ambush.spoke && ambush.at[2] > 38.5, JSON.stringify(ambush));
+  await ev(() => settle('plain'));
+
+  // Chapter Two.
+  const pass = await ev(async () => { const p = game.player; game.startChapterTwo(false); await D.advance(0.5); post('pass_nameless', 1001, 28, 0); p.place(1008, 50, 17, 0); await D.advance(0.2); await D.press('KeyC'); const before = xp(), r = await creep([[1007, 24], [1007, 30], [1004, 40]]); return { ...r, gained: xp() - before }; }); await shot('pass');
+  const named = await ev(async () => { const p = game.player; game.state.set('roll_told'); p.sneaking = false; p.place(1001, 50, 34, Math.PI); for (let i = 0; i < 300 && game.state.mode === 'explore'; i++) await D.advance(1 / 30); const before = xp(); await D.talk(['Say \'here\'']); await D.advance(0.5); return { mode: game.state.mode, gained: xp() - before, gone: !patrol('pass_nameless'), mercy: game.state.has('pass_mercy') }; }); await shot('named');
+  check(run, 'pass', 'The nameless dead of the pass can be sneaked past, and later given an answer', pass.mode === 'explore' && pass.gained === 66 && named.mode === 'explore' && named.gained === 0 && named.gone && named.mercy, JSON.stringify({ pass, named }));
+  const kept = await ev(async () => { game.save(); game.continueGame(2); await D.advance(0.3); return !patrol('pass_nameless') && game.consequences.deeds.mercy === 1; });
+  check(run, 'kept', 'What was settled stays settled after loading', kept);
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();

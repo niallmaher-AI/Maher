@@ -1,6 +1,7 @@
 /** Every conversation in the game. Each one is a set of nodes; choices lead from node to node. */
 import type { Condition, Effect } from '../story/Script';
 import { MOUNTAIN_DIALOGUE } from './mountain';
+import { PARLEY } from './parley';
 import { SIDE_DIALOGUE } from './sideDialogue';
 
 export interface Choice { text: string; to?: string; if?: Condition[]; do?: Effect[]; /** Short note shown after the text. */ tag?: string }
@@ -14,6 +15,7 @@ export interface Conversation {
 export const DIALOGUE: Record<string, Conversation> = {
   ...SIDE_DIALOGUE,
   ...MOUNTAIN_DIALOGUE,
+  ...PARLEY,
 
   // =========================================================================
   // THE LOST VILLAGER
@@ -136,8 +138,11 @@ export const DIALOGUE: Record<string, Conversation> = {
     },
   },
   maren: {
-    start: [{ if: [{ flag: 'chapter_complete' }], node: 'end' }, { if: [{ flag: 'maren_met' }], node: 'hub' }, { node: 'a' }],
+    start: [{ if: [{ flag: 'chapter_complete' }], node: 'end' }, { if: [{ flag: 'maren_met' }, { notFlag: 'maren_heard' }, { known: 'mercy' }], node: 'mercy' }, { if: [{ flag: 'maren_met' }, { notFlag: 'maren_heard' }, { known: 'fear' }], node: 'fear' }, { if: [{ flag: 'maren_met' }, { notFlag: 'maren_heard' }, { known: 'deceit' }], node: 'deceit' }, { if: [{ flag: 'maren_met' }], node: 'hub' }, { node: 'a' }],
     nodes: {
+      mercy: { who: 'Maren', text: 'I\'ve been hearing about you. Not from anybody. It\'s only that it\'s got quieter out there, and nobody was shouting when it did. Here. I was keeping this for somebody who\'d earned it.', do: [{ set: 'maren_heard' }, { give: 'potion' }], to: 'hub' },
+      fear: { who: 'Maren', text: 'I saw them run from you, Sir Kael. I\'ll see to you, I see to everybody. But you\'ll leave those by the wall while you\'re in here, and you\'ll not raise your voice.', do: [{ set: 'maren_heard' }], to: 'hub' },
+      deceit: { who: 'Maren', text: 'You\'ve a very easy way of telling people things. I\'ve been thinking over what you\'ve told me. So it\'s coin on the table first from now on, if it\'s all the same to you.', do: [{ set: 'maren_heard' }], to: 'hub' },
       a: { who: 'Maren', text: 'Shut the door, there\'s a draught. Oh. There isn\'t a door. I keep doing that.', do: [{ set: 'maren_met' }], to: 'b' },
       b: { who: 'Maren', text: 'Sir Kael. You look dreadful. You can stop standing like that, I\'m not going to scream. I stayed because somebody had to sit with the ones who couldn\'t walk. Then there weren\'t any, and I had got used to the chair.', to: 'hub' },
       hub: { who: 'Maren', text: 'What do you need?',
@@ -147,7 +152,12 @@ export const DIALOGUE: Record<string, Conversation> = {
           { text: 'Give her a food ration.', if: [{ item: 'ration' }, { notFlag: 'maren_fed' }], to: 'fed', do: [{ take: 'ration' }, { set: 'maren_fed' }, { give: 'potion' }, { decision: 'maren', text: 'You shared your food with Maren the healer.' }], tag: 'Food Ration' },
           { text: '"Who is buried by the chapel?"', if: [{ notFlag: 'names_known' }], to: 'graves', do: [{ set: 'names_asked' }] },
           { text: 'Show her the bobbin, the whistle and the ring.', if: [{ item: 'token_bobbin' }, { item: 'token_whistle' }, { item: 'token_band' }], to: 'names', do: [{ take: 'token_bobbin' }, { take: 'token_whistle' }, { take: 'token_band' }, { set: 'names_known' }], tag: 'Three keepsakes' },
-          { text: '"Can you see to this wound?"', if: [{ flag: 'maren_fed' }], to: 'heal', do: [{ heal: 999 }] },
+          // One of these at a time. A liar pays first, and somebody who is known for mercy pays least.
+          { text: '"Can you see to this wound?"', if: [{ flag: 'maren_fed' }, { notKnown: 'deceit' }], to: 'heal', do: [{ heal: 999 }] },
+          { text: '"Can you see to this wound?"', if: [{ flag: 'maren_fed' }, { known: 'deceit' }, { coins: 6 }], to: 'heal', do: [{ gold: -6 }, { heal: 999 }], tag: '6 gold, paid first' },
+          { text: '"May I buy a potion?"', if: [{ known: 'mercy' }, { coins: 8 }], to: 'sold', do: [{ gold: -8 }, { give: 'potion' }], tag: '8 gold' },
+          { text: '"May I buy a potion?"', if: [{ notKnown: 'mercy' }, { notKnown: 'deceit' }, { coins: 14 }], to: 'sold', do: [{ gold: -14 }, { give: 'potion' }], tag: '14 gold' },
+          { text: '"May I buy a potion?"', if: [{ known: 'deceit' }, { coins: 20 }], to: 'sold', do: [{ gold: -20 }, { give: 'potion' }], tag: '20 gold, paid first' },
           { text: '"Look after yourself, Maren."' },
         ] },
       graves: { who: 'Maren', text: 'Six, and the soldiers who dug didn\'t know a name between them. I couldn\'t look. If you find anything in the houses with a mark on it, anything small that somebody loved, bring it here. I delivered half this village. I\'ll know.', to: 'hub' },
@@ -156,6 +166,7 @@ export const DIALOGUE: Record<string, Conversation> = {
       ash: { who: 'Maren', text: 'Months, and it still smokes. Fire doesn\'t do that. Put your palm on the ground by the chapel and tell me that heat is coming from above.', to: 'hub' },
       dead: { who: 'Maren', text: 'They aren\'t beasts. The butcher came by and tried to sell me a chop. They\'re people with somebody else\'s hand inside them. The King\'s lads are frightened of light. The dead aren\'t frightened, but it hurts them, and I think it helps.', to: 'hub' },
       fed: { who: 'Maren', text: 'Bread. Real bread. Here, take this, I\'ve nobody to dose with it. And come back if you\'re hurt. I\'ll patch you for as long as I\'ve got thread.', to: 'hub' },
+      sold: { who: 'Maren', text: 'Comfrey, honey, and something I don\'t tell people about until afterwards. Mind the cork, it bites.', to: 'hub' },
       heal: { who: 'Maren', text: 'Hold still. Hold still. There. You were always a terrible patient.', to: 'hub' },
       end: { who: 'Maren', text: 'The ground\'s gone cold. First time since that night. What did you do down there? No, don\'t tell me. Sit. Eat something.', choices: [{ text: 'Let her see to your wounds.', do: [{ heal: 999 }] }, { text: '"Another time."' }] },
     },
@@ -177,7 +188,18 @@ export const DIALOGUE: Record<string, Conversation> = {
       later: { who: 'Brannoc', text: 'Keep it for now. If it\'s bad news I haven\'t the blood for it, and if it\'s good news I\'d like to live to answer it. See to the hole in me first, if you\'re seeing to things.', to: 'hub' },
       why: { who: 'Brannoc', text: 'First night on guard, the hole started talking. It had my brother\'s voice. My brother\'s alive, he keeps bees. I put down my spear and one of my own lads put a knife in me for it.', to: 'hub' },
       king: { who: 'Brannoc', text: 'Your swords. And whatever they open. He sits up at night with maps of this place, very old ones, and there\'s no village on them. Just a door.', to: 'hub' },
-      help: { who: 'Brannoc', text: 'You\'re a strange sort of traitor. Listen. Two of mine are still walking the east street, too scared to leave. I can whistle them off, and they\'d thank me for it. Or you can go through them. You\'d get whatever\'s in their purses.',
+      help: { who: 'Brannoc', text: 'You\'re a strange sort of traitor.',
+        choices: [
+          { text: '"Are there more of you?"', if: [{ notFlag: 'beat_kings_patrol' }, { notFlag: 'patrol_dismissed' }, { notKnown: 'fear' }], to: 'more' },
+          { text: '"Are there more of you?"', if: [{ notFlag: 'beat_kings_patrol' }, { notFlag: 'patrol_dismissed' }, { known: 'fear' }], to: 'afraid' },
+          { text: '"I met your two on the east street. They have gone home."', if: [{ flag: 'patrol_dismissed' }], to: 'gone' },
+          { text: '"I met your two on the east street. They are dead."', if: [{ flag: 'beat_kings_patrol' }], to: 'dead' },
+          { text: '"Rest while you can."' },
+        ] },
+      afraid: { who: 'Brannoc', text: 'Two, on the east street. I\'d whistle them off for you, but they won\'t come to it now. They\'ve seen what runs away from you. Frightened lads don\'t come out for a whistle. They hold on tighter.' },
+      gone: { who: 'Brannoc', text: 'Have they? Both of them? Hob\'s mother will feed him until he can\'t stand up. I\'d have liked to see their faces. Well. The backs of their heads.' },
+      dead: { who: 'Brannoc', text: 'Ah. No. No, you weren\'t to know. They were frightened, that\'s all it was, they were only ever frightened. Give me a while, would you?' },
+      more: { who: 'Brannoc', text: ' Two of mine are still walking the east street, too scared to leave. I can whistle them off, and they\'d thank me for it. Or you can go through them. You\'d get whatever\'s in their purses.',
         choices: [
           { text: '"Whistle them off. Enough people have died here."', to: 'whistle', do: [{ set: 'patrol_dismissed' }, { decision: 'patrol', text: 'You let the King\'s patrol walk away.' }] },
           { text: '"Leave them to me."', to: 'fight', do: [{ decision: 'patrol', text: 'You chose to face the King\'s patrol yourself.' }] },
@@ -187,6 +209,8 @@ export const DIALOGUE: Record<string, Conversation> = {
       after: { who: 'Brannoc', text: 'I\'ll be on my feet by tomorrow. I thought I might fill in that last grave with something other than me.',
         choices: [
           { text: 'Give him his brother\'s letter.', if: [{ item: 'bee_letter' }, { notFlag: 'letter_given' }], to: 'letter', do: [{ take: 'bee_letter' }, { set: 'letter_given' }, { xp: 25 }, { decision: 'letter', text: 'You carried a letter to Sergeant Brannoc from the brother who keeps bees.' }], tag: 'Letter to a Sergeant' },
+          { text: '"Are there more of you out there?"', if: [{ notFlag: 'beat_kings_patrol' }, { notFlag: 'patrol_dismissed' }, { notKnown: 'fear' }], to: 'more' },
+          { text: '"Are there more of you out there?"', if: [{ notFlag: 'beat_kings_patrol' }, { notFlag: 'patrol_dismissed' }, { known: 'fear' }], to: 'afraid' },
           { text: '"Rest while you can."' },
         ] },
       letter: { who: 'Brannoc', text: 'That\'s Ewan\'s hand. That\'s... he\'s named a bee after Aunt Hild. Give me a minute. No, stay, I just need a minute.', to: 'letter2' },

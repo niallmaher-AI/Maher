@@ -2,7 +2,7 @@
  * Which key does what. The rest of the game asks about an ACTION ("is sprint held?") and never about a key, so the player
  * can change any key without another file knowing. Choices are kept in the browser, separately from the saved game.
  */
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip' | 'build' | 'buildTurn' | 'buildPage' | 'listen';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip' | 'build' | 'buildTurn' | 'buildPage' | 'listen' | 'sneak';
 interface Binding { code: string; label: string }
 
 export const ACTIONS: { id: Action; name: string; code: string; label: string; /** Added after players could already change keys. */ late?: true }[] = [
@@ -24,6 +24,7 @@ export const ACTIONS: { id: Action; name: string; code: string; label: string; /
   { id: 'buildTurn', name: 'Building: turn the piece', code: 'KeyT', label: 'T', late: true },
   { id: 'buildPage', name: 'Building: show other pieces', code: 'KeyG', label: 'G', late: true },
   { id: 'listen', name: 'Listen to the swords: they pull towards the objective', code: 'KeyF', label: 'F', late: true },
+  { id: 'sneak', name: 'Sneak, or stand up again', code: 'KeyC', label: 'C', late: true },
 ];
 /** The arrow keys also move Kael, unless the player gives them another job. */
 const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -45,7 +46,7 @@ const PAD: Record<PadFamily, { a: string; b: string; x: string; y: string; l: st
 };
 const ON_PAD: Record<Action, keyof (typeof PAD)['xbox'] | { text: string }> = {
   forward: { text: 'Left stick' }, back: { text: 'Left stick' }, left: { text: 'Left stick' }, right: { text: 'Left stick' }, sprint: { text: 'Press left stick' }, sprintToggle: { text: 'Press left stick' },
-  jump: 'a', dash: 'b', interact: 'x', listen: 'y', target: 'r', inventory: { text: 'Pad up' }, build: { text: 'Pad down' }, map: 'view', talkBack: 'b', talkSkip: 'y', buildTurn: 'r2', buildPage: 'l2',
+  jump: 'a', dash: 'b', interact: 'x', listen: 'y', target: 'r', inventory: { text: 'Pad up' }, build: { text: 'Pad down' }, map: 'view', talkBack: 'b', talkSkip: 'y', buildTurn: 'r2', buildPage: 'l2', sneak: { text: 'Press right stick' },
 };
 
 export class Controls {

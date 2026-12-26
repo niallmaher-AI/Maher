@@ -86,3 +86,6 @@ p { margin: 0; }
 /* While a controller is in use: no mouse pointer, no number keys, and a clear outline round the chosen button. */
 .pad, .pad * { cursor: none !important; } .pad .keys-only { display: none; } .pad-only { display: none !important; } .pad .pad-only { display: inline !important; }
 .pad button:focus, .pad select:focus, .pad input:focus { outline: 2px solid var(--gold); outline-offset: 2px; background: rgba(84, 62, 38, .92); }
+/* Sneaking: hidden, almost noticed, or seen. The words carry the meaning, so it does not depend on colour. */
+.watch { position: absolute; top: 78px; left: 50%; min-width: 190px; padding: .2em .9em .35em; transform: translateX(-50%); text-align: center; font-size: .95em; text-shadow: 0 1px 4px #000; background: var(--panel); border: 1px solid var(--line); opacity: 0; transition: opacity .2s; } .watch.on { opacity: 1; }
+.watch i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); } .watch.unsure { color: var(--gold); } .watch.seen { color: #ff9a86; border-color: #c4543f; } .watch.seen i { background: #c4543f; }
