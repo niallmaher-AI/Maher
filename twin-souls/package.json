@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "fights": "node tests/tools/run.mjs print-fights.ts",
     "test:e2e": "node tests/e2e/playthrough.mjs"
   },
   "dependencies": {

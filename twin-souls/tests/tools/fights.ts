@@ -1,0 +1,87 @@
+/**
+ * Plays every fight thousands of times with pretend players, to measure how hard it is. Run it after changing any number in
+ * data/balance.ts or data/enemies.ts:
+ *
+ *   npm run fights
+ *
+ * The pretend players plan sensibly and differ in how well they time the key. Real people also make poor choices, so take
+ * the figures as a way to compare fights, not as a promise.
+ */
+import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
+import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
+import type { Difficulty, Grade } from '../../src/data/balance';
+import { PATROLS } from '../../src/data/enemies';
+import { MOUNTAIN_PATROLS } from '../../src/data/mountain';
+import { GameState, newGame } from '../../src/game/GameState';
+import { Inventory } from '../../src/inventory/Inventory';
+import { SpiritEnergy } from '../../src/magic/SpiritEnergy';
+import { TwinSouls } from '../../src/magic/TwinSouls';
+import { BASIC_ABILITIES } from '../../src/data/abilities';
+import { PlayerStats } from '../../src/player/PlayerStats';
+
+/** Chance of a perfect and of a good press. */
+export const PLAYERS = { beginner: [0.03, 0.27], ordinary: [0.12, 0.48], good: [0.4, 0.5] } as const;
+type Player = keyof typeof PLAYERS;
+interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[] }
+const steel = { mainHand: 'steel_sword', offHand: 'steel_sword', armour: 'leather_armour' }, twins = { mainHand: 'umbra', offHand: 'solara', armour: 'brigandine' };
+/** Kael as he usually is at each point: with the gear lying near the path, and points spread between attack and health. */
+export const KAELS = {
+  first: { level: 1, might: 3, vigour: 3, spirit: 3, guard: 1, gear: steel, potions: 2, powers: false },
+  village: { level: 2, might: 4, vigour: 4, spirit: 3, guard: 1, gear: steel, potions: 2, powers: false },
+  tunnels: { level: 3, might: 5, vigour: 5, spirit: 3, guard: 1, gear: { ...steel, armour: 'brigandine' }, potions: 2, powers: false, flags: ['blades_sharpened'] },
+  trials: { level: 4, might: 6, vigour: 5, spirit: 4, guard: 1, gear: { ...steel, armour: 'brigandine' }, potions: 2, powers: true, flags: ['blades_sharpened'] },
+  readyMade: { level: 4, might: 5, vigour: 5, spirit: 4, guard: 2, gear: twins, potions: 3, powers: true },
+  mountain: { level: 5, might: 7, vigour: 6, spirit: 4, guard: 1, gear: { ...twins, trinket: 'banner_ring', cloak: 'ranger_cloak' }, potions: 3, powers: true, flags: ['blades_sharpened'] },
+  thorough: { level: 6, might: 8, vigour: 7, spirit: 4, guard: 1, gear: { ...twins, armour: 'hauberk', trinket: 'healers_charm', cloak: 'white_cloak' }, potions: 4, powers: true, flags: ['blades_sharpened', 'shrine_blessed'] },
+} satisfies Record<string, Kael>;
+
+function make(k: Kael): CombatPlayer {
+  const state = new GameState(); state.data = newGame(); const d = state.data, inventory = new Inventory(state); state.set('swords_stirred'); k.flags?.forEach((f) => state.set(f));
+  d.stats.level = k.level; d.stats.attributes = { might: k.might, vigour: k.vigour, spirit: k.spirit, guard: k.guard }; d.stats.energy = 60; d.inventory = { potion: k.potions }; for (const id of Object.values(k.gear)) d.inventory[id] = 2;
+  d.equipment = { ...k.gear } as typeof d.equipment; if (k.powers) d.skills = [...BASIC_ABILITIES];
+  const stats = new PlayerStats(state, inventory); stats.restore(); return { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
+}
+type Plan = (c: CombatManager, can: (id: string) => boolean) => string;
+const low = (c: CombatManager, share = 0.35) => c.player.stats.health < c.player.stats.maxHealth * share;
+/** Breaks a heavy attack if possible, heals when low, and otherwise hits the weakest enemy as hard as it can. */
+const sensible: Plan = (c, can) => {
+  const heavy = c.enemies.some((e) => e.health > 0 && e.intent.heavy), big = can('umbra_strike') ? 'umbra_strike' : can('umbra_whisper') ? 'umbra_whisper' : '';
+  if (low(c) && can('potion')) return 'potion'; if (low(c, 0.5) && can('solara_heal')) return 'solara_heal';
+  if (heavy) return c.enemies.some((_, i) => c.canBreak(i)) && big ? big : can('solara_shield') ? 'solara_shield' : 'defend';
+  return big && c.player.energy.current >= 50 ? big : 'attack';
+};
+/** Never uses the swords' powers: attacks, and defends against heavy blows. */
+const plain: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : 'attack');
+const plans: Record<string, Plan> = {
+  corin: (c, can) => (low(c) && can('potion') ? 'potion' : ['keepsake', 'umbra_whisper', 'solara_whisper', 'appeal'].find((id) => can(id) && !(id === 'umbra_whisper' && c.enemies[0].health < 40)) ?? 'defend'),
+  vigil: (c, can) => (c.enemies[0].intent.heavy && can('solara_shield') ? 'solara_shield' : low(c, 0.6) && can('solara_heal') ? 'solara_heal' : low(c) && can('potion') ? 'potion' : 'defend'),
+  wrath: (c, can) => (c.enemies[0].intent.heavy ? (can('umbra_dash') ? 'umbra_dash' : 'defend') : low(c) && can('potion') ? 'potion' : can('umbra_strike') ? 'umbra_strike' : 'defend'),
+  unity: (c, can) => { const s = c.rule.status!(c), heavy = c.enemies[0].intent.heavy, open = s.startsWith('Exposed'); if (heavy && !open && can('solara_shield')) return 'solara_shield'; if (low(c, 0.4)) return can('potion') ? 'potion' : can('solara_heal') ? 'solara_heal' : 'defend'; if (s.startsWith('The Sun') || open) return can('umbra_strike') ? 'umbra_strike' : open ? 'attack' : 'defend'; return 'defend'; },
+};
+
+export interface Result { won: number; cost: number; rounds: number }
+/** `cost` is the damage taken as a share of full health, counting only fights that were won. */
+export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number }; times?: number } = {}): Result {
+  const [perfect, good] = PLAYERS[player], times = o.times ?? 1500; let won = 0, cost = 0, rounds = 0, seed = 7;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+  for (let n = 0; n < times; n++) {
+    const p = make(kael), c = new CombatManager(enemies, p, o.rule?.() ?? {}, random, o.ally, () => difficulty); let hurt = 0;
+    while (c.outcome === 'ongoing' && c.round < 60) {
+      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => a.h - b.h)[0].i;
+      const before = c.player.stats.health; let healed = 0;
+      for (const e of c.act(id, heavy >= 0 ? heavy : weakest, () => { const r = random(); return (r < perfect ? 'perfect' : r < perfect + good ? 'good' : 'ordinary') as Grade; })) if (e.t === 'playerHeal') healed += e.amount;
+      hurt += before + healed - c.player.stats.health;
+    }
+    if (c.outcome === 'victory' || c.outcome === 'saved') { won++; cost += hurt / p.stats.maxHealth; rounds += c.round; }
+  }
+  return { won: won / times, cost: won ? cost / won : 0, rounds: won ? rounds / won : 0 };
+}
+
+const at: Record<string, keyof typeof KAELS> = { lone_soldier: 'village', field_forsaken: 'village', kings_patrol: 'village', tunnel_dead: 'tunnels' };
+export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule }[] = [
+  { name: 'Corin, saving him', enemies: ['corin'], kael: 'village', plan: plans.corin, rule: () => lostVillagerRule({ startingGrip: 100, hasKeepsake: true }) },
+  ...PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: at[p.id] ?? 'village' as const })),
+  { name: 'kings_patrol, level 1, no powers', enemies: ['kingsman', 'kingsman'], kael: 'first', plan: plain }, { name: 'tunnel_dead, no powers', enemies: ['forsaken_soldier', 'forsaken_villager'], kael: 'tunnels', plan: plain },
+  { name: 'Trial of Light', enemies: ['echo_light'], kael: 'trials', plan: plans.vigil, rule: vigilRule }, { name: 'Trial of Shadow', enemies: ['shade_wrath'], kael: 'trials', plan: plans.wrath, rule: wrathRule }, { name: 'Trial of Unity', enemies: ['guardian'], kael: 'trials', plan: plans.unity, rule: guardianRule },
+  ...MOUNTAIN_PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: 'mountain' as const })), { name: 'pass_nameless, no powers', enemies: MOUNTAIN_PATROLS[0].members, kael: 'mountain', plan: plain }, { name: 'pass_nameless, ready-made Kael', enemies: MOUNTAIN_PATROLS[0].members, kael: 'readyMade' }, { name: 'pass_nameless, all the gear', enemies: MOUNTAIN_PATROLS[0].members, kael: 'thorough' },
+];

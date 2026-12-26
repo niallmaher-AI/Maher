@@ -350,7 +350,7 @@ async function features() {
   await ev(() => { game.settings.timingHelp = 'off'; }); const lost = await fall(); await shot('defeat');
   const again = await ev(async () => { await click('with more time'); await ready(); return { fighting: !!game.stage.current && game.state.mode === 'combat', help: game.settings.timingHelp, health: game.stats.health, foe: game.stage.current?.enemies[0].health }; });
   await fall(); const left = await ev(async () => { await click('Step away'); await D.advance(1); return { mode: game.state.mode, beaten: game.state.has('beat_lone_soldier'), far: Math.hypot(game.story.patrols.find((q) => q.def.id === 'lone_soldier').actors[0].x - game.player.x, 48 - game.player.z) > 9 }; });
-  check(run, 'again', 'After losing, the same fight can be tried again at once, made easier, or left', /Fight again/.test(lost) && again.fighting && again.help === 'wide' && again.health > 40 && again.foe === 34 && left.mode === 'explore' && !left.beaten && left.far, JSON.stringify({ again, left }));
+  check(run, 'again', 'After losing, the same fight can be tried again at once, made easier, or left', /Fight again/.test(lost) && again.fighting && again.help === 'wide' && again.health > 40 && again.foe === 52 && left.mode === 'explore' && !left.beaten && left.far, JSON.stringify({ again, left }));
 
   // A tester's notes, typed with the real keyboard: letters that are also game keys must only be typed.
   await ev(() => D.advance(0.2)); await page.keyboard.press('KeyN'); await page.keyboard.type('Bim! I am stuck'); await shot('note'); const typed = await page.inputValue('.menu textarea');

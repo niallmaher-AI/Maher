@@ -36,56 +36,56 @@ export interface EnemyDef {
 }
 
 const list: EnemyDef[] = [
-  { id: 'forsaken_villager', name: 'Forsaken Villager', appearance: 'forsakenVillager', health: 26, armour: 0, weakness: 'light', xp: 18, gold: 2,
+  { id: 'forsaken_villager', name: 'Forsaken Villager', appearance: 'forsakenVillager', health: 38, armour: 0, weakness: 'light', xp: 18, gold: 2,
     lore: 'Still wearing an apron. Still, now and then, wiping its hands on it.',
     moves: [
-      { name: 'Clutch', power: 9, weight: 3, telegraph: 'reaches out as if to greet you' },
-      { name: 'Wail', power: 15, heavy: true, weight: 1, telegraph: 'draws a long breath it does not need' },
+      { name: 'Clutch', power: 17, weight: 3, telegraph: 'reaches out as if to greet you' },
+      { name: 'Wail', power: 30, heavy: true, weight: 2, telegraph: 'draws a long breath it does not need' },
     ] },
-  { id: 'forsaken_soldier', name: 'Forsaken Soldier', appearance: 'forsakenSoldier', health: 34, armour: 2, weakness: 'light', xp: 26, gold: 6,
+  { id: 'forsaken_soldier', name: 'Forsaken Soldier', appearance: 'forsakenSoldier', health: 52, armour: 2, weakness: 'light', xp: 26, gold: 6,
     lore: 'Ninth Banner colours. Kael may have trained this one.',
     moves: [
-      { name: 'Rusted cut', power: 11, weight: 3, telegraph: 'lifts its blade in a drill-yard guard' },
-      { name: 'Executioner\'s swing', power: 19, heavy: true, weight: 1, telegraph: 'raises its blade high in both hands' },
+      { name: 'Rusted cut', power: 21, weight: 3, telegraph: 'lifts its blade in a drill-yard guard' },
+      { name: 'Executioner\'s swing', power: 37, heavy: true, weight: 2, telegraph: 'raises its blade high in both hands' },
     ] },
-  { id: 'kingsman', name: 'King\'s Soldier', appearance: 'kingsman', health: 32, armour: 2, weakness: 'shadow', xp: 24, gold: 9,
+  { id: 'kingsman', name: 'King\'s Soldier', appearance: 'kingsman', health: 48, armour: 2, weakness: 'shadow', xp: 24, gold: 9,
     lore: 'Alive, frightened, and paid to be neither.',
     moves: [
-      { name: 'Thrust', power: 11, weight: 3, telegraph: 'levels a sword at your chest' },
-      { name: 'Shield rush', power: 17, heavy: true, weight: 1, telegraph: 'drops a shoulder and digs in both feet' },
+      { name: 'Thrust', power: 19, weight: 3, telegraph: 'levels a sword at your chest' },
+      { name: 'Shield rush', power: 34, heavy: true, weight: 2, telegraph: 'drops a shoulder and digs in both feet' },
     ] },
 
-  { id: 'nameless_spearman', name: 'Nameless Spearman', appearance: 'spearman', health: 58, armour: 1, weakness: 'light', thrusts: true, xp: 40, gold: 4,
+  { id: 'nameless_spearman', name: 'Nameless Spearman', appearance: 'spearman', health: 100, armour: 1, weakness: 'light', thrusts: true, xp: 40, gold: 4,
     lore: 'Older than the fortress. It turns its head at every name you try, and settles on none of them.',
     moves: [
-      { name: 'Two quick thrusts', power: 12, blows: 2, weight: 3, telegraph: 'draws its spear back twice, very fast. Block twice' },
-      { name: 'Braced charge', power: 23, heavy: true, weight: 1, telegraph: 'sets the butt of its spear and leans' },
+      { name: 'Two quick thrusts', power: 17, blows: 2, weight: 3, telegraph: 'draws its spear back twice, very fast. Block twice' },
+      { name: 'Braced charge', power: 42, heavy: true, weight: 2, telegraph: 'sets the butt of its spear and leans' },
     ] },
 
-  { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 66, armour: 0, weakness: 'light', xp: 60, gold: 0,
+  { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',
     moves: [
-      { name: 'Grasping blow', power: 12, telegraph: 'staggers towards you, fists closed' },
-      { name: 'Cooper\'s hammer', power: 21, heavy: true, telegraph: 'lifts the hammer above his head' },
+      { name: 'Grasping blow', power: 23, telegraph: 'staggers towards you, fists closed' },
+      { name: 'Cooper\'s hammer', power: 40, heavy: true, telegraph: 'lifts the hammer above his head' },
     ], pattern: [0, 0, 1] },
 
   { id: 'echo_light', name: 'Echo of the Last Dawn', appearance: 'shadeOfLight', health: 999, armour: 99, xp: 40, gold: 0,
     lore: 'It cannot be cut. It is only asking whether you will still be standing at sunrise.',
     moves: [
-      { name: 'Searing gaze', power: 24, telegraph: 'turns its burning face towards you' },
-      { name: 'Noonfall', power: 48, heavy: true, telegraph: 'gathers the light of the whole room above you' },
+      { name: 'Searing gaze', power: 42, telegraph: 'turns its burning face towards you' },
+      { name: 'Noonfall', power: 100, heavy: true, telegraph: 'gathers the light of the whole room above you' },
     ], pattern: [0, 1, 0, 0, 1] },
-  { id: 'shade_wrath', name: 'Shade of Wrath', appearance: 'shadeOfWrath', health: 95, armour: 0, xp: 50, gold: 0,
+  { id: 'shade_wrath', name: 'Shade of Wrath', appearance: 'shadeOfWrath', health: 125, armour: 0, xp: 50, gold: 0,
     lore: 'It stands the way you stand. It holds its swords the way you hold yours.',
     moves: [
-      { name: 'Mirrored cut', power: 15, telegraph: 'copies your stance exactly' },
-      { name: 'Every blow you regret', power: 46, heavy: true, telegraph: 'crosses both blades behind its head' },
+      { name: 'Mirrored cut', power: 25, telegraph: 'copies your stance exactly' },
+      { name: 'Every blow you regret', power: 72, heavy: true, telegraph: 'crosses both blades behind its head' },
     ], pattern: [0, 1] },
-  { id: 'guardian', name: 'The Guardian of Two Souls', appearance: 'guardian', health: 120, armour: 2, xp: 120, gold: 0,
+  { id: 'guardian', name: 'The Guardian of Two Souls', appearance: 'guardian', health: 150, armour: 2, xp: 120, gold: 0,
     lore: 'It has waited so long that its hands have worn grooves in its own sword.',
     moves: [
-      { name: 'Stone sweep', power: 15, telegraph: 'drags its greatsword in a slow arc' },
-      { name: 'Judgement', power: 34, heavy: true, telegraph: 'raises its greatsword to the ceiling' },
+      { name: 'Stone sweep', power: 22, telegraph: 'drags its greatsword in a slow arc' },
+      { name: 'Judgement', power: 52, heavy: true, telegraph: 'raises its greatsword to the ceiling' },
     ], pattern: [0, 1] },
 ];
 
