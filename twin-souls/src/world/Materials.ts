@@ -11,10 +11,10 @@ import { hash } from './Noise';
 
 export type MaterialKey =
   | 'masonry' | 'plaster' | 'wood' | 'charred' | 'thatch' | 'planks' | 'flagstone' | 'rock' | 'ancient' | 'dirt' | 'bark'
-  | 'siding' | 'moss' | 'ash' | 'leather' | 'cloth' | 'mail' | 'metal' | 'gold' | 'skin' | 'hair' | 'paper' | 'black';
+  | 'siding' | 'moss' | 'ash' | 'leather' | 'cloth' | 'mail' | 'metal' | 'gold' | 'skin' | 'hair' | 'paper' | 'black' | 'snow';
 
 /** Surfaces that borrow another one's pictures, and how deep the grooves should look (1 is as scanned). */
-const PICTURE: Partial<Record<MaterialKey, string>> = { gold: 'metal', skin: 'leather', hair: 'cloth', paper: 'cloth', black: 'leather', dirt: 'mud' };
+const PICTURE: Partial<Record<MaterialKey, string>> = { gold: 'metal', skin: 'leather', hair: 'cloth', paper: 'cloth', black: 'leather', dirt: 'mud', snow: 'mud' };
 const DEPTH: Partial<Record<MaterialKey, number>> = { metal: 0.3, gold: 0.35, paper: 0.3, skin: 0.25, leather: 0.55, cloth: 0.6, thatch: 0.9, masonry: 0.9, ancient: 0.5, flagstone: 0.8, plaster: 0.7, rock: 0.7 };
 
 /** Lights that can affect one surface: sky, sun and the pool of nearby flames (see Atmosphere.ts). */
@@ -40,6 +40,7 @@ export class Materials {
     const m = this.base(key, 1), { colour, normal, detail } = this.textures(PICTURE[key] ?? key);
     m.albedoTexture = colour; m.bumpTexture = DEPTH[key] ? this.deeper(normal, DEPTH[key]!) : normal;
     m.metallicTexture = detail; m.metallic = 1; m.useAmbientOcclusionFromMetallicTextureRed = m.useRoughnessFromMetallicTextureGreen = m.useMetallnessFromMetallicTextureBlue = true; m.useRoughnessFromMetallicTextureAlpha = false;
+    if (key === 'snow') { m.albedoTexture = null; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.9; } // Only the bumps of the mud, under plain white.
     if (key === 'gold') m.albedoColor = new Color3(1, 0.62, 0.2);
     if (key === 'paper') m.albedoColor = new Color3(0.85, 0.72, 0.5);
     if (key === 'black') m.albedoColor = new Color3(0.01, 0.01, 0.012);

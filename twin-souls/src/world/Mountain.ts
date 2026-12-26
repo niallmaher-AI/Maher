@@ -16,7 +16,7 @@ import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, brazier, cart, crate, rubble, table, torch } from './Props';
 
 type Rgb = [number, number, number];
-const COLD: Rgb = [0.62, 0.68, 0.78], SNOW: Rgb = [0.86, 0.93, 1.05];
+const COLD: Rgb = [0.62, 0.68, 0.78], SNOW: Rgb = [0.62, 0.67, 0.75];
 const cold = (k: number): Rgb => [COLD[0] * k, COLD[1] * k, COLD[2] * k];
 /** The edges of the ground mesh. */
 const AREA = { minX: 925, maxX: 1077, minZ: -150, maxZ: 128 };
@@ -59,7 +59,7 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
     const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, big = fbm(x * 0.12, z * 0.12, 3, 65), fine = 0.88 + noise(x * 1.9, z * 1.9, 66) * 0.24, snow = snowAt(x, z);
     const trodden = step01(3.2, 1.8, Math.abs(x - roadX(z))) * (z > RAVINE.south && z < RAVINE.north ? 0 : 1);
     const rock: Rgb = [lerp(0.27, 0.40, big), lerp(0.28, 0.41, big), lerp(0.31, 0.44, big)], earth: Rgb = [0.33, 0.31, 0.30];
-    for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(rock[c], earth[c], trodden), [0.80, 0.84, 0.90][c] - big * 0.10, snow) * fine) * 255;
+    for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(rock[c], earth[c], trodden), [0.66, 0.70, 0.76][c] - big * 0.08, snow) * fine) * 255;
     pixels[i + 3] = 255;
   }
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -70,13 +70,13 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
 }
 
 /** Snow blown up against the foot of something, which also hides where it meets the ground. */
-function drift(b: Builder, x: number, y: number, z: number, wide: number, deep: number): void { b.ball('cloth', x, y - 0.06, z, wide, 0.34, deep, { tint: SNOW, rough: 0.03 }); }
+function drift(b: Builder, x: number, y: number, z: number, wide: number, deep: number): void { b.ball('snow', x, y - 0.06, z, wide, 0.34, deep, { tint: SNOW, rough: 0.03 }); }
 
 /** A boulder with snow lying on it. y is the ground there, and a third of the boulder is under it. */
 function boulder(b: Builder, x: number, y: number, z: number, size: number, snowy = true): void {
   const wide = size * b.between(0.9, 1.3), high = size * b.between(0.8, 1.2), ry = b.random() * 6;
   b.rock('rock', x, y + high * 0.16, z, wide, high, size, { ry, tint: cold(b.between(1.5, 2.1)), rough: size * 0.14, tile: 2.6 });
-  if (snowy) b.rock('cloth', x, y + high * 0.5, z, wide * 0.74, high * 0.32, size * 0.74, { ry, tint: SNOW, rough: size * 0.05 });
+  if (snowy) b.rock('snow', x, y + high * 0.5, z, wide * 0.74, high * 0.32, size * 0.74, { ry, tint: SNOW, rough: size * 0.05 });
 }
 
 /** Fallen rock along the foot of the cliffs. It lies on the level ground at the edge, or on ledges gentle enough to hold it. */
@@ -107,7 +107,7 @@ function road(b: Builder): void {
   }
   // The milestone.
   const mz = -46, mx = roadX(mz) + 3.4, my = roadHeight(mz);
-  b.setFrame(mx, my, mz, -0.5); b.solid('rock', 0, -0.35, 0, 0.62, 1.5, 0.28, { tint: cold(2.6), rz: 0.05, rough: 0.025, tile: 1.6 }); b.box('cloth', 0.02, 1.14, 0, 0.6, 0.07, 0.3, { tint: SNOW, rz: 0.05, rough: 0.02 }); b.setFrame(0, 0, 0);
+  b.setFrame(mx, my, mz, -0.5); b.solid('rock', 0, -0.35, 0, 0.62, 1.5, 0.28, { tint: cold(2.6), rz: 0.05, rough: 0.025, tile: 1.6 }); b.box('snow', 0.02, 1.14, 0, 0.6, 0.07, 0.3, { tint: SNOW, rz: 0.05, rough: 0.02 }); b.setFrame(0, 0, 0);
   drift(b, mx, my, mz, 1.5, 1.1);
   // Things the garrison never got back for.
   b.setFrame(roadX(-58) - 4.6, roadHeight(-58), -58); cart(b, 0, 0, 2.1); crate(b, 1.9, 0.6, 0.6); barrel(b, 2.3, -0.9); b.setFrame(0, 0, 0);
@@ -126,7 +126,7 @@ function gorge(b: Builder): void {
     const back = z - into * 0.9;
     for (const x of [996.6, 1005.4]) {
       b.solid('masonry', x, RAVINE.bank - 0.4, back, 1.5, 1.7, 1.6, { tint: cold(1.15), rough: 0.04, ground: 0.3 }); b.box('masonry', x, RAVINE.bank + 1.3, back, 1.75, 0.22, 1.85, { tint: cold(1.3), rough: 0.03 });
-      b.box('cloth', x, RAVINE.bank + 1.5, back, 1.62, 0.12, 1.72, { tint: SNOW, rough: 0.05 });
+      b.box('snow', x, RAVINE.bank + 1.5, back, 1.62, 0.12, 1.72, { tint: SNOW, rough: 0.05 });
       drift(b, x, RAVINE.bank, back - into * 0.75, 2.3, 1.1);
       b.beam('wood', [x, RAVINE.bank - 0.28, z - into * 1.2], [x, RAVINE.bank - 0.3, z + into * 0.8], 0.4, { tint: 0.9 }); // A sawn stump of the old timbers
     }
@@ -143,7 +143,7 @@ function ledge(b: Builder): void {
   b.blocker(cx, foot - 3, cz, maxX - minX, top - foot + 3, maxZ - minZ);
   // Drawn as layers of stone, each a hand's breadth further in or out than the one below.
   let y0 = foot - 1; while (y0 < top) { const h = Math.min(top - y0, b.between(0.55, 1.15)), out = b.between(-0.1, 0.03); b.box('rock', cx + out / 2, y0, cz, maxX - minX + out, h, maxZ - minZ + out, { tint: cold(b.between(1.9, 2.7)), tile: 2.2 }); y0 += h; }
-  b.box('cloth', cx - 0.1, top - 0.04, cz, maxX - minX - 0.3, 0.07, maxZ - minZ - 0.2, { tint: SNOW, rough: 0.02 });
+  b.box('snow', cx - 0.1, top - 0.04, cz, maxX - minX - 0.3, 0.07, maxZ - minZ - 0.2, { tint: SNOW, rough: 0.02 });
   for (let i = 0; i < 9; i++) boulder(b, minX - 0.2 - b.random(), top - 1.2 + b.random(), minZ + i, b.between(1.6, 2.8)); // The mountain behind it
   for (const z of [minZ - 0.7, maxZ + 0.7]) for (let k = 0; k < 4; k++) boulder(b, minX + 0.8 + k * 1.3, foot + 2.6 - k * 0.7, z, 2.6 - k * 0.3);
   for (const z of [minZ - 0.7, maxZ + 0.7]) b.blocker(cx - 0.8, foot, z, 4.6, 4.4, 1.5);
@@ -159,7 +159,7 @@ function whiteCloak(scene: Scene, materials: Materials, root: TransformNode, col
   const cloak = new Movable(scene, root, 'scout_found', Vector3.Zero(), 0.1, 0, true), b = new Builder(scene, materials, collision, atmosphere, cloak.node);
   cloak.node.setPivotPoint(new Vector3(CLOAK_AT[0], 0, CLOAK_AT[2]));
   // Five strips, each lower and further out than the last, as if the wind had it.
-  for (let i = 0; i < 5; i++) b.box('cloth', CLOAK_AT[0], CLOAK_AT[1] - 1.25 - i * 0.07, CLOAK_AT[2] - 0.14 - i * 0.25, 0.05 + (i % 2) * 0.05, 1.3 - i * 0.05, 0.28, { tint: [1.25, 1.3, 1.4], ry: i % 2 ? 0.35 : -0.35, rough: 0.03 });
+  for (let i = 0; i < 5; i++) b.box('cloth', CLOAK_AT[0], CLOAK_AT[1] - 1.25 - i * 0.07, CLOAK_AT[2] - 0.14 - i * 0.25, 0.05 + (i % 2) * 0.05, 1.3 - i * 0.05, 0.28, { tint: [1.6, 1.65, 1.75], ry: i % 2 ? 0.35 : -0.35, rough: 0.03 });
   b.build('white-cloak', scene, materials, cloak.node, false); return cloak;
 }
 
@@ -181,7 +181,7 @@ function trees(b: Builder): void {
 /** The outer wall, the gate that Sergeant Kerrow opens, and the small yard behind it. */
 function fortress(b: Builder, scene: Scene, materials: Materials, root: TransformNode, collision: CollisionWorld): Movable {
   const { x, z, y } = GATE, stone = cold(1.12), snow = { tint: SNOW, rough: 0.04 };
-  const battlements = (x0: number, x1: number, at: number, top: number, deep: number) => { for (let px = x0 + 0.5; px < x1; px += 1.7) { b.box('masonry', px, top, at - deep / 2 + 0.3, 0.95, b.between(0.5, 1.05), 0.5, { tint: stone, rough: 0.04 }); } b.box('cloth', (x0 + x1) / 2, top, at + 0.3, x1 - x0, 0.1, deep - 0.9, snow); };
+  const battlements = (x0: number, x1: number, at: number, top: number, deep: number) => { for (let px = x0 + 0.5; px < x1; px += 1.7) { b.box('masonry', px, top, at - deep / 2 + 0.3, 0.95, b.between(0.5, 1.05), 0.5, { tint: stone, rough: 0.04 }); } b.box('snow', (x0 + x1) / 2, top, at + 0.3, x1 - x0, 0.1, deep - 0.9, snow); };
   // The wall, on both sides of the opening and over it.
   for (const s of [-1, 1]) { b.solid('masonry', x + s * 9.5, y - 2, z, 15, 11, 3, { tint: stone, ground: 0.25, tile: 3 }); battlements(x + s * 9.5 - 7.5, x + s * 9.5 + 7.5, z, y + 9, 3); }
   b.box('masonry', x, y + 4.5, z, 4.1, 4.5, 3, { tint: stone, tile: 3 }); b.blocker(x, y + 4.5, z, 4.1, 4.5, 3); battlements(x - 2, x + 2, z, y + 9, 3);
@@ -199,7 +199,7 @@ function fortress(b: Builder, scene: Scene, materials: Materials, root: Transfor
   // Kerrow's desk and book.
   const [kx, , kz, facing] = KERROW, dx = Math.sin(facing), dz = Math.cos(facing);
   b.setFrame(0, y, 0); table(b, kx + dx * 0.72, kz + dz * 0.72, 1.15, 0.55, facing); b.box('paper', kx + dx * 0.72, 0.8, kz + dz * 0.72, 0.62, 0.05, 0.4, { ry: facing, rx: 0.04 }); b.box('leather', kx + dx * 0.72, 0.785, kz + dz * 0.72, 0.68, 0.03, 0.45, { ry: facing, tint: [0.12, 0.05, 0.04] });
-  brazier(b, kx + 1.5, kz + 0.2, 0, 0.7);
+  brazier(b, kx + 2.3, kz + 0.3, 0, 0.45);
   b.setFrame(0, 0, 0); b.finish('gate', true);
 
   // The yard, closed at the far end for now.

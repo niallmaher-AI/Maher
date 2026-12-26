@@ -73,6 +73,20 @@ A fight can start in a doorway, where the camera has nowhere to go. Before each 
 
 Saving Corin, surviving until dawn and breaking the Guardian's wards are not ordinary fights. Each is a small set of extra rules in `EncounterRules.ts` that plugs into the same combat system, so the basic system stays simple.
 
+### Chapter Two is another place in the same world
+
+The mountain stands a kilometre east of Harrowmere, in the same 3D space. The code asks one question, "is x greater than 500?", to know which place something is in. That is simpler than loading a second world, and the same collision, building and fights work in both. The mountain is built only when Chapter Two is first opened, so Chapter One starts as fast as before.
+
+| File | What it decides |
+|---|---|
+| `src/world/MountainShape.ts` | The shape of the ground, as plain arithmetic. The picture, the collision, the map and the tests all ask it, so they always agree |
+| `src/world/Mountain.ts` | What stands on that ground: rocks, road, gorge, ledge, gate |
+| `src/data/mountain.ts` | The story: places, objectives, things to find, enemies and Kerrow's conversation |
+| `src/story/MountainLife.ts` | What moves: the marching lights, the wind, and helping Kael out of the gorge |
+| `src/game/Chapters.ts` | What Kael brings with him from one chapter to the next |
+
+Each chapter has its own save under its own name. Beginning Chapter Two copies the first save and never writes to it.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
@@ -135,6 +149,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
+| Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
@@ -148,4 +163,4 @@ Open http://localhost:5173/?debug, press F12 and choose Console. Try `game.state
 
 ## Automated tests
 
-`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it four times: saving Corin, cutting him down, doing the side stories, and gathering materials to build a house. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.
+`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it six times: saving Corin, cutting him down, doing the side stories, building a house, crossing a ravine, and playing the first part of Chapter Two. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.

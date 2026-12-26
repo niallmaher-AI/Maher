@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable first chapter of a medieval fantasy RPG that runs in the browser. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: the whole of Chapter One, and the first part of Chapter Two. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,8 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 84 fast tests of the rules, the timing, building, the collision and the story data |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, and once to bridge a ravine and climb a ledge. Add `-- saved`, `-- defeated`, `-- side`, `-- building` or `-- crossing` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 99 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -80,7 +80,7 @@ Pieces also stand on sloping ground. A stone footing fills the gap beneath, up t
 
 ![Bridges, ramps and a ladder over a ravine dug for testing](docs/images/crossing.jpg)
 
-The ravine in the picture exists only in the test. Harrowmere has no drops, so these pieces matter from Chapter Two.
+The ravine in the picture exists only in the test. Harrowmere has no drops. Chapter Two has a real one.
 
 Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
 
@@ -108,6 +108,22 @@ None of this is needed to finish. The inventory lists side stories once they hav
 - **A letter for Brannoc.** It is in a satchel in a house at the east end.
 - **Eight hidden places:** the dead tree south of the east street, a hearth at the south end, the end house of the west street, the mill race, the shrine beyond the west fields, the ground outside the graveyard fence, the wall of the Old Crossing in the tunnels, and the crypt.
 
+## Chapter Two: What the Mountain Kept (first part)
+
+![Cairn Pass, with a bridge built over the ravine](docs/images/mountain.jpg)
+
+Choose **Chapter Two** on the main menu. Bring the Kael who finished Chapter One, with his level, belongings and gold, or start with a ready-made one at level 4. Chapter Two is saved separately, so nothing in it can change your Chapter One save.
+
+This part contains spoilers. It takes about ten minutes (an estimate).
+
+1. Follow the marching lights up the pass.
+2. The bridge is down. Gather timber near the ravine, press B, and lay four bridge pieces from the near bank. Falling costs a little health and puts Kael back on the side he came from.
+3. Two of the nameless dead walk the ground beyond. The spearman strikes twice in one turn, so there are two rings to answer.
+4. A white cloak moves on a ledge to the west. Two ladders, one above the other, reach it. It can be worn, and it leads to a side story.
+5. Give your name to Sergeant Kerrow at the gate.
+
+The part ends in the yard behind the gate. The fortress, the general, his offer and the duel come next.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -124,16 +140,17 @@ None of this is needed to finish. The inventory lists side stories once they hav
 
 | Item | State |
 |---|---|
-| **Characters** | Eleven realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
+| **Characters** | Thirteen realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
 | **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble and the names on the graves were invented to fill gaps in the brief. They can be changed in `src/data/` |
-| **Saves** | One slot, kept in this browser only |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass and the scout Wick were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Chapter Two** | The pass and the outer gate only. The inner door stays shut. Rocks, trees and the fortress wall are simple shapes. The cold is scenery and does no harm |
+| **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
-| **What building is for** | In this chapter, only itself. Bridges, ramps and ladders are ready for Chapter Two, which is planned to use them first for reaching hidden places. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
+| **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
 | **Gamepad and touch** | Not supported |
 
 The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
@@ -141,7 +158,7 @@ The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.
 ## Known limitations
 
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 49 MB, mostly the people. The game shows a black screen for a moment while they load.
+- The download is about 55 MB, mostly the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save.
