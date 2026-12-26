@@ -64,6 +64,7 @@ export const PLAYER = {
 
 export const MOVEMENT = {
   walkSpeed: 3.4,
+  climbSpeed: 2.2,
   sprintSpeed: 7,
   acceleration: 22,
   deceleration: 28,

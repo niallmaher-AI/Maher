@@ -96,6 +96,17 @@ The models and pictures are made ahead of time by the programs in `tools/art`. Y
 
 `BuildPlan.ts` knows what stands where and what holds it up. It contains no 3D, so it can be tested in milliseconds. `BuildManager.ts` shows the plan: the see-through preview, the finished pieces and their collision.
 
+Two ideas are worth knowing:
+
+- **What holds a piece up is worked out each time, not stored.** A bridge asks whether one of its ends touches a bank. If not, it asks its neighbour, then its neighbour's neighbour, up to five pieces away. This is a *breadth-first search*, a common way to answer "how far is the nearest?" in games.
+- **Each building remembers the height of its ground.** Every piece has a `base` (the ground, in half-metre steps) and a `level` (the storey above it). Level ground at height 0 is simply the easiest case, so the same rules work in the village and on a mountain.
+
+Where building is allowed is a list in `src/data/buildAreas.ts`. A new part of the world adds one entry, and the building code stays the same.
+
+### Ladders
+
+A ladder is an invisible zone in front of the rungs. While Kael is inside it, gravity is switched off, and walking towards the wall moves him up instead of forwards. See `climb()` in `PlayerController.ts`.
+
 Pieces snap to a **grid**, which turns a hard question ("do these walls meet?") into an easy one ("is this square taken?"). To choose a spot, the game lists every free position within reach and takes the one closest to where the player is looking.
 
 Finished pieces are joined into one object for each 12 metre square, for the reason given above. Placing a wall redraws only the squares it touches. The save stores five small values for each piece, never the shapes.
@@ -121,6 +132,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Hidden places and side stories | `src/data/finds.ts`, `src/data/sideDialogue.ts` and `SIDE_STORIES` in `src/data/quests.ts` |
 | Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
+| Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |

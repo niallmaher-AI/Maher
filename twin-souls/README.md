@@ -23,8 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 73 fast tests of the rules, the timing, building, the collision and the story data |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, and once to gather materials and build a house. Add `-- saved`, `-- defeated`, `-- side` or `-- building` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 84 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, and once to bridge a ravine and climb a ledge. Add `-- saved`, `-- defeated`, `-- side`, `-- building` or `-- crossing` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -38,6 +38,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
 | B | Start or finish building |
+| T / G | While building: turn the piece / show the other page of pieces |
 | I / M / Esc | Inventory / map / pause |
 | Backspace / X | In a conversation: read earlier lines again / skip to the next choice or the end |
 | 1 to 9, Tab | Choose in fights and conversations / change target |
@@ -64,6 +65,22 @@ The first fight begins with three practice rings. **Story**, **Normal** and **Ha
 4. **Press 0 to take pieces down.** All the materials come back.
 
 Pieces snap to a grid of 2 metre squares and can be up to four storeys high. Upper floors and roofs need walls beneath them. Prices and gathering amounts are in `src/data/buildables.ts`.
+
+### Ways across and up
+
+Press **G** while building for the second page of pieces.
+
+| Piece | Cost | What it does |
+|---|---|---|
+| Bridge | 3 timber | 2 metres of deck. Up to five in a row can hang from one bank |
+| Ramp | 3 timber | Rises 1 metre over 2 metres. Joins bridges, floors and other ramps |
+| Ladder | 2 timber | 2.5 metres high, and can be stacked. Walk into it to climb, walk away from it to climb down, jump to let go |
+
+Pieces also stand on sloping ground. A stone footing fills the gap beneath, up to one metre.
+
+![Bridges, ramps and a ladder over a ravine dug for testing](docs/images/crossing.jpg)
+
+The ravine in the picture exists only in the test. Harrowmere has no drops, so these pieces matter from Chapter Two.
 
 Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
 
@@ -100,7 +117,7 @@ None of this is needed to finish. The inventory lists side stories once they hav
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
 - Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
-- Building: nine kinds of piece, made from timber and stone gathered in the village, kept in the saved game.
+- Building: twelve kinds of piece, including bridges, ramps and ladders, made from timber and stone gathered in the village, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished
@@ -116,7 +133,7 @@ None of this is needed to finish. The inventory lists side stories once they hav
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble and the names on the graves were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Saves** | One slot, kept in this browser only |
 | **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
-| **What building is for** | In this chapter, only itself. Chapter Two is planned to use it first for reaching hidden places (bridges, ladders, ramps), then for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, enemies ignore buildings, and pieces stand only on the level ground of the village. Heaps and trees do not grow back |
+| **What building is for** | In this chapter, only itself. Bridges, ramps and ladders are ready for Chapter Two, which is planned to use them first for reaching hidden places. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
 | **Gamepad and touch** | Not supported |
 
 The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.

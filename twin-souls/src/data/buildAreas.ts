@@ -1,0 +1,46 @@
+/**
+ * Where building is allowed. Each part of the world that allows it has one entry in BUILD_AREAS. To open another place to
+ * building, write an entry for it and add it to the list: nothing in src/building/ has to change.
+ */
+import type { MaterialId } from './buildables';
+import { PATROLS } from './enemies';
+import { INTERACTIONS } from './interactions';
+import { LIFE_CLEAR } from './life';
+import { CHAPEL_STAIR, CORIN_ROUTE, KEEP_CLEAR, TAVERN_HATCH, VILLAGE_RADIUS } from './village';
+
+export type Circle = [x: number, z: number, radius: number];
+export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
+/** A heap of timber or stone at a chosen place. Its height is found from the ground there. */
+export interface PileDef { id: string; x: number; z: number; material: MaterialId }
+
+export interface BuildArea {
+  id: string;
+  /** May something be built at this point? y is the height Kael or the piece stands at, so that places above and below each other can differ. */
+  inside(x: number, z: number, y: number): boolean;
+  /** Circles that must stay open for the story. Floors and bridges may cross them. */
+  reserved: Circle[];
+  /** Rectangles where nothing at all may stand near the ground, such as over a hidden stair. */
+  shut: Rect[];
+  /** Heaps of material. Harrowmere's are scattered around its houses instead (see Gathering.ts). */
+  piles: PileDef[];
+}
+
+/** Points along a path, half a metre apart, so that the whole path can be kept open. */
+export function along(path: [number, number][], radius: number): Circle[] {
+  return path.slice(1).flatMap(([x2, z2], i) => { const [x1, z1] = path[i], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) * 2); return Array.from({ length: n + 1 }, (_, k): Circle => [x1 + (x2 - x1) * k / n, z1 + (z2 - z1) * k / n, radius]); });
+}
+
+const HARROWMERE: BuildArea = {
+  id: 'harrowmere',
+  inside: (x, z, y) => y > -0.8 && Math.hypot(x, z) < VILLAGE_RADIUS,
+  reserved: [
+    ...INTERACTIONS.filter((i) => i.at[1] > -1).map((i): Circle => [i.at[0], i.at[2], 1.2]),
+    ...[...KEEP_CLEAR, ...LIFE_CLEAR].map(([x, z]): Circle => [x, z, 1.3]),
+    ...along([[0, 28.5], ...CORIN_ROUTE], 0.9), ...PATROLS.filter((p) => p.level === 'surface').flatMap((p) => along([...p.route, p.route[0]], 0.9)),
+  ],
+  shut: [TAVERN_HATCH, CHAPEL_STAIR],
+  piles: [],
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE];
+export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));

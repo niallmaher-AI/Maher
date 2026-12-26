@@ -3,7 +3,7 @@
  * Everything is drawn around the piece's own middle, with "forwards" as +z.
  */
 import type { MeshBatch } from '../world/MeshBatch';
-import { LEVEL_HEIGHT as H, type PieceId } from '../data/buildables';
+import { LEVEL_HEIGHT as H, PIECES, RAMP_RISE, type PieceId } from '../data/buildables';
 
 const FRESH = 1.15; // New timber is paler than the burned village around it.
 
@@ -46,7 +46,31 @@ export function drawPiece(b: MeshBatch, kind: PieceId, upstairs: boolean): void 
       for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; b.rock('rock', Math.cos(a) * 0.45, 0.07, Math.sin(a) * 0.45, 0.24, 0.2, 0.2, { ry: a, tint: 0.85 }); }
       for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; b.beam('charred', [Math.cos(a) * 0.36, 0.06, Math.sin(a) * 0.36], [0, 0.34, 0], 0.09, { tint: 2 }); }
       break;
+    case 'bridge': {
+      for (const s of [-1, 1]) { b.box('wood', s * 0.72, -0.34, 0, 0.2, 0.28, 2.02, { tint: 0.8 }); b.box('wood', s * 0.94, 0.1, 0, 0.12, 0.12, 2, { tint: 0.9, rough: 0.01 }); }
+      for (let i = 0; i < 7; i++) b.box('planks', 0, -0.05, -0.857 + i * 0.2857, 1.94, 0.15, 0.255, { tint: 1.02 + (i % 3) * 0.06, tile: 1.6, rough: 0.012 });
+      break;
+    }
+    case 'ramp': {
+      const slope = -Math.atan2(RAMP_RISE, 2), long = Math.hypot(RAMP_RISE, 2);
+      b.box('planks', 0, RAMP_RISE / 2 - 0.02, 0, 1.94, 0.13, long + 0.04, { rx: slope, tint: 1.08, tile: 1.6 });
+      for (const s of [-1, 1]) b.beam('wood', [s * 0.72, -0.12, -1], [s * 0.72, RAMP_RISE - 0.12, 1], 0.24, { tint: 0.8 }, 0.18);
+      for (let i = 0; i < 5; i++) { const z = -0.8 + i * 0.4; b.box('wood', 0, (z + 1) / 2 * RAMP_RISE + 0.09, z, 1.8, 0.045, 0.07, { tint: 0.85 }); } // Strips for grip
+      break;
+    }
+    case 'ladder':
+      for (const s of [-1, 1]) b.box('wood', s * 0.34, 0, -0.2, 0.09, H + 0.02, 0.09, { tint: 0.9, rough: 0.008 });
+      for (let i = 0; i < 8; i++) b.box('wood', 0, 0.16 + i * H / 8, -0.2, 0.66, 0.06, 0.06, { tint: 1.1, rough: 0.006 });
+      break;
   }
+}
+
+/** Rough stone between a piece and lower ground, so that nothing floats on a slope. `gap` is how far down the ground is. */
+export function drawFooting(b: MeshBatch, kind: PieceId, gap: number): void {
+  const deep = gap + 0.2, o = { tint: 0.95, ground: 0.25 };
+  if (PIECES[kind].fits === 'edge') b.box('masonry', 0, -deep, 0, 2.02, deep + 0.02, 0.38, o);
+  else if (kind === 'stairs') b.box('masonry', 0, -deep, 1, 1.94, deep + 0.02, 3.94, o);
+  else b.box('masonry', 0, -deep, 0, kind === 'floor' ? 1.98 : 1.3, deep - 0.08, kind === 'floor' ? 1.98 : 1.3, o);
 }
 
 /** The upright where walls or fences meet. Drawn once for each meeting point, so that corners are closed and nothing overlaps. */

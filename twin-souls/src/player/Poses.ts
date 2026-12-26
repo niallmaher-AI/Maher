@@ -55,6 +55,14 @@ export function gait(cycle: number, speed: number, hunch: number): Pose {
     elbowL: [-0.28 - run * 1.05 - Math.max(0, -p) * 0.25 * size, 0, 0], elbowR: [-0.28 - run * 1.05 - Math.max(0, p) * 0.25 * size, 0, 0],
   };
 }
+/** On a ladder, the opposite hand and foot reach up together. */
+export function climb(cycle: number): Pose {
+  const s = Math.sin(cycle * Math.PI * 2);
+  return {
+    chest: [0.06, s * 0.08, 0], head: [-0.25, 0, 0], armL: [-2.2 - s * 0.45, 0, -0.1], armR: [-2.2 + s * 0.45, 0, 0.1], elbowL: [-0.5 + s * 0.35, 0, 0], elbowR: [-0.5 - s * 0.35, 0, 0],
+    legL: [-0.6 + s * 0.45, 0, -0.06], legR: [-0.6 - s * 0.45, 0, 0.06], kneeL: [0.95 - s * 0.55, 0, 0], kneeR: [0.95 + s * 0.55, 0, 0],
+  };
+}
 export function standing(time: number, hunch: number): Pose {
   const breathe = Math.sin(time * 1.7) * 0.02, shift = Math.sin(time * 0.31) * 0.03;
   return {

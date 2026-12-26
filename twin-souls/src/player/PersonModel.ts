@@ -5,7 +5,7 @@ import { LOOKS, type Look } from './Appearance';
 import type { ActionName, CharacterModel } from './CharacterModel';
 import { Cloak, equip, type Equipment } from './Gear';
 import { createFigure, type Figure } from './People';
-import { ACTIONS, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
+import { ACTIONS, climb, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
 
 export type LookId = keyof typeof LOOKS;
 export function createCharacter(scene: Scene, materials: Materials, look: LookId): CharacterModel { return new PersonModel(scene, materials, LOOKS[look], look); }
@@ -15,6 +15,7 @@ class PersonModel implements CharacterModel {
   readonly height: number;
   speed = 0;
   guard = false;
+  climbing = false;
   private readonly body: TransformNode;
   private readonly figure: Figure;
   private readonly gear: Equipment;
@@ -61,9 +62,9 @@ class PersonModel implements CharacterModel {
 
   update(dt: number): void {
     this.time += dt;
-    const hunch = this.look.hunch ?? 0, moving = this.speed > 0.08; if (moving) this.stride += dt * this.speed / (strideLength(this.speed) * this.height / 1.8);
-    const base = moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
-    const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = !!active && !!this.action?.def.lying;
+    const hunch = this.look.hunch ?? 0, moving = this.speed > 0.08; if (moving) this.stride += dt * this.speed / (this.climbing ? 1.1 : strideLength(this.speed) * this.height / 1.8);
+    const base = this.climbing ? climb(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
+    const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = this.climbing || !!active && !!this.action?.def.lying;
     if (this.action && !active) this.action = null;
     const follow = 1 - Math.exp(-dt * (active ? 26 : 16)), s = this.shown, j = this.figure.joints;
     const chase = (key: string, wanted: number) => (s[key] = (s[key] ?? wanted) + (wanted - (s[key] ?? wanted)) * follow);

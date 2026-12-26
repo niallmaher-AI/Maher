@@ -16,6 +16,8 @@ export interface CharacterModel {
   readonly height: number;
   /** Ground speed in metres per second. Chooses between standing, walking and running. */
   speed: number;
+  /** Holding a ladder. `speed` is then how fast the character climbs. */
+  climbing: boolean;
   /** Stand ready to fight. */
   guard: boolean;
   /** Plays a one-off action. A held action (fall, kneel, defend) stays until clear() is called. */
