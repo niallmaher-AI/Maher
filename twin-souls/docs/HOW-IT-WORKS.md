@@ -105,6 +105,12 @@ The mountain stands a kilometre east of Harrowmere, in the same 3D space. The co
 
 Each chapter has its own save under its own name. Beginning Chapter Two copies the first save and never writes to it.
 
+**The fortress, the vault and the endings.** Each place has a file of plain numbers and a file that builds what you see from them: `CairnholdShape.ts` and `Cairnhold.ts`, `VaultShape.ts` and `Vault.ts`. The map, the building rules and the tests read the numbers, so they always agree. The vault and the General's hall stand east of the pass and far below it. Kael is moved there behind a short fade.
+
+The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` runs the scenes after the roll. Each part sets a flag when it is won, so if the page is closed, the ending carries on from the last part that was won.
+
+**Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a player with ordinary timing should beat the First Rank or General Thrale about half the time, and one with good timing more than eight times in ten. A unit test fails if this stops being true.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.

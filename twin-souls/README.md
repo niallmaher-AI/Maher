@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: the whole of Chapter One, and the first part of Chapter Two. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: the whole of Chapters One and Two, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 135 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 173 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress` or `-- finale` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -129,21 +129,27 @@ None of this is needed to finish. The inventory lists side stories once they hav
 - **A letter for Brannoc.** It is in a satchel in a house at the east end.
 - **Eight hidden places:** the dead tree south of the east street, a hearth at the south end, the end house of the west street, the mill race, the shrine beyond the west fields, the ground outside the graveyard fence, the wall of the Old Crossing in the tunnels, and the crypt.
 
-## Chapter Two: What the Mountain Kept (first part)
+## Chapter Two: What the Mountain Kept
 
 ![Cairn Pass, with a bridge built over the ravine](docs/images/mountain.jpg)
 
-Choose **Chapter Two** on the main menu. Bring the Kael who finished Chapter One, with his level, belongings and gold, or start with a ready-made one at level 4. Chapter Two is saved separately, so nothing in it can change your Chapter One save.
+Finish Chapter One and choose **Follow the lights into Chapter Two**. Kael keeps his level, belongings and gold. To begin there directly with a ready-made Kael at level 4, choose **Start at Chapter Two** on the main menu. Chapter Two is saved separately, so nothing in it can change your Chapter One save.
 
-This part contains spoilers. It takes about ten minutes (an estimate).
+This part contains spoilers.
 
-1. Follow the marching lights up the pass.
-2. The bridge is down. Gather timber near the ravine, press B, and lay four bridge pieces from the near bank. Falling costs a little health and puts Kael back on the side he came from.
-3. Two of the nameless dead walk the ground beyond. The spearman strikes twice in one turn, so there are two rings to answer.
-4. A white cloak moves on a ledge to the west. Two ladders, one above the other, reach it. It can be worn, and it leads to a side story.
-5. Give your name to Sergeant Kerrow at the gate.
+1. Follow the marching lights up the pass. The bridge is down: gather timber, press B, and lay four bridge pieces. Falling costs a little health and puts Kael back on the side he came from.
+2. A white cloak moves on a ledge to the west. Two ladders, one on top of the other, reach it.
+3. Give your name to Sergeant Kerrow at the gate, wipe your boots, and go in.
+4. In the ward, speak to Quartermaster Pell. Find out why the west watch has not answered, tell Kerrow, and sit down at the fire for the roll.
+5. A black door opens behind the granary. Fight down through three halls to the First Rank. Break the two shieldbearers first: the ensign can hardly be touched while one of them stands.
+6. Go to the General in the Hall of the Banner. The game says when the ending begins.
+   - **Accept his army,** and hold the road against the King's vanguard. The fight ends when their captain falls.
+   - **Refuse,** and fight General Thrale in the yard. He learns: the same attack twice running hardly touches him.
+7. The army marches.
 
-The part ends in the yard behind the gate. The fortress, the general, his offer and the duel come next.
+**Hidden gear:** six pieces: the ledge above the pass, the west wall, the broken east tower, the highest tower, between the two hall towers, and the gallery in the vault. **Side stories:** the scout Wick, the two towers, Pell's missing page, Ansel's letter and the west watch.
+
+![The First Rank](docs/images/first-rank.jpg)
 
 ## What works
 
@@ -152,8 +158,9 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 - Fights that move to open ground before they start, so that none is fought in a doorway. In the tunnels, two of the dead wait in the dark and leap out once Kael is well inside the room.
 - The Lost Villager encounter with both outcomes, and later events that change because of it.
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
-- Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
+- Ten side stories, fourteen hidden finds, eleven patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
+- Five bosses with rules of their own, and short films for the deaths of the Guardian and General Thrale, which can be skipped.
 - Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, in Chapter Two only, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
@@ -161,16 +168,16 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 
 | Item | State |
 |---|---|
-| **Characters** | Thirteen realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
+| **Characters** | About twenty realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
 | **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass and the scout Wick were invented to fill gaps in the brief. They can be changed in `src/data/` |
-| **Chapter Two** | The pass and the outer gate only. The inner door stays shut. Rocks, trees and the fortress wall are simple shapes. The cold is scenery and does no harm |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris and Captain Verrin were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The First Rank and the King's captain have no death film yet. The cold is scenery and does no harm |
 | **Saves** | One slot for each chapter, kept in this browser only |
-| **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
+| **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
 | **Controller** | Tested with a pretend one only, not yet with a real one. Notes need a keyboard |
 | **Touch screens** | Not supported |
@@ -180,11 +187,11 @@ The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.
 ## Known limitations
 
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 37 MB. Nearly half of that is the people. The game shows a black screen for a moment while they load.
+- The download is about 39 MB. Nearly half of that is the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save, and Safari can delete it after seven days without a visit. **Back up my progress**, on the main menu, saves it to a file.
-- Tested in Chromium. Firefox and Safari have not been tested.
+- Tested in Chromium. The same engine as Safari's was tried on Linux: both chapters start, draw, fight and save there. Safari itself, and Firefox, have not been tested.
 
 ## Where to go next
 
