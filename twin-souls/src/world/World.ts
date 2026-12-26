@@ -4,6 +4,9 @@ import type { GameState } from '../game/GameState';
 import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
 import { buildFinds } from './Finds';
+import { buildMountain, type MountainParts } from './Mountain';
+import { keepInPass, MOUNTAIN_EDGE, mountainHeight } from './MountainShape';
+import { VILLAGE_RADIUS } from '../data/village';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
 import { buildTerrain, type Vegetation } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
@@ -30,18 +33,34 @@ export class World {
   /** Which obelisks are currently broken. */
   readonly broken = [false, false, false];
 
-  constructor(scene: Scene, camera: Camera, private readonly state: GameState) {
+  /** Built the first time it is needed. */
+  mountain: MountainParts | null = null;
+
+  constructor(private readonly scene: Scene, camera: Camera, private readonly state: GameState) {
     this.materials = new Materials(scene);
     this.atmosphere = new Atmosphere(scene, this.materials, camera);
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
+    const village = this.collision.terrain;
+    this.collision.terrain = (x, z) => (x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
+    this.collision.limit = (x, y, z) => { if (x > MOUNTAIN_EDGE) return keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
     this.sync(true);
   }
 
-  private get movables() { return [...this.village.movables, ...this.under.movables]; }
+  /** What a building at this place belongs to, so that it is drawn only while that place is. */
+  landAt(x: number): TransformNode { return x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
+  private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? [])]; }
+
+  private chapter = 1;
+  /** Shows the part of the world a chapter is set in, and hides the other. */
+  enter(chapter: number): void {
+    this.chapter = chapter;
+    if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
+    this.mountain?.root.setEnabled(chapter === 2); this.atmosphere.setClimate(chapter === 2 ? 'mountain' : 'village');
+  }
 
   /** Makes doors, barriers and glowing symbols match the story flags. */
   sync(instantly: boolean): void {
@@ -104,8 +123,9 @@ export class World {
   /** Returns true while a pitch vent is burning at this position. */
   update(dt: number, x: number, y: number, z: number): { burning: boolean } {
     this.time += dt;
-    this.surface.setEnabled(y > -5.2);
-    this.below.setEnabled(y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11)));
+    const village = this.chapter === 1;
+    this.surface.setEnabled(village && y > -5.2);
+    this.below.setEnabled(village && (y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11))));
     for (const m of this.movables) m.update(dt);
     let burning = false;
     const off = this.state.has('vents_off');

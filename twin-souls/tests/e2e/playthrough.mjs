@@ -2,7 +2,8 @@
  * Plays the whole prototype in a real browser, twice, and reports on the acceptance tests in the brief.
  * One run saves Corin, frees everyone and explores. The other cuts Corin down and has to find the altar stair.
  * A third run gathers materials and builds a house. A fourth crosses a ravine and climbs a ledge.
- * Name a run (saved, defeated, side, building or crossing) to do only that one.
+ * A fifth plays the first part of Chapter Two.
+ * Name a run (saved, defeated, side, building, crossing or mountain) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -463,7 +464,65 @@ async function building() {
 }
 const D_wait = (page) => page.evaluate(() => D.real(60));
 
-const only = process.argv[2], runs = { saved, defeated, side, building, crossing };
+/** Chapter Two, first part: the pass, the bridge, the fight, the scout's ledge and the gate. Then its save, and Chapter One's. */
+async function mountain() {
+  const run = 'mountain', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  // A finished Chapter One is put in its place, so that carrying Kael over can be tested as well.
+  const old = await ev(() => { game.startNew(); Object.assign(game.state.data.flags, { chapter_complete: true, corin_saved: true, trial_light: true }); game.state.data.stats.level = 6; game.state.data.gold = 77; game.inventory.add('shepherd_cloak', 1); game.state.data.built = [['floor', 1, 1, 0, 0]]; game.save(); game.toMenu(); return localStorage.getItem('twin-souls.save.v1'); });
+  const menu = await ev(async () => { const r = [await click('Chapter Two')]; r.push([...document.querySelectorAll('.menu.on button')].map((b) => b.innerText).join(' / ')); return r; }); await shot('menu');
+  const start = await ev(async () => { const r = [await click('Start with a ready-made Kael'), await click('Normal')]; await D.advance(1); return { r, mode: game.state.mode, chapter: game.chapter, level: game.stats.level, skills: game.state.data.skills.length, x: game.player.x }; }); await shot('start');
+  check(run, 'start', 'Chapter Two starts from the menu with a ready-made Kael', menu[0] === 'ok' && all(start.r) && start.mode === 'explore' && start.chapter === 2 && start.level === 4 && start.skills === 4 && start.x > 900, JSON.stringify({ menu, start }));
+
+  await ev(builderHands);
+  const edge = await ev(async () => { const r = [await act('milestone'), await go(1001, 50, -1, 1)]; await D.advance(0.3); return { r, flag: game.state.has('m_ravine'), objective: document.querySelector('.hud').innerText.match(/The bridge is down[^\n]*/)?.[0] }; }); await shot('ravine');
+  check(run, 'road', 'Kael walks up the pass to the ravine', edge.r[0] === 'ok' && edge.r[1] === 'arrived' && edge.flag && /\(B\)/.test(edge.objective), JSON.stringify(edge));
+  const gap = await ev(async () => {
+    const p = game.player, out = {}; const leap = async (dash) => { p.place(1001, 50, -3, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); D.key('keydown', 'ShiftLeft'); for (let i = 0, up = false; i < 240; i++) { await D.advance(1 / 60, 1 / 60); if (p.grounded && p.z > 1.2 && !up) { up = true; D.key('keydown', 'Space'); } if (dash && !p.grounded && p.z > 3) D.tap('KeyQ'); if (p.z > 10 || (i > 60 && p.grounded && p.z < 0)) break; } for (const k of ['KeyW', 'ShiftLeft', 'Space']) D.key('keyup', k); await D.advance(0.5); return [p.z, p.y, game.stats.health]; };
+    out.jump = await leap(false); out.dash = await leap(true); out.crossed = game.state.has('m_crossed'); return out;
+  });
+  check(run, 'gap', 'The ravine cannot be jumped or dashed, and a fall puts Kael back on his own side', !gap.crossed && gap.jump[0] < 2 && gap.dash[0] < 2 && gap.jump[1] > 49.5 && gap.jump[2] > 100, JSON.stringify(gap));
+
+  const timber = await ev(async () => {
+    const r = [], p = game.player; for (let n = 0; n < 7 && game.inventory.count('timber') < 20; n++) { const q = game.gathering.piles.filter((x) => x.material === 'timber' && x.x > 900 && x.z < 2 && x.mesh.isEnabled(false)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; const w = await go(q.x, q.y, q.z, 1.2); await D.advance(0.7); await D.press('KeyE'); r.push(w); } return { r, n: game.inventory.count('timber') };
+  });
+  const bridge = await ev(async () => { const p = game.player, list = [], first = [game.build.page, game.build.tool]; for (let i = 0; i < 4; i++) list.push(await put('bridge', 1001, 3 + i * 2, 0, 0, [1001, i ? 50.12 : 50, 0.4 + (i ? i * 2 - 0.4 : 0)], 50)); await D.press('KeyB'); const drawn = game.scene.meshes.some((m) => m.name.startsWith('built:') && m.isEnabled() && m.getAbsolutePosition && m.getBoundingInfo().boundingBox.centerWorld.x > 900); p.place(1001, 50, -4, 0); game.camera.yaw = 0.35; game.camera.pitch = 0.3; await D.advance(1); return { list, first, drawn, left: game.inventory.count('timber') }; }); await shot('bridge');
+  const over = await ev(async () => { const w = await go(1001, 50, 14, 0.8); await D.advance(0.2); return { w, flag: game.state.has('m_crossed'), y: game.player.y }; });
+  check(run, 'bridge', 'Timber from the pass builds a bridge that carries Kael over', timber.n >= 20 && all(bridge.list) && bridge.drawn && bridge.first[0] === 1 && over.w === 'arrived' && over.flag, JSON.stringify({ timber, bridge, over }));
+
+  const fight = await ev(async () => { const p = game.player; for (let i = 0; i < 30 && game.state.mode === 'explore'; i++) { const a = game.story.patrols.find((q) => q.def.id === 'pass_nameless').actors[0]; await D.walk(a.x, a.y, a.z, 1.2); } const out = { mode: game.state.mode }; for (let i = 0; i < 60 && !document.querySelector('.combat.on button, .combat button'); i++) await D.advance(0.1); await D.advance(1.5); out.at = D.pos(); out.enemies = game.stage.current?.enemies.map((e) => e.name); return out; }); await shot('fight');
+  const won = await ev(async () => { const r = await settle('plain'); await D.advance(0.5); return { r, beat: game.state.has('beat_pass_nameless'), health: game.stats.health, mode: game.state.mode }; });
+  check(run, 'fight', 'The two nameless dead fight in the open, and can be beaten', fight.mode === 'combat' && won.beat && won.mode === 'explore', JSON.stringify({ fight, won }));
+
+  const ledge = await ev(async () => {
+    const p = game.player, out = {}; game.inventory.add('timber', Math.max(0, 4 - game.inventory.count('timber'))); out.list = [await put('ladder', 988, 31, 0, 3, [991, 50, 31], 50), await put('ladder', 988, 31, 1, 3, [991, 50, 31], 50)]; await D.press('KeyB');
+    p.place(990.5, 50, 31, -Math.PI / 2); game.camera.yaw = -Math.PI / 2; D.key('keydown', 'KeyW'); for (let i = 0; i < 260 && !(p.y > 54.9 && p.x < 987); i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); await D.advance(0.3); out.y = p.y; return out;
+  }); await shot('ledge');
+  const cloak = await ev(async () => { const r = await act('scout_camp'); await D.advance(0.3); const i = game.inventory, out = { r, has: i.has('white_cloak') && i.has('scout_report'), before: game.stats.maxHealth }; out.gone = !game.world.mountain.cloak.isEnabled(); i.equip('white_cloak'); await D.advance(0.2); out.after = game.stats.maxHealth; game.player.place(985, 55, 31, -2.2); game.camera.yaw = 0.9; game.camera.pitch = 0.25; await D.advance(0.8); return out; }); await shot('white-cloak');
+  check(run, 'ledge', 'Two ladders reach the scout, and his white cloak can be worn', all(ledge.list) && Math.abs(ledge.y - 55) < 0.3 && cloak.r === 'ok' && cloak.has && cloak.gone && cloak.after > cloak.before, JSON.stringify({ ledge, cloak }));
+
+  const gate = await ev(async () => { game.player.place(996, 50, 38, 0); const w = await D.walk(1001, 54, 58, 0.8); const out = { w, mode: game.state.mode }; await D.advance(1); return out; }); await shot('kerrow');
+  const talk = await ev(async () => { await D.talk(['Ninth', 'Why?', 'Here', "scout's report", 'would not speak', 'What are the lights', 'May I come in']); await D.advance(0.3); const f = game.state.data.flags; return { named: f.m_named, told: f.roll_told, wick: f.scout_named, in: f.m_admitted, mode: game.state.mode }; });
+  if (!talk.in) talk.again = await ev(async () => { const r = await meet('kerrow', ['May I come in']); return [r, game.state.has('m_admitted')]; });
+  await ev(async () => { game.camera.yaw = 0; game.camera.pitch = 0.05; await D.advance(2); }); await shot('gate-opens');
+  check(run, 'kerrow', 'Sergeant Kerrow takes his name, hears of her scout, and opens the gate', gate.mode === 'dialogue' && talk.named === 'ninth' && talk.told && talk.wick && await ev(() => game.state.has('m_admitted')), JSON.stringify({ gate, talk }));
+
+  const boots = await ev(async () => { await D.advance(4); return act('boot_mat'); });
+  const end = await ev(async () => { const w = await D.walk(1001, 54, 74, 0.8); for (let i = 0; i < 60 && !document.querySelector('.menu.on.ending'); i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.2); } return { w, text: document.querySelector('.menu.on.ending')?.innerText.replace(/\n+/g, ' | ') }; }); await shot('part-end');
+  const after = await ev(async () => { const r = [await click('Keep exploring')]; await D.advance(0.5); return [...r, game.state.mode, await act('inner_door')]; });
+  check(run, 'yard', 'The gate opens, and the part ends in the yard', boots === 'ok' && /To be continued/.test(end.text) && after[0] === 'ok' && after[1] === 'explore' && after[2] === 'ok', JSON.stringify({ boots, end, after }));
+  await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
+
+  const saved2 = await ev(async () => { game.save(); return { gold: game.state.data.gold, built: game.state.data.built.length, one: localStorage.getItem('twin-souls.save.v1') }; });
+  await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+  const again = await ev(async () => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue Chapter Two')); b?.click(); await D.advance(0.5); const s = game.state; return { mode: s.mode, chapter: game.chapter, gold: s.data.gold, built: game.build.plan.pieces.length, cloak: s.data.equipment.cloak, gate: s.has('m_admitted'), x: game.player.x, stick: game.world.mountain.cloak.isEnabled() }; });
+  check(run, 'save', 'Chapter Two is kept after closing the page, and Chapter One\'s save is untouched', saved2.one === old && again.mode === 'explore' && again.chapter === 2 && again.gold === saved2.gold && again.built === saved2.built && again.built === 6 && again.cloak === 'white_cloak' && again.gate && again.x > 900 && !again.stick, JSON.stringify({ same: saved2.one === old, built: saved2.built, ...again }));
+  const own = await ev(async () => { game.startChapterTwo(true); await D.advance(0.5); const d = game.state.data, out = { level: d.stats.level, gold: d.gold, brooch: game.inventory.has('shepherd_cloak'), corin: d.flags.corin_fate, built: d.built.length }; out.one = localStorage.getItem('twin-souls.save.v1'); game.continueGame(1); await D.advance(0.5); out.back = [game.chapter, game.player.x < 500, game.world.surface.isEnabled(), game.world.mountain.root.isEnabled(), game.build.plan.pieces.length]; return out; });
+  check(run, 'own', 'A finished Kael can be brought along with his level, things and gold', own.level === 6 && own.gold === 77 && own.brooch && own.corin === 'saved' && own.built === 0 && own.one === old && own.back[0] === 1 && own.back[1] && own.back[2] && !own.back[3], JSON.stringify({ ...own, one: own.one === old }));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated, side, building, crossing, mountain };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();

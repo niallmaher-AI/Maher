@@ -39,7 +39,7 @@ export class HUD {
     const running = this.game.settings.sprint; this.sprint.classList.toggle('on', running); this.sprint.lastElementChild!.textContent = running ? 'Sprint: on' : 'Sprint: off';
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
-    if (this.objectiveText !== quests.objective) { this.objectiveText = quests.objective; this.objective.textContent = this.objectiveText; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }
+    if (this.objectiveText !== quests.objective) { this.objectiveText = quests.objective; this.objective.textContent = controls.fill(this.objectiveText); const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }
     // Compass: place each letter by its angle from where the camera looks.
     const yaw = this.game.camera.yaw * 180 / Math.PI, place = (e: HTMLElement, angle: number, clampIt: boolean) => {
       let d = ((angle - yaw) % 360 + 540) % 360 - 180; const out = Math.abs(d) > 78; if (clampIt) d = Math.max(-78, Math.min(78, d));

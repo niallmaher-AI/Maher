@@ -6,6 +6,8 @@ import type { MaterialId } from './buildables';
 import { PATROLS } from './enemies';
 import { INTERACTIONS } from './interactions';
 import { LIFE_CLEAR } from './life';
+import { MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_START } from './mountain';
+import { halfWidth, MOUNTAIN_EDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CHAPEL_STAIR, CORIN_ROUTE, KEEP_CLEAR, TAVERN_HATCH, VILLAGE_RADIUS } from './village';
 
 export type Circle = [x: number, z: number, radius: number];
@@ -42,5 +44,17 @@ const HARROWMERE: BuildArea = {
   piles: [],
 };
 
-export const BUILD_AREAS: BuildArea[] = [HARROWMERE];
+/** The pass as far as the fortress. The gorge itself is inside, but its bottom is not, and nor is the ground in front of the gate. */
+const CAIRN_PASS: BuildArea = {
+  id: 'cairn_pass',
+  inside: (x, z, y) => x > MOUNTAIN_EDGE && y > RAVINE.bed + 5 && z > PASS.south && z < 54 && Math.abs(x - roadX(z)) < halfWidth(z),
+  reserved: [
+    ...MOUNTAIN_INTERACTIONS.map((i): Circle => [i.at[0], i.at[2], 1.2]), [MOUNTAIN_START.x, MOUNTAIN_START.z, 1.5],
+    ...MOUNTAIN_PATROLS.flatMap((p) => along([...p.route, p.route[0]], 0.9)),
+  ],
+  shut: [],
+  piles: MOUNTAIN_PILES,
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE, CAIRN_PASS];
 export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));

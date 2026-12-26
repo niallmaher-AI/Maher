@@ -67,14 +67,14 @@ export class AudioManager {
     for (const hz of [73.4, 73.9, 110, 146.8, 220.6, 293.7, 294.8, 440]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 200 ? 0.2 : hz > 100 ? 0.15 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
     this.drone.connect(out);
   }
-  setPlace(place: 'surface' | 'tunnels' | 'sanctuary', fighting: boolean): void {
+  setPlace(place: 'surface' | 'mountain' | 'tunnels' | 'sanctuary', fighting: boolean): void {
     // The game asks every frame, but only a change needs a new fade.
     const wanted = `${place} ${fighting}`; if (!this.context || wanted === this.place) return;
     this.place = wanted;
     this.music?.setMood(fighting ? 'combat' : place === 'surface' ? 'village' : 'under');
     const t = this.context.currentTime;
-    this.wind?.gain.setTargetAtTime(place === 'surface' ? WIND : WIND * 0.25, t, 1.5);
-    this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'tunnels' ? 0.16 : 0.22) + (fighting ? 0.14 : 0), t, 1.2);
+    this.wind?.gain.setTargetAtTime(place === 'mountain' ? WIND * 1.5 : place === 'surface' ? WIND : WIND * 0.25, t, 1.5);
+    this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'mountain' ? 0.05 : place === 'tunnels' ? 0.16 : 0.22) + (fighting ? 0.14 : 0), t, 1.2);
   }
 
   private burst(length: number, frequency: number, q: number, level: number, type: BiquadFilterType = 'bandpass', slide = 1, delay = 0): void {

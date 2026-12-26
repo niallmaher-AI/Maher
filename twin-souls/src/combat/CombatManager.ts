@@ -164,9 +164,12 @@ export class CombatManager {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent;
       this.say(`${enemy.def.name}: ${move.name}.`);
-      // Someone who is about to step into shadow has nothing to block.
-      const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading });
-      this.receive(index, move.power, !!move.heavy, grade);
+      const of = move.blows ?? 1;
+      for (let blow = 1; blow <= of && enemy.health > 0 && this.player.stats.health > 0; blow++) {
+        // Someone who is about to step into shadow has nothing to block.
+        const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of });
+        this.receive(index, move.power, !!move.heavy, grade);
+      }
       enemy.turnsTaken += 1;
       enemy.intent = chooseMove(enemy.def, enemy.turnsTaken, move, this.random);
       this.checkEnd();

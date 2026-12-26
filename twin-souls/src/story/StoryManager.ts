@@ -2,12 +2,14 @@
  * The director. It owns the people in the world, notices when Kael reaches something important, and runs the scenes that
  * data alone cannot describe: the Lost Villager, Corin's walk to the tunnels, and the three stages of the trial.
  */
-import { PATROLS, type PatrolDef } from '../data/enemies';
+import { ENEMIES, PATROLS, type PatrolDef } from '../data/enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
+import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_TRIGGERS } from '../data/mountain';
 import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
+import { giveSpear } from '../player/Extras';
 import { createCharacter, type LookId } from '../player/HumanoidModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
@@ -32,16 +34,21 @@ export class StoryManager {
   // --- Setting the scene from the story flags ------------------------------
 
   private person(look: LookId, x: number, y: number, z: number, yaw: number): Actor {
-    const g = this.game, model = createCharacter(g.scene, g.world.materials, look);
+    const g = this.game, body = createCharacter(g.scene, g.world.materials, look), model = look === 'spearman' ? giveSpear(body, g.scene, g.world.materials) : body;
     g.world.atmosphere.castShadow(model.root.getChildMeshes());
     return new Actor(model, x, y, z, yaw);
   }
   private remove(a: Actor): void { this.game.world.atmosphere.removeCasters(a.model.root.getChildMeshes()); a.model.dispose(); }
 
+  /** What can be used and set off in this chapter. */
+  private get interactions() { return this.game.chapter === 2 ? MOUNTAIN_INTERACTIONS : INTERACTIONS; }
+  private get triggers() { return this.game.chapter === 2 ? MOUNTAIN_TRIGGERS : TRIGGERS; }
+
   /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
   reset(): void {
     this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
     this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
+    if (this.game.chapter === 2) { this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) }); this.placePatrols(MOUNTAIN_PATROLS); return; }
     const s = this.game.state, done = s.has('chapter_complete');
     this.people.push({ id: 'maren', name: 'Maren', talk: 'maren', actor: this.person('maren', 42.3, 0.06, 19.2, Math.PI) });
     const brannoc = this.person('brannoc', 11.1, 0.06, -42.7, -Math.PI / 2); if (!s.has('brannoc_helped')) brannoc.model.play('kneel');
@@ -55,13 +62,18 @@ export class StoryManager {
     if (!s.has('corin_resolved')) { this.corin = this.person('corin', 0, 0, 28.5, Math.PI); this.corin.model.play('kneel'); this.corin.model.drawWeapons(false); }
     else if (s.has('corin_saved') && !s.has('corin_left')) this.addCompanion();
     else if (done && s.has('corin_saved')) this.people.push({ id: 'corin', name: 'Corin', talk: 'corin_after', actor: this.person('corinSaved', 1.6, 0, 4.0, 2.6) });
-    for (const def of PATROLS) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
-      this.patrols.push({ def, next: 1, alert: false, calm: 0, actors: def.members.map((m, i) => this.person(({ forsaken_villager: 'forsakenVillager', forsaken_soldier: 'forsakenSoldier', kingsman: 'kingsman' } as Record<string, LookId>)[m], def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
+    this.placePatrols(PATROLS);
+  }
+  private placePatrols(list: PatrolDef[]): void {
+    const s = this.game.state;
+    for (const def of list) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
+      this.patrols.push({ def, next: 1, alert: false, calm: 0, actors: def.members.map((m, i) => this.person(ENEMIES[m].appearance, def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
       if (def.ambush) this.hide(this.patrols[this.patrols.length - 1]);
     }
   }
   /** Adds or removes people after a choice, without disturbing anyone else. */
   refresh(): void {
+    if (this.game.chapter !== 1) return;
     const s = this.game.state;
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
@@ -97,7 +109,7 @@ export class StoryManager {
 
   private checkTriggers(): void {
     const g = this.game, p = g.player;
-    for (const t of TRIGGERS) {
+    for (const t of this.triggers) {
       if (Math.abs(p.y - t.at[1]) > 2.5 || Math.hypot(p.x - t.at[0], p.z - t.at[2]) > t.radius || g.state.has(`seen_${t.id}`) || !g.consequences.allowed(t.if)) continue;
       // Triggers that start a scene mark themselves done through the scene's own flag, so that a retry is possible.
       if (!t.do?.some((e) => 'run' in e)) g.state.set(`seen_${t.id}`);
@@ -186,7 +198,7 @@ export class StoryManager {
       const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6;
       if (!best || score < best.score) best = { score, prompt, use, quiet };
     };
-    for (const i of INTERACTIONS) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
+    for (const i of this.interactions) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
     for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
@@ -223,6 +235,8 @@ export class StoryManager {
       fight_shadow: () => { void this.trialOfShadow(); },
       fight_unity: () => { void this.trialOfUnity(); },
       return_to_surface: () => { void this.ending(); },
+      kerrow_challenge: () => { void this.kerrowChallenge(); },
+      mountain_arrival: () => { void this.mountainArrival(); },
     };
     if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
     actions[action]();
@@ -356,6 +370,26 @@ export class StoryManager {
       g.save();
     });
   }
+  // --- Chapter Two -----------------------------------------------------------
+
+  /** She speaks first. Afterwards she can be talked to like anyone else. */
+  private async kerrowChallenge(): Promise<void> {
+    const g = this.game, kerrow = this.people.find((p) => p.id === 'kerrow')!.actor;
+    await g.playScene(async () => {
+      // She calls from across the snow, so bring Kael up to the desk before they talk.
+      if (kerrow.distanceTo(g.player.x, g.player.z) > 2.6) await g.fade(async () => { const yaw = kerrow.yaw; g.player.place(kerrow.x + Math.sin(yaw) * 2.2, kerrow.y, kerrow.z + Math.cos(yaw) * 2.2, yaw + Math.PI); g.focusOn(kerrow); });
+      else g.focusOn(kerrow);
+      await g.dialogue.run('kerrow');
+    });
+    g.save();
+  }
+  /** The end of the part that has been built so far. */
+  private async mountainArrival(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => { g.audio.play('bell'); await g.dialogue.run('mountain_arrival'); await g.menu.partEnd(); });
+    g.save();
+  }
+
   /** Used by the pitch vents: burned badly enough, Kael is dragged back to the start of the passage. */
   collapse(): void { const g = this.game; g.revive(0.4); g.player.place(-29, TUNNEL_Y, 24.4, 0); g.hud.think('Too slow. I crawled back out. Watch the flame, then move.'); }
 }

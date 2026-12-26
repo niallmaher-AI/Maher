@@ -26,6 +26,10 @@ const MOODS: Mood[] = [
   { sky: 0.42, skyColour: new Color3(0.55, 0.50, 0.50), groundColour: new Color3(0.28, 0.20, 0.15), sun: 0, fog: 0.024, fogColour: new Color3(0.016, 0.012, 0.010), exposure: 1.9 },
   { sky: 0.55, skyColour: new Color3(0.42, 0.45, 0.66), groundColour: new Color3(0.24, 0.17, 0.28), sun: 0, fog: 0.016, fogColour: new Color3(0.012, 0.012, 0.028), exposure: 1.9 },
 ];
+/** Chapter Two: late, cold light, with more fog and a weak sun. It takes the place of the first mood above. */
+const MOUNTAIN: Mood = { sky: 0.8, skyColour: new Color3(0.56, 0.68, 0.98), groundColour: new Color3(0.36, 0.41, 0.54), sun: 2.7, fog: 0.0125, fogColour: new Color3(0.36, 0.42, 0.53), exposure: 1.45 };
+const SUNLIGHT = { village: new Color3(1, 0.78, 0.54), mountain: new Color3(0.86, 0.88, 1) };
+export type Climate = keyof typeof SUNLIGHT;
 const SUN = new Vector3(0.58, -0.46, 0.66).normalize();
 const POOL = 4;
 
@@ -39,6 +43,10 @@ export class Atmosphere {
   private readonly casters: AbstractMesh[] = [];
   private pipeline: DefaultRenderingPipeline | null = null;
   private readonly ash: ParticleSystem;
+  private snow: ParticleSystem | null = null;
+  private climate: Climate = 'village';
+  /** The painted sky for each climate. The cold one is made from the first when it is needed. */
+  private readonly skies: { village: RawTexture | null; mountain: RawTexture | null; pixels: Uint8Array | null } = { village: null, mountain: null, pixels: null };
   private readonly follow: TransformNode;
   private flame: Mesh | null = null;
   private readonly flames: { node: InstancedMesh; seed: number; size: number }[] = [];
@@ -86,8 +94,7 @@ export class Atmosphere {
       const haze = step01(0.1, 0, height);
       data[i] = clamp(lerp(r, 0.70, haze * 0.8)) * 255; data[i + 1] = clamp(lerp(g, 0.655, haze * 0.8)) * 255; data[i + 2] = clamp(lerp(b, 0.61, haze * 0.8)) * 255; data[i + 3] = 255;
     }
-    const texture = RawTexture.CreateRGBATexture(data, W, H, this.scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-    texture.wrapU = Texture.WRAP_ADDRESSMODE; texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    const texture = this.skyTexture(data); this.skies.village = texture; this.skies.pixels = data;
     const dome = new Mesh('sky', this.scene), positions: number[] = [], uvs: number[] = [], indices: number[] = [], nx = 48, ny = 16, R = 400;
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
       const h = -0.35 + (Math.PI / 2 + 0.35) * j / ny, a = i / nx * Math.PI * 2;
@@ -100,6 +107,38 @@ export class Atmosphere {
     m.emissiveTexture = texture; m.disableLighting = true; m.backFaceCulling = false; m.fogEnabled = false; m.diffuseColor = Color3.Black(); m.specularColor = Color3.Black();
     dome.material = m; dome.infiniteDistance = true; dome.applyFog = false; dome.isPickable = false; dome.alwaysSelectAsActiveMesh = true;
     return dome;
+  }
+
+  private skyTexture(data: Uint8Array): RawTexture {
+    const t = RawTexture.CreateRGBATexture(data, 1024, 384, this.scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    t.wrapU = Texture.WRAP_ADDRESSMODE; t.wrapV = Texture.CLAMP_ADDRESSMODE; return t;
+  }
+
+  /** Changes the light, the sky and what falls from it. */
+  setClimate(climate: Climate): void {
+    if (climate === this.climate) return;
+    this.climate = climate; this.sun.diffuse = this.sun.specular = SUNLIGHT[climate];
+    if (climate === 'mountain' && !this.skies.mountain) {
+      const data = this.skies.pixels!.slice(), blue = [0.60, 0.70, 0.88], fog = [MOUNTAIN.fogColour.r, MOUNTAIN.fogColour.g, MOUNTAIN.fogColour.b];
+      for (let i = 0; i < data.length; i += 4) {
+        // Low down the sky takes the colour of the fog, so that ridges fading into the fog do not stand out against it.
+        const grey = data[i] * 0.4 + data[i + 1] * 0.4 + data[i + 2] * 0.2, height = Math.floor(i / 4096) / 384, thick = lerp(1, 0.55, step01(0.2, 0.9, height));
+        for (let c = 0; c < 3; c++) data[i + c] = lerp((grey * 0.8 + data[i + c] * 0.2) * blue[c], fog[c] * 255, thick);
+      }
+      this.skies.mountain = this.skyTexture(data); this.snow = this.buildSnow();
+    }
+    (this.dome.material as StandardMaterial).emissiveTexture = this.skies[climate];
+    if (climate === 'mountain') { this.ash.stop(); this.snow!.start(); } else { this.snow?.stop(); this.ash.start(); }
+    this.setDepth(this.depth);
+  }
+  private buildSnow(): ParticleSystem {
+    const p = new ParticleSystem('snow', 900, this.scene);
+    p.particleTexture = this.puffTexture(); p.emitter = this.follow as unknown as AbstractMesh;
+    p.minEmitBox = new Vector3(-16, 1, -16); p.maxEmitBox = new Vector3(16, 10, 16);
+    p.color1 = new Color4(0.86, 0.9, 1, 0.85); p.color2 = new Color4(0.7, 0.76, 0.9, 0.7); p.colorDead = new Color4(0.7, 0.76, 0.9, 0);
+    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = 150; p.updateSpeed = 1 / 60;
+    p.direction1 = new Vector3(0.6, -1.3, -0.3); p.direction2 = new Vector3(1.7, -0.8, 0.6); p.gravity = Vector3.Zero(); p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    return p;
   }
 
   // --- Fire, smoke and ash -------------------------------------------------
@@ -233,7 +272,7 @@ export class Atmosphere {
   /** 0 is the village, 1 the tunnels, 2 the sanctuary. Values in between are blended. */
   setDepth(depth: number): void {
     this.depth = depth;
-    const i = Math.min(1, Math.floor(depth)), t = clamp(depth - i), a = MOODS[i], b = MOODS[i + 1];
+    const i = Math.min(1, Math.floor(depth)), t = clamp(depth - i), a = i === 0 && this.climate === 'mountain' ? MOUNTAIN : MOODS[i], b = MOODS[i + 1];
     this.sky.intensity = lerp(a.sky, b.sky, t); Color3.LerpToRef(a.skyColour, b.skyColour, t, this.sky.diffuse); Color3.LerpToRef(a.groundColour, b.groundColour, t, this.sky.groundColor);
     this.sun.intensity = lerp(a.sun, b.sun, t);
     this.scene.fogDensity = lerp(a.fog, b.fog, t); Color3.LerpToRef(a.fogColour, b.fogColour, t, this.scene.fogColor);

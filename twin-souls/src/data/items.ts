@@ -60,6 +60,8 @@ const list: ItemDef[] = [
     description: 'A knot of red thread that Maren has tied at every birth for thirty years. Adds 20 maximum health.' },
   { id: 'banner_ring', name: 'Ring of the Ninth', kind: 'treasure', slots: ['trinket'], attack: 3,
     description: 'Given to sergeants who had earned it. Brannoc says he is not sure that he had. Adds 3 attack.' },
+  { id: 'white_cloak', name: 'Scout\'s White Cloak', kind: 'armour', slots: ['cloak'], armour: 1, maxHealth: 16,
+    description: 'White wool over goatskin, made for lying still in snow. It has been brushed. Adds 16 maximum health.' },
   { id: 'smith_key', name: 'Iron Key', kind: 'tool', description: 'It was hanging from Bramble\'s collar, and has been chewed. It fits a strongbox.' },
   { id: 'token_bobbin', name: 'Lace Bobbin', kind: 'keepsake', description: 'Bone, scratched with the letters E.M. Somebody would know whose it was.' },
   { id: 'token_whistle', name: 'Bone Whistle', kind: 'keepsake', description: 'A shepherd\'s whistle with one note left. Somebody would know whose it was.' },
@@ -78,6 +80,8 @@ const list: ItemDef[] = [
     body: 'Dear Bran,\n\nThe bees have settled. Four hives now. I have named the queens after the aunts and it is uncanny.\n\nMother asks if you are eating. I ask if you are sleeping. You never say.\n\nThere is a room here with a window. It is yours whenever you like, and nobody will ask you anything.\n\nYour brother,\nEwan\n\nP.S. Aunt Hild stung me. The bee. Well, both, in their time.' },
   { id: 'keepers_roll', name: 'The Keepers\' Roll', kind: 'document', description: 'A strip of vellum, hidden behind a tomb.',
     body: 'ALDRIC, first keeper. Heard nothing.\nSUNNIVA. Heard nothing.\nPERRIN. Heard knocking, three and a pause. Did not answer.\nODA. Heard knocking. Did not answer.\nTHE BROTHERS LISK. Heard it say please. Did not answer.\n\nThe last line is in fresher ink.\n\nALDOUS. It has stopped knocking. I do not think that is because it has given up. I think somebody has answered.' },
+  { id: 'scout_report', name: 'The Scout\'s Last Report', kind: 'document', description: 'Folded small, and addressed to the outer gate.',
+    body: 'To Sgt Kerrow, outer gate.\n\nDay nine. From up here I can see the King\'s men at the foot of the pass. They have not brought bread. They have brought masons.\n\nI would come down and say so, but they took my ladder first, and I have not the legs for the drop any more.\n\nPlease do not put me down as absent. I can see the gate from here. I can hear you calling it every night. I do answer.\n\nWick' },
   { id: 'dispatch', name: 'King\'s Dispatch', kind: 'document', description: 'Sealed with black wax.',
     body: 'Captain,\n\nThe dead beneath the hill answer to whoever holds the blades. His Majesty has heard them answering already. He says they use his childhood name.\n\nDig faster. Do not let the men listen at the ground.' },
 ];

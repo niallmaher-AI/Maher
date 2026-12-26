@@ -25,6 +25,7 @@ export interface InteractionDef {
 }
 
 const U = -7, H = -20;
+/** Chapter One. The mountain has its own list, in mountain.ts. */
 export const INTERACTIONS: InteractionDef[] = [
   // --- The square and the streets ------------------------------------------
   { id: 'decree', at: [5.5, 0, -10.1], prompt: 'Read the notice', glint: true, read: { title: 'Royal Decree', body: '@decree' }, do: [{ give: 'decree' }, { xp: 5 }] },

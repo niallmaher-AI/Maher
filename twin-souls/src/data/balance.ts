@@ -13,6 +13,8 @@ export const TIMING = {
   /** Seconds between the ring appearing and the blow landing. Heavy blows take longer. */
   lead: 0.95,
   heavyLead: 1.25,
+  /** The second blow of a quick pair. */
+  quickLead: 0.62,
   /** Enemies vary their speed by up to this many seconds, so that the rhythm cannot simply be learned. */
   vary: 0.18,
 };

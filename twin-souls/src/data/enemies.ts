@@ -11,10 +11,12 @@ export interface EnemyMove {
   telegraph: string;
   /** Relative chance of being picked. Ignored when the enemy has a fixed `pattern`. */
   weight?: number;
+  /** Blows in this one move, each with its own key press. One if left out. */
+  blows?: number;
 }
 
 /** Which body the 3D code builds for this enemy (see player/HumanoidModel.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
 
 export interface EnemyDef {
   id: string;
@@ -26,6 +28,8 @@ export interface EnemyDef {
   moves: EnemyMove[];
   /** Fixed order of moves (indexes into `moves`), for scripted fights. Repeats. */
   pattern?: number[];
+  /** Stabs with a long weapon instead of swinging. */
+  thrusts?: boolean;
   xp: number;
   gold: number;
   lore: string;
@@ -49,6 +53,13 @@ const list: EnemyDef[] = [
     moves: [
       { name: 'Thrust', power: 11, weight: 3, telegraph: 'levels a sword at your chest' },
       { name: 'Shield rush', power: 17, heavy: true, weight: 1, telegraph: 'drops a shoulder and digs in both feet' },
+    ] },
+
+  { id: 'nameless_spearman', name: 'Nameless Spearman', appearance: 'spearman', health: 58, armour: 1, weakness: 'light', thrusts: true, xp: 40, gold: 4,
+    lore: 'Older than the fortress. It turns its head at every name you try, and settles on none of them.',
+    moves: [
+      { name: 'Two quick thrusts', power: 12, blows: 2, weight: 3, telegraph: 'draws its spear back twice, very fast. Block twice' },
+      { name: 'Braced charge', power: 23, heavy: true, weight: 1, telegraph: 'sets the butt of its spear and leans' },
     ] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 66, armour: 0, weakness: 'light', xp: 60, gold: 0,

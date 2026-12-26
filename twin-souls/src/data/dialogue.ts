@@ -1,5 +1,6 @@
 /** Every conversation in the game. Each one is a set of nodes; choices lead from node to node. */
 import type { Condition, Effect } from '../story/Script';
+import { MOUNTAIN_DIALOGUE } from './mountain';
 import { SIDE_DIALOGUE } from './sideDialogue';
 
 export interface Choice { text: string; to?: string; if?: Condition[]; do?: Effect[]; /** Short note shown after the text. */ tag?: string }
@@ -12,6 +13,7 @@ export interface Conversation {
 
 export const DIALOGUE: Record<string, Conversation> = {
   ...SIDE_DIALOGUE,
+  ...MOUNTAIN_DIALOGUE,
 
   // =========================================================================
   // THE LOST VILLAGER

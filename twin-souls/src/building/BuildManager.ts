@@ -191,7 +191,7 @@ export class BuildManager {
     }
     for (const part of [...boxes, ...other]) if (!('dx' in part)) this.own.add(part);
     this.solid.set(p, { boxes, other });
-    if (p.kind === 'campfire') this.fires.set(p, this.game.world.atmosphere.addFlame(p.x, y + 0.2, p.z, 0.75, this.game.world.surface));
+    if (p.kind === 'campfire') this.fires.set(p, this.game.world.atmosphere.addFlame(p.x, y + 0.2, p.z, 0.75, this.game.world.landAt(p.x)));
   }
   private erase(p: Placed): void {
     const s = this.solid.get(p); if (!s) return;
@@ -220,7 +220,7 @@ export class BuildManager {
       if (p.kind === 'roof') for (const s of [-1, 1]) { const [x, z] = toWorld(p, s * 2, 0); if (!this.plan.sameRoof(x, z, heightOf(p), p.turn)) drawGable(b, s); }
     }
     for (const p of posts.values()) { b.startAt(Math.abs(p.x * 31 + p.z * 577) % 100000); b.setFrame(p.x, p.y, p.z); drawPost(b, p.kind); }
-    const meshes = b.build(`built:${key}`, scene, world.materials, world.surface);
+    const meshes = b.build(`built:${key}`, scene, world.materials, world.landAt(this.plan.pieces.find((p) => chunkOf(p.x, p.z) === key)?.x ?? 0));
     if (meshes.length) { this.chunks.set(key, meshes); world.atmosphere.castShadow(meshes); }
   }
 

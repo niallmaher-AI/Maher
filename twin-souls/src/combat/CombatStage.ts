@@ -27,6 +27,8 @@ export class CombatStage {
   /** The fight in progress. Automated tests read this. */
   current: CombatManager | null = null;
   private forward = { x: 0, z: 1 };
+  /** Where an enemy stood before a move of several blows, so that it can step back afterwards. */
+  private from: Point | null = null;
   private wards = { sun: true, moon: true };
   constructor(private readonly game: Game) {}
 
@@ -111,9 +113,11 @@ export class CombatStage {
       }
       case 'enemy': {
         const a = actors[e.enemy]; a.model.clear();
-        const contact = e.heavy ? 0.65 : 0.34, blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : 'attack'); audio.play('swing'); }, contact);
+        const contact = e.heavy ? 0.65 : 0.34, stab = !e.heavy && combat.enemies[e.enemy].def.thrusts, again = e.blow > 1;
+        if (!again) this.from = { x: a.x, z: a.z };
+        const blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : stab ? 'reach' : 'attack'); audio.play('swing'); }, contact, { back: this.from!, stay: e.blow < e.of });
         if (!e.timed) { await blow(); break; }
-        const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * TIMING.vary, STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
+        const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), again ? TIMING.quickLead : (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * TIMING.vary, STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
         this.show(p, 2.3, grade); return grade.grade;
       }
       case 'enemyHurt': {
@@ -175,11 +179,12 @@ export class CombatStage {
     g.kael.clear(); ui.say('Now for the real thing.');
   }
 
-  /** Step in, strike, step back. */
-  private async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number): Promise<void> {
+  /** Step in, strike, step back. With `stay`, wait there for the next blow; `back` is where to return to in the end. */
+  private async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number, { back = { x: who.x, z: who.z }, stay = false }: { back?: Point; stay?: boolean } = {}): Promise<void> {
     const { clock } = this.game, d = Math.hypot(at.x - who.x, at.z - who.z), reach = Math.max(0, (d - 1.35) / d), x0 = who.x, z0 = who.z, dx = (at.x - x0) * reach, dz = (at.z - z0) * reach;
     await clock.tween(STEP, (k) => who.move(x0 + dx * k, z0 + dz * k));
     strike(); await clock.wait(contact);
-    void clock.wait(0.35).then(() => clock.tween(0.3, (k) => who.move(x0 + dx * (1 - k), z0 + dz * (1 - k))));
+    const x1 = x0 + dx, z1 = z0 + dz;
+    if (!stay) void clock.wait(0.35).then(() => clock.tween(0.3, (k) => who.move(x1 + (back.x - x1) * k, z1 + (back.z - z1) * k)));
   }
 }

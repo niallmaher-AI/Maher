@@ -32,7 +32,7 @@ export type CombatEvent =
   | { t: 'text'; text: string }
   /** `timed` events are questions as well: the presentation answers with how well the player timed the key. */
   | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'dash' | 'defend' | 'item' | 'speak'; target?: number; timed?: boolean }
-  | { t: 'enemy'; enemy: number; heavy: boolean; timed?: boolean }
+  | { t: 'enemy'; enemy: number; heavy: boolean; timed?: boolean; /** Which blow of the move this is, from 1, and how many there are. */ blow: number; of: number }
   | { t: 'enemyHurt'; enemy: number; amount: number; health: number; kind: 'steel' | 'light' | 'shadow'; weak: boolean }
   | { t: 'playerHurt'; amount: number; health: number; result: 'hit' | 'blocked' | 'shielded' | 'evaded'; grade: Grade }
   | { t: 'playerHeal'; amount: number; health: number }

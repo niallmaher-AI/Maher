@@ -1,6 +1,5 @@
 /** Turns key presses into movement: acceleration, sprinting, jumping, gravity, dashing and walls. */
 import { MOVEMENT as M } from '../data/balance';
-import { VILLAGE_RADIUS } from '../data/village';
 import type { InputManager } from '../game/InputManager';
 import type { CollisionWorld } from '../world/CollisionWorld';
 import type { CharacterModel } from './CharacterModel';
@@ -79,10 +78,8 @@ export class PlayerController {
       this.x = p.x; this.z = p.z;
       // Too steep to be a step: treat it as a wall.
       if (this.world.groundAt(this.x, this.z, this.y + 1.2) - this.y > M.stepHeight + 0.15 && this.world.groundAt(this.x, this.z, this.y) === -Infinity) { this.x = oldX; this.z = oldZ; }
-      if (this.y > -3) {
-        const d = Math.hypot(this.x, this.z);
-        if (d > VILLAGE_RADIUS) { this.x *= VILLAGE_RADIUS / d; this.z *= VILLAGE_RADIUS / d; this.onBoundary(); }
-      }
+      const inside = this.world.limit(this.x, this.y, this.z);
+      if (inside) { this.x = inside.x; this.z = inside.z; this.onBoundary(); }
     }
 
     // 5. Gravity and the ground.

@@ -12,15 +12,18 @@ import type { Outcome } from '../combat/CombatTurn';
 import { DIFFICULTY } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { INTERACTIONS } from '../data/interactions';
+import { MOUNTAIN_INTERACTIONS } from '../data/mountain';
 import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
 import type { CharacterModel } from '../player/CharacterModel';
 import { createCharacter } from '../player/HumanoidModel';
+import { CloakColour } from '../player/Extras';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
 import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
+import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
 import { StoryManager } from '../story/StoryManager';
 import { BuildUI } from '../ui/BuildUI';
@@ -36,8 +39,9 @@ import type { Actor } from '../world/Actor';
 import { World } from '../world/World';
 import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
+import { carryOver, canCarryOver, readyMade } from './Chapters';
 import { Clock } from './Clock';
-import { GameState, newGame, type SaveData } from './GameState';
+import { GameState, newGame, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 
@@ -63,6 +67,8 @@ export class Game {
   readonly player: PlayerController;
   readonly story: StoryManager;
   readonly life: VillageLife;
+  readonly mountainLife: MountainLife;
+  private readonly cloak: CloakColour;
   readonly stage: CombatStage;
   readonly gathering: Gathering;
   readonly build: BuildManager;
@@ -98,13 +104,15 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.menu = new PauseMenu(this, layer); layer.append(this.curtain);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cloak = new CloakColour(this.kael);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
     this.loadSettings();
     this.toMenu();
   }
+
+  get chapter(): Chapter { return this.state.data.chapter; }
 
   /** Who needs to hear about what. Keeping this in one place makes the flow of the game easy to follow. */
   private connect(): void {
@@ -122,7 +130,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
     this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
-    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think('The woods close up ahead. What I came for is behind me.'); } };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
     this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
@@ -149,15 +157,17 @@ export class Game {
   private begin(data: SaveData): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
     this.clock.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
-    this.state.data = data;
+    this.state.data = data; this.world.enter(data.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore();
-    this.world.sync(true); this.story.reset(); this.life.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
-  startNew(): void { this.saves.clear(); this.begin(newGame()); this.state.mode = 'explore'; }
-  continueGame(): void { const data = this.saves.load(); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded'); }
+  startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; }
+  /** Chapter Two, with the Kael who finished Chapter One or with a ready-made one. Chapter One's own save stays as it is. */
+  startChapterTwo(own: boolean): void { const old = this.saves.load(1); this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade()); this.save(); this.state.mode = 'explore'; }
+  continueGame(chapter: Chapter = this.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded'); }
   toMenu(): void { this.begin(newGame()); this.state.mode = 'menu'; this.menu.main(); }
   get canSave(): boolean { return (this.state.mode === 'explore' || (this.state.mode === 'paused' && this.pausedFrom === 'explore')) && this.player.grounded; }
 
@@ -192,7 +202,7 @@ export class Game {
   }
   async fight(o: FightOptions): Promise<Outcome> {
     this.life.clearTheWay();
-    const companion = this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
+    const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
     const outcome = await this.stage.run({ ...o, ally: companion }); this.state.mode = 'dialogue'; return outcome;
   }
   rewards(enemies: string[]): void {
@@ -223,7 +233,7 @@ export class Game {
   private buildGlints(): void {
     const m = this.world.materials.drawn('glint', 64, (c, s) => { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.15, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }, { emissive: new Color3(1, 0.8, 0.5), additive: true });
     const base = CreatePlane('glint', { size: 0.32 }, this.scene); base.material = m; base.isVisible = false;
-    for (const i of INTERACTIONS) if (i.glint) { const mesh = base.createInstance(`glint:${i.id}`); mesh.position.set(i.at[0], i.at[1] + 0.95, i.at[2]); mesh.billboardMode = Mesh.BILLBOARDMODE_ALL; mesh.isPickable = false; this.glints.push({ id: i.id, mesh }); }
+    for (const i of [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS]) if (i.glint) { const mesh = base.createInstance(`glint:${i.id}`); mesh.position.set(i.at[0], i.at[1] + 0.95, i.at[2]); mesh.billboardMode = Mesh.BILLBOARDMODE_ALL; mesh.isPickable = false; this.glints.push({ id: i.id, mesh }); }
   }
 
   // --- The loop --------------------------------------------------------------
@@ -253,10 +263,10 @@ export class Game {
     if (mode === 'explore') {
       state.data.playSeconds += dt;
       this.camera.look(look.x, look.y);
-      p.update(dt, this.camera.yaw, this.souls.canUse('umbra_dash'));
+      p.update(dt, this.camera.yaw, this.souls.canUse('umbra_dash') && !this.mountainLife.dashBlocked);
       this.energy.whileExploring(dt);
       this.mapUI.explore();
-      this.story.update(dt); this.life.update(dt);
+      this.story.update(dt); this.life.update(dt); this.mountainLife.update(dt);
       if (state.mode === 'explore') {
         this.build.update();
         const story = this.story.nearest(), near = this.build.active ? null : story && !story.quiet ? story : this.gathering.nearest() ?? story; // The dog waits her turn
@@ -268,13 +278,13 @@ export class Game {
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.kael.update(dt); this.story.animate(dt); this.life.animate(dt);
+    this.kael.update(dt); this.story.animate(dt); this.life.animate(dt); this.mountainLife.animate(); this.cloak.show(this.state.data.equipment.cloak);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
-    this.glints.forEach((g, i) => { const def = INTERACTIONS.find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
+    this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

@@ -39,6 +39,8 @@ export class CollisionWorld {
   /** Grid of nearby boxes, so that we test about ten boxes per step instead of two thousand. */
   private readonly grid = new Map<string, Box[]>();
   terrain: (x: number, z: number) => number = () => 0;
+  /** The edge of the area Kael may walk in. Returns where he should be instead, or null if he is inside it. */
+  limit: (x: number, y: number, z: number) => { x: number; z: number } | null = () => null;
 
   addBox(x: number, z: number, sizeX: number, sizeZ: number, rotation: number, bottom: number, top: number, cameraOnly = false): Box {
     const box: Box = { x, z, halfX: sizeX / 2, halfZ: sizeZ / 2, cos: Math.cos(rotation), sin: Math.sin(rotation), bottom, top, enabled: true, cameraOnly };

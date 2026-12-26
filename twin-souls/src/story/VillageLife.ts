@@ -36,8 +36,12 @@ export class VillageLife {
   }
   private get all(): Animal[] { return [this.dog, this.ewe, ...this.hens.map((h) => h.animal), ...this.crows.map((c) => c.animal), ...this.deer.map((d) => d.animal)].filter(Boolean); }
 
+  /** Everything in this file belongs to Harrowmere, and stays there in later chapters. */
+  private get away(): boolean { return this.game.chapter !== 1; }
+
   /** Puts every animal where the story flags say it should be. Called for a new game and after loading. */
   reset(): void {
+    if (this.away) return;
     const { state: s, player: p } = this.game;
     if (!this.dog) {
       this.dog = this.add('dog', ...ANIMALS.dog, 0.06); this.ewe = this.add('ewe', ...ANIMALS.ewe.caught);
@@ -55,7 +59,7 @@ export class VillageLife {
 
   /** Things to do with an animal. `quiet` ones are offered only when nothing else is in reach. They are offered alongside everything else Kael can use. */
   offers(): { x: number; y: number; z: number; radius: number; prompt: string; use: () => void; quiet: boolean }[] {
-    const g = this.game, d = this.dog, friend = g.state.has('dog_friend'); if (!d) return [];
+    const g = this.game, d = this.dog, friend = g.state.has('dog_friend'); if (!d || this.away) return [];
     return [{ x: d.x, y: d.y, z: d.z, radius: friend ? 1.3 : 2.2, prompt: friend ? 'Scratch Bramble\'s ears' : 'Hold out some food', use: () => (friend ? this.pet() : this.befriend()), quiet: friend }];
   }
   private pet(): void { const g = this.game; g.kael.play('reach'); g.audio.play('bark'); this.dog.turn(Math.atan2(g.player.x - this.dog.x, g.player.z - this.dog.z), 1); }
@@ -76,17 +80,18 @@ export class VillageLife {
     }
   }
   /** Before a fight, so that nobody is standing where the swords go. */
-  clearTheWay(): void { if (this.game.state.has('dog_friend') && this.dog.distanceTo(this.game.player.x, this.game.player.z) < 9) { this.bringDog(); this.dog.speed = 0; } }
+  clearTheWay(): void { if (!this.away && this.game.state.has('dog_friend') && this.dog.distanceTo(this.game.player.x, this.game.player.z) < 9) { this.bringDog(); this.dog.speed = 0; } }
 
   // --- Every frame -----------------------------------------------------------
 
   animate(dt: number): void {
     const p = this.game.player;
-    for (const a of this.all) { const near = Math.abs(a.y - p.y) < 14 && p.y > -3 && a.distanceTo(p.x, p.z) < 65; a.setVisible(near); if (near) a.update(dt); }
+    for (const a of this.all) { const near = !this.away && Math.abs(a.y - p.y) < 14 && p.y > -3 && a.distanceTo(p.x, p.z) < 65; a.setVisible(near); if (near) a.update(dt); }
   }
 
   /** Only while exploring. */
   update(dt: number): void {
+    if (this.away) return;
     const p = this.game.player; if (p.y < -3) { this.since.forEach((t, k) => this.since.set(k, t + dt)); return; }
     this.moveDog(dt); this.moveHens(dt); this.scatter(dt); this.moveEwe(dt); this.moveWalkers(dt); this.speak(dt); this.listen(dt);
   }

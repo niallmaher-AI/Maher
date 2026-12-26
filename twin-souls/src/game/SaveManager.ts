@@ -1,7 +1,8 @@
 /** Saving and loading through the browser's localStorage, which survives closing the browser. */
-import { newGame, type SaveData } from './GameState';
+import { newGame, type Chapter, type SaveData } from './GameState';
 
-const KEY = 'twin-souls.save.v1';
+/** One place for each chapter, so that starting the second can never overwrite the first. */
+const KEYS: Record<Chapter, string> = { 1: 'twin-souls.save.v1', 2: 'twin-souls.chapter-two.v1' };
 
 /** localStorage can be blocked (private windows, embedded pages). The game must still run without it. */
 function storage(): Storage | null {
@@ -21,17 +22,17 @@ export class SaveManager {
     if (!this.store) return false;
     try {
       data.savedAt = Date.now();
-      this.store.setItem(KEY, JSON.stringify(data));
+      this.store.setItem(KEYS[data.chapter], JSON.stringify(data));
       return true;
     } catch { return false; }
   }
 
-  load(): SaveData | null {
-    const raw = this.store?.getItem(KEY);
-    return raw ? parseSave(raw) : null;
+  load(chapter: Chapter): SaveData | null {
+    const raw = this.store?.getItem(KEYS[chapter]), data = raw ? parseSave(raw) : null;
+    return data?.chapter === chapter ? data : null;
   }
 
-  clear(): void { this.store?.removeItem(KEY); }
+  clear(chapter: Chapter): void { this.store?.removeItem(KEYS[chapter]); }
 }
 
 /** Reads a save, rejecting anything damaged. Missing fields are filled in from a fresh game. */

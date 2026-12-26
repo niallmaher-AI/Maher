@@ -19,8 +19,12 @@ export type FlagValue = boolean | number | string;
 /** A choice the player made, kept in words so that it can be shown back to them. */
 export interface Decision { id: string; text: string }
 
+export type Chapter = 1 | 2;
+
 export interface SaveData {
   version: 1;
+  /** Each chapter is saved separately. Saves from before Chapter Two do not have this, and are Chapter One. */
+  chapter: Chapter;
   savedAt: number;
   playSeconds: number;
   player: { x: number; y: number; z: number; yaw: number };
@@ -49,7 +53,7 @@ export const START_POSITION = { x: 0, y: 0, z: -78, yaw: 0 };
 
 export function newGame(): SaveData {
   return {
-    version: 1, savedAt: 0, playSeconds: 0,
+    version: 1, chapter: 1, savedAt: 0, playSeconds: 0,
     player: { ...START_POSITION },
     stats: {
       level: 1, xp: 0, attributePoints: 0,
