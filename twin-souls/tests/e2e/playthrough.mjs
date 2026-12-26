@@ -21,7 +21,8 @@ const { chromium } = await import('playwright').catch(() => createRequire(join(p
 const root = fileURLToPath(new URL('../..', import.meta.url)), shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const server = process.env.URL ? null : await preview({ root, preview: { port: 4179 }, logLevel: 'error' });
-const url = process.env.URL ?? 'http://localhost:4179/';
+// Ask the server for its address: when several runs start together, each gets its own port.
+const url = process.env.URL ?? server.resolvedUrls.local[0];
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 const results = [], errors = [];

@@ -5,7 +5,7 @@ import { LOOKS, type Look } from './Appearance';
 import type { ActionName, CharacterModel } from './CharacterModel';
 import { Cloak, equip, type Equipment } from './Gear';
 import { createFigure, type Figure } from './People';
-import { ACTIONS, climbing, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
+import { ACTIONS, climb, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
 
 export type LookId = keyof typeof LOOKS;
 export function createCharacter(scene: Scene, materials: Materials, look: LookId): CharacterModel { return new PersonModel(scene, materials, LOOKS[look], look); }
@@ -14,8 +14,8 @@ class PersonModel implements CharacterModel {
   readonly root: TransformNode;
   readonly height: number;
   speed = 0;
-  climbing = false;
   guard = false;
+  climbing = false;
   private readonly body: TransformNode;
   private readonly figure: Figure;
   private readonly gear: Equipment;
@@ -62,9 +62,9 @@ class PersonModel implements CharacterModel {
 
   update(dt: number): void {
     this.time += dt;
-    const hunch = this.look.hunch ?? 0, moving = this.speed > 0.08; if (moving) this.stride += dt * this.speed / (strideLength(this.speed) * this.height / 1.8);
-    const base = this.climbing ? climbing(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
-    const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = !!active && !!this.action?.def.lying;
+    const hunch = this.look.hunch ?? 0, moving = this.speed > 0.08; if (moving) this.stride += dt * this.speed / (this.climbing ? 1.1 : strideLength(this.speed) * this.height / 1.8);
+    const base = this.climbing ? climb(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
+    const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = this.climbing || !!active && !!this.action?.def.lying;
     if (this.action && !active) this.action = null;
     const follow = 1 - Math.exp(-dt * (active ? 26 : 16)), s = this.shown, j = this.figure.joints;
     const chase = (key: string, wanted: number) => (s[key] = (s[key] ?? wanted) + (wanted - (s[key] ?? wanted)) * follow);
@@ -74,7 +74,7 @@ class PersonModel implements CharacterModel {
     set('hips', 'hips'); set('spine', 'chest', 0.45); set('chest', 'chest', 0.55); set('neck', 'head', 0.4); set('head', 'head', 0.6);
     for (const side of ['L', 'R']) {
       for (const k of ['arm', 'elbow', 'hand', 'leg', 'knee', 'foot']) set(k + side, k + side);
-      const out = side === 'L' ? -1 : 1, raise = Math.max(0, -s[`arm${side}x`] - 0.6), holding = this.armed && (this.look.weapon === 'twin' || (side === 'R' && !!this.look.weapon)) || (side === 'L' && !!this.look.shield), curl = holding || this.climbing ? 1 : hunch ? 0.45 : 0.24;
+      const out = side === 'L' ? -1 : 1, raise = Math.max(0, -s[`arm${side}x`] - 0.6), holding = this.armed && (this.look.weapon === 'twin' || (side === 'R' && !!this.look.weapon)) || (side === 'L' && !!this.look.shield), curl = holding ? 1 : hunch ? 0.45 : 0.24;
       j[`clav${side}`].rotation.set(0, 0, out * raise * 0.16);
       j[`gripA${side}`].rotation.set(0, 0, -out * curl * 1.35); j[`gripB${side}`].rotation.set(0, 0, -out * curl * 1.75); j[`thumb${side}`].rotation.set(holding ? 0.35 : 0, 0, holding ? -out * 0.65 : 0);
       j[`toe${side}`].rotation.x = Math.min(0, -(s[`hipsx`] + s[`leg${side}x`] + s[`knee${side}x`] + s[`foot${side}x`]) * 0.75);
