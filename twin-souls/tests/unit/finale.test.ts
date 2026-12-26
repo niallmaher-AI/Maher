@@ -1,21 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { captainRule, firstRankRule, thraleRule } from '../../src/combat/BossRules';
-import { CombatManager } from '../../src/combat/CombatManager';
-import type { EncounterRule } from '../../src/combat/EncounterRules';
-import { BASIC_ABILITIES } from '../../src/data/abilities';
-import type { Difficulty, Grade } from '../../src/data/balance';
+import { firstRankRule } from '../../src/combat/BossRules';
+import type { CombatManager } from '../../src/combat/CombatManager';
 import { buildAreaAt } from '../../src/data/buildAreas';
 import { FINALE_DIALOGUE, FINALE_INTERACTIONS, FINALE_PATROLS, FINALE_QUEST, FINALE_TRIGGERS, THRALE_AT } from '../../src/data/finale';
 import { MOUNTAIN_QUEST } from '../../src/data/mountain';
 import { readyMade } from '../../src/game/Chapters';
 import { GameState } from '../../src/game/GameState';
 import { Inventory } from '../../src/inventory/Inventory';
-import { SpiritEnergy } from '../../src/magic/SpiritEnergy';
-import { TwinSouls } from '../../src/magic/TwinSouls';
 import { PlayerStats } from '../../src/player/PlayerStats';
 import { ConsequenceManager } from '../../src/story/ConsequenceManager';
 import { QuestManager } from '../../src/story/QuestManager';
 import { GALLERY, HALL, VAULT, VAULT_Y } from '../../src/world/VaultShape';
+import { FIGHTS, KAELS, measure } from '../tools/fights';
 
 const inRoom = (x: number, z: number, margin = 0) => VAULT.find((r) => x >= r.x0 + margin && x <= r.x1 - margin && z >= r.z0 + margin && z <= r.z1 - margin);
 
@@ -61,43 +57,12 @@ describe('the way through the finale', () => {
   it('ends with the chapter complete', () => { expect(FINALE_QUEST[FINALE_QUEST.length - 1].done).toBe('chapter_two_complete'); });
 });
 
-// ---------------------------------------------------------------------------
-// How hard the fights are. Each is played many times by a simple player who breaks or blocks what he sees coming.
-// ---------------------------------------------------------------------------
-const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-/** How often each kind of player times a key perfectly, and well. */
-const HANDS = { good: [0.3, 0.8], ordinary: [0.08, 0.4], none: [0, 0] } as const;
-interface Fight { enemies: string[]; rule: () => EncounterRule; level: number; first?: number; ally?: { name: string; power: number } }
-const RANK: Fight = { enemies: ['nameless_shieldbearer', 'first_rank', 'nameless_shieldbearer'], rule: () => firstRankRule(), level: 6 };
-const THRALE: Fight = { enemies: ['thrale'], rule: thraleRule, level: 7 };
-const CAPTAIN: Fight = { enemies: ['kings_guard', 'kings_captain', 'kings_guard'], rule: () => captainRule(), level: 7, ally: { name: 'A soldier', power: 10 } };
-const FRONT: Fight = { enemies: ['kings_guard', 'kings_guard', 'kings_guard'], rule: () => ({}), level: 7, ally: CAPTAIN.ally };
-const patrol = (id: string): Fight => ({ enemies: FINALE_PATROLS.find((p) => p.id === id)!.members, rule: () => ({}), level: 5 });
-
-function play(f: Fight, hands: keyof typeof HANDS, seed: number, repeat = false, difficulty: Difficulty = 'normal') {
-  const random = seeded(seed), state = new GameState(); state.data = readyMade(); const inventory = new Inventory(state), stats = new PlayerStats(state, inventory);
-  // What somebody who follows the story will be wearing, with every point spent evenly.
-  for (const id of ['garrison_mail', 'white_cloak']) { inventory.add(id); inventory.equip(id); }
-  state.data.stats.level = f.level; state.data.stats.attributePoints = (f.level - 4) * 2; (['might', 'vigour', 'guard', 'might', 'spirit', 'vigour'] as const).slice(0, (f.level - 4) * 2).forEach((a) => stats.spendPoint(a)); stats.restore();
-  const energy = new SpiritEnergy(state, inventory); energy.fill(); const c = new CombatManager(f.enemies, { stats, energy, inventory, souls: new TwinSouls(state) }, f.rule(), random, f.ally, () => difficulty);
-  const grade = (): Grade => { const r = random(), [p, g] = HANDS[hands]; return r < p ? 'perfect' : r < g ? 'good' : 'ordinary'; };
-  for (let i = 0; i < 90 && c.outcome === 'ongoing'; i++) {
-    const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), heavy = c.enemies.findIndex((_, n) => c.canBreak(n)), weakest = c.enemies.map((e, n) => ({ e, n })).filter(({ e }) => e.health > 0).sort((a, b) => a.e.health - b.e.health)[0].n;
-    const last = c.lastAction, hurt = stats.health < stats.maxHealth * 0.42;
-    let act = 'attack', at = weakest;
-    if (hurt && can('potion')) act = 'potion'; else if (hurt && can('solara_heal')) act = 'solara_heal';
-    else if (heavy >= 0 && can('umbra_strike') && (repeat || last !== 'umbra_strike')) { act = 'umbra_strike'; at = heavy; }
-    else if (heavy >= 0) act = can('solara_shield') ? 'solara_shield' : 'defend';
-    else if (!repeat && f.enemies[0] === 'thrale' && last === 'attack') act = energy.current >= 60 ? 'umbra_strike' : can('solara_shield') && stats.health < stats.maxHealth * 0.7 ? 'solara_shield' : 'defend';
-    c.act(act, at, grade);
-  }
-  return { won: c.outcome === 'victory', lost: 1 - stats.health / stats.maxHealth, rounds: c.round, potions: 3 - inventory.count('potion') };
-}
-const many = (f: Fight, hands: keyof typeof HANDS, repeat = false, difficulty: Difficulty = 'normal') => { const r = Array.from({ length: 300 }, (_, i) => play(f, hands, (i + 1) * 7919, repeat, difficulty)), mean = (k: 'lost' | 'rounds' | 'potions') => r.reduce((n, x) => n + x[k], 0) / 300; return { won: r.filter((x) => x.won).length / 300, lost: mean('lost'), rounds: mean('rounds'), potions: mean('potions') }; };
-
-describe('how hard it is', () => {
-  it.runIf(process.env.SHOW)('prints the table', () => {
-    for (const [n, f] of Object.entries({ RANK, THRALE, CAPTAIN, FRONT, road: patrol('road_soldiers'), field: patrol('field_nameless'), muster: { ...patrol('vault_muster'), level: 6 }, niches: { ...patrol('vault_niches'), level: 6 } })) for (const h of ['good', 'ordinary', 'none'] as const) console.log(n, h, JSON.stringify(many(f, h), (_, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v), n === 'THRALE' ? `repeating ${many(f, h, true).won}` : '', 'hard', many(f, h, false, 'hard').won.toFixed(2), 'story', many(f, h, false, 'story').won.toFixed(2));
+describe('how hard the great fights are, on Normal', () => {
+  const won = (name: string, player: 'beginner' | 'ordinary' | 'good', difficulty: 'story' | 'normal' = 'normal') => { const f = FIGHTS.find((x) => x.name === name)!; return measure(f.enemies, KAELS[f.kael], player, difficulty, { ...f, times: 300 }).won; };
+  for (const name of ['The First Rank', 'General Thrale']) it(`${name}: good timing usually wins, ordinary timing about half the time, and Story lets everyone through`, () => {
+    expect(won(name, 'good')).toBeGreaterThan(0.8); const o = won(name, 'ordinary'); expect(o).toBeGreaterThan(0.3); expect(o).toBeLessThan(0.75); expect(won(name, 'beginner', 'story')).toBeGreaterThan(0.9);
   });
-  void BASIC_ABILITIES;
+  it('the captain is hard, but fairer, because Kael does not fight him alone', () => { expect(won('The King\'s captain', 'good')).toBeGreaterThan(0.9); expect(won('The King\'s captain', 'ordinary')).toBeLessThan(0.95); });
+  it('General Thrale punishes the same attack made twice', () => { expect(won('General Thrale, repeating', 'ordinary')).toBeLessThan(won('General Thrale', 'ordinary')); });
+  it('the ensign can hardly be touched while a shieldbearer stands', () => { const rule = firstRankRule(), c = { enemies: [{ health: 5 }, { health: 9 }, { health: 0 }], alive: (i: number) => [true, true, false][i] } as unknown as CombatManager; expect(rule.modifyDamage!(c, 1, 100, 'steel')).toBeLessThan(50); expect(rule.modifyDamage!(c, 0, 100, 'steel')).toBe(100); });
 });

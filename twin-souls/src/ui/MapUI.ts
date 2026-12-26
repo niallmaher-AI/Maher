@@ -47,6 +47,11 @@ export class MapUI {
     for (const place of this.places(level)) if (!data.discovered.includes(place.id) && Math.hypot(place.x - p.x, place.z - p.z) < place.radius) { data.discovered.push(place.id); this.game.hud.notice(`Discovered: ${place.name}`); }
   }
 
+  /** Where Kael is, in words: the named place he stands in, or the nearest one. */
+  placeName(): string {
+    const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
+    return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
+  }
   private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {

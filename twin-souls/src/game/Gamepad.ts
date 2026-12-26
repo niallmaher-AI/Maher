@@ -95,7 +95,7 @@ export class Gamepad {
     return on('.menu.on') ? 'menu' : on('.paper-wrap.on') ? 'paper' : on('.dialogue.on') ? 'talk' : on('.panel.on') ? 'panel' : this.game.state.mode === 'combat' ? 'fight' : 'world';
   }
   private get list(): Element | null { return document.querySelector('.menu.on .menu-box') ?? document.querySelector('.paper-wrap.on .paper') ?? document.querySelector('.dialogue.on .choices') ?? document.querySelector('.panel.on') ?? document.querySelector('.combat.on .actions:not(.waiting)'); }
-  private get entries(): HTMLElement[] { return [...(this.list?.querySelectorAll<HTMLElement>('button, select, input') ?? [])].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null); }
+  private get entries(): HTMLElement[] { return [...(this.list?.querySelectorAll<HTMLElement>('button, select, input, textarea') ?? [])].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null); }
 
   // --- Buttons ---------------------------------------------------------------------
 
@@ -162,7 +162,7 @@ export class Gamepad {
   private leave(place: Place): void {
     if (place === 'panel') { this.tap('Escape'); return; }
     if (place === 'paper') { this.act('interact'); return; }
-    if (place === 'menu') this.entries.find((e) => ['Back', 'Resume', 'Keep my game', 'Carry on'].includes(e.textContent ?? ''))?.click();
+    if (place === 'menu') this.entries.find((e) => ['Back', 'Resume', 'Keep my game', 'Keep it', 'Carry on'].includes(e.textContent ?? ''))?.click();
   }
 
   private steer(pad: globalThis.Gamepad, left: Spot, dt: number): void {

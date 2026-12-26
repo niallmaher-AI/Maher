@@ -5,6 +5,7 @@ import { canCarryOver } from '../game/Chapters';
 import { SECRETS } from '../data/finds';
 import { DIFFICULTY, TIMING_HELP, type Difficulty, type TimingHelp } from '../data/balance';
 import { parseBackup } from '../game/SaveManager';
+import { here, NOTE_KINDS, notesFile, type NoteKind } from '../game/Notes';
 import type { SaveData } from '../game/GameState';
 import { storySoFar } from '../story/Recap';
 import type { Quality } from '../world/Atmosphere';
@@ -17,6 +18,9 @@ export interface Settings { sensitivity: number; invertY: boolean; volume: numbe
 export const TEXT_SIZES: [size: number, name: string][] = [[1, 'Normal'], [1.2, 'Large'], [1.4, 'Largest']];
 /** What the player wants to do after losing a fight. */
 export type AfterDefeat = 'again' | 'leave';
+
+/** Gives the player a file. It goes to their downloads folder. */
+function download(text: string, type: string, name: string): void { const link = el('a'); link.href = URL.createObjectURL(new Blob([text], { type })); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 10000); }
 
 /** Where the player wants to go after Chapter One. */
 export type Onward = 'begin' | 'return' | 'stay';
@@ -37,8 +41,36 @@ export class PauseMenu {
       ...(save ? [this.item(second ? 'Return to Chapter One' : 'Continue', () => g.continueGame(1))] : []),
       this.item('New Game', () => save ? this.confirm('Start again? Your saved game of Chapter One will be replaced.', () => this.chooseDifficulty(), () => this.main()) : this.chooseDifficulty()),
       this.item('Start at Chapter Two', () => this.chapterTwo()),
-      this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())), this.item('Back up my progress', () => this.backup()),
+      this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())), this.item('Back up my progress', () => this.backup()), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(() => this.main()))] : []),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
+  }
+  /** What the tester had begun to write when the page was closed. */
+  private draft = { text: '', kind: 'bug' as NoteKind };
+  /** A page for a note about a bug, an idea or something confusing. */
+  writeNote(back: () => void): void {
+    const g = this.game, text = el('textarea'), kind = el('select'); text.rows = 5; text.maxLength = 2000; text.value = this.draft.text; text.placeholder = 'What happened, or what would you change?'; text.setAttribute('aria-label', 'Your note');
+    for (const k of NOTE_KINDS) { const o = el('option', { text: `${k.name}: ${k.about}` }); o.value = k.id; o.selected = k.id === this.draft.kind; kind.append(o); }
+    text.addEventListener('input', () => { this.draft.text = text.value; }); kind.addEventListener('change', () => { this.draft.kind = kind.value as NoteKind; });
+    const about = here(g, 'bug', '');
+    this.show('pause note', el('h1', { text: 'Write a note' }), el('label', {}, el('span', { text: 'Kind' }), kind), text,
+      el('p', { class: 'sub about', text: `It also records where you are: ${about.place}, ${about.doing.split(',')[0]}.` }),
+      this.item('Keep this note', () => {
+        if (!this.draft.text.trim()) { text.focus(); return; }
+        const kept = g.notes.add(here(g, this.draft.kind, this.draft.text)); this.draft = { text: '', kind: 'bug' }; back();
+        g.hud.notice(kept ? `Note ${g.notes.all.length} kept. Pause and choose My notes to save them to a file` : 'This browser window will not keep notes after it closes. Save them to a file first');
+      }), this.item('My notes', () => this.notes(() => this.writeNote(back))), this.item('Back', back));
+    text.focus();
+  }
+  private saveNotes(): void { download(notesFile(this.game.notes.all, navigator.userAgent), 'text/markdown', `twin-souls-notes-${new Date().toISOString().slice(0, 10)}.md`); }
+  /** For the end of a chapter, when a tester is ready to pass the notes on. */
+  private notesButton(): HTMLElement[] { const n = this.game.notes.all.length; return n ? [this.item(`Save my ${n === 1 ? 'note' : `${n} notes`} to a file`, () => { this.saveNotes(); this.note('The file is in your downloads folder.'); })] : []; }
+  /** Every note so far, and the way to put them in one file. */
+  notes(back: () => void, message = ''): void {
+    const { notes } = this.game, again = (text = '') => this.notes(back, text);
+    this.show('pause wide notes', el('h1', { text: 'My notes' }), el('p', { class: 'sub', text: notes.all.length ? 'They are kept only in this browser until you save them to a file.' : controls.fill('None yet. Press {note} while you play to write one.') }),
+      ...(notes.all.length ? [this.item('Save all notes to a file', () => { this.saveNotes(); again('The file is in your downloads folder. Your notes are still here too.'); })] : []), ...(message ? [el('p', { class: 'sub feedback', text: message })] : []),
+      el('ul', { class: 'deeds' }, ...[...notes.all].reverse().map((n) => el('li', {}, el('b', { text: `${NOTE_KINDS.find((k) => k.id === n.kind)!.name}. ` }), n.text, el('small', { text: ` Chapter ${n.chapter === 1 ? 'One' : 'Two'}, ${n.place}. ` }), el('button', { class: 'small', text: 'Delete', onclick: () => this.confirm(`Delete this note? "${n.text.slice(0, 120)}"`, () => { notes.remove(n); again(); }, () => again(), 'Delete it', 'Keep it') })))),
+      this.item('Back', back));
   }
   /** Saves to a file, and back from one. */
   private backup(message = ''): void {
@@ -53,7 +85,7 @@ export class PauseMenu {
     })(); });
     this.show('pause', el('h1', { text: 'Back up my progress' }), el('p', { class: 'sub', text: 'Your game is kept only in this browser. Clearing the browser\'s data deletes it, and Safari can delete it after seven days without a visit. A file is safe from both, and can be opened on another computer.' }),
       this.item('Save to a file', () => {
-        const link = el('a'); link.href = URL.createObjectURL(new Blob([text!], { type: 'application/json' })); link.download = `twin-souls-${new Date().toISOString().slice(0, 10)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        download(text!, 'application/json', `twin-souls-${new Date().toISOString().slice(0, 10)}.json`);
         this.backup('The file is in your downloads folder.');
       }, !text), this.item('Load from a file', () => file.click(), !g.saves.available), file,
       ...(message ? [el('p', { class: 'sub feedback', text: message })] : text ? [] : [el('p', { class: 'sub', text: 'There is no saved game yet.' })]), this.item('Back', () => this.main()));
@@ -88,11 +120,12 @@ export class PauseMenu {
       this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
       this.item('Load last save', () => g.continueGame(), !g.saves.load(g.chapter)),
       this.item('The story so far', () => this.storySoFar('Back', () => this.pause())),
+      this.item('Write a note', () => this.writeNote(() => this.pause())), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(() => this.pause()))] : []),
       this.item('Settings', () => this.settings(() => this.pause())), this.item('Controls', () => this.controls(() => this.pause())),
       this.item('Return to main menu', () => { if (g.canSave) g.save(); g.toMenu(); }), ...(g.canSave ? [] : [el('p', { class: 'sub', text: 'You cannot save in the middle of a fight or conversation.' })]));
   }
   private note(text: string): void { this.root.firstElementChild!.append(el('p', { class: 'sub', text })); }
-  private confirm(text: string, yes: () => void, no: () => void, go = 'Start again'): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item('Keep my game', no), this.item(go, yes)); }
+  private confirm(text: string, yes: () => void, no: () => void, go = 'Start again', stay = 'Keep my game'): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item(stay, no), this.item(go, yes)); }
 
   settings(back: () => void): void {
     const s = this.game.settings, apply = () => this.game.applySettings();
@@ -168,7 +201,7 @@ export class PauseMenu {
     const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll', 'west_watch', 'nameless', 'army', 'vanguard'].includes(x.id));
     const hidden = MOUNTAIN_FINDS.filter((f) => d.flags[f]).length;
     return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter Two' }), el('p', { class: 'sub', text: `${MOUNTAIN_TITLE}: what the mountain will remember` }), el('ul', { class: 'deeds' }, ...here.map((x) => el('li', { text: x.text }))),
-      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${hidden} of ${MOUNTAIN_FINDS.length} pieces of hidden gear found.` }), this.item('Keep exploring the mountain', () => { this.close(); r(); })));
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${hidden} of ${MOUNTAIN_FINDS.length} pieces of hidden gear found.` }), ...this.notesButton(), this.item('Keep exploring the mountain', () => { this.close(); r(); })));
   }
   /** The end of Chapter One, which leads straight on. Returns what the player chose to do. */
   ending(): Promise<Onward> {
@@ -181,6 +214,6 @@ export class PauseMenu {
   private onward(top: HTMLElement[]): Promise<Onward> {
     const begun = this.game.saves.load(2);
     return new Promise((r) => { const pick = (text: string, choice: Onward) => this.item(text, () => { this.close(); r(choice); });
-      this.show('ending', ...top, ...(begun ? [pick('Return to the mountain where you left it', 'return')] : []), pick(begun ? 'Begin Chapter Two again with this Kael' : 'Follow the lights into Chapter Two', 'begin'), pick('Keep exploring Harrowmere', 'stay')); });
+      this.show('ending', ...top, ...this.notesButton(), ...(begun ? [pick('Return to the mountain where you left it', 'return')] : []), pick(begun ? 'Begin Chapter Two again with this Kael' : 'Follow the lights into Chapter Two', 'begin'), pick('Keep exploring Harrowmere', 'stay')); });
   }
 }

@@ -8,11 +8,13 @@
  * Files that are written for right-handed software have x pointing the other way from Babylon, so x is mirrored here once.
  */
 import { Bone, BoundingInfo, Color3, Constants, Matrix, Mesh, PBRMaterial, Skeleton, Texture, TransformNode, Vector3, VertexData, type Scene } from '@babylonjs/core';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { asset } from '../game/Assets';
 import type { MaterialKey, Materials } from '../world/Materials';
 import { MODEL_FILES } from './Appearance';
 
 interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array }
+interface Packed { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string }
 interface Joint { name: string; parent: number; at: [number, number, number]; inverse: number[] }
 interface Model { pieces: Piece[]; joints: Joint[] }
 
@@ -20,6 +22,7 @@ const models = new Map<string, Model>();
 
 /** Downloads every model. Call once, before the game is built. */
 export async function loadPeople(): Promise<void> {
+  await MeshoptDecoder.ready;
   await Promise.all(MODEL_FILES.map(async (name) => {
     const reply = await fetch(asset(`people/${name}.glb`));
     if (!reply.ok) throw new Error(`Model ${name} could not be loaded (${reply.status}).`);
@@ -27,16 +30,20 @@ export async function loadPeople(): Promise<void> {
   }));
 }
 
-/** Reads the parts of the .glb format that our own models use. */
-function read(file: ArrayBuffer): Model {
+/** Reads the parts of the .glb format that our own models use. tools/art/squeeze.mjs packs them small, and this unpacks them. */
+export function read(file: ArrayBuffer): Model {
   const view = new DataView(file), length = view.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, length))), start = 28 + length;
+  const unpack = (v: { byteOffset?: number; byteLength: number; extensions?: Record<string, Packed> }): ArrayBuffer => {
+    const p = v.extensions?.EXT_meshopt_compression; if (!p) { const at = start + (v.byteOffset ?? 0); return file.slice(at, at + v.byteLength); }
+    const out = new Uint8Array(p.count * p.byteStride); MeshoptDecoder.decodeGltfBuffer(out, p.count, p.byteStride, new Uint8Array(file, start + p.byteOffset, p.byteLength), p.mode, p.filter); return out.buffer;
+  };
   const values = (index: number): Float32Array | Uint32Array => {
-    const a = doc.accessors[index], v = doc.bufferViews[a.bufferView], n = a.count * ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 } as Record<string, number>)[a.type], at = start + v.byteOffset;
-    if (a.componentType === 5126) return new Float32Array(file.slice(at, at + n * 4));
-    if (a.componentType === 5125) return new Uint32Array(file.slice(at, at + n * 4));
-    if (a.componentType === 5123) return Uint32Array.from(new Uint16Array(file.slice(at, at + n * 2)));
-    if (a.componentType === 5122) { const raw = new Int16Array(file.slice(at, at + a.count * 8)); return Float32Array.from({ length: n }, (_, i) => raw[Math.floor(i / 3) * 4 + i % 3] / 32767); } // Normals: three values, then a gap.
-    const raw = new Uint8Array(file, at, n), size = a.normalized ? 255 : 1; return Float32Array.from(raw, (x) => x / size);
+    const a = doc.accessors[index], v = doc.bufferViews[a.bufferView], n = a.count * ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 } as Record<string, number>)[a.type], data = unpack(v);
+    if (a.componentType === 5126) return new Float32Array(data, 0, n);
+    if (a.componentType === 5125) return new Uint32Array(data, 0, n);
+    if (a.componentType === 5123) return Uint32Array.from(new Uint16Array(data, 0, n));
+    if (a.componentType === 5122) { const raw = new Int16Array(data, 0, a.count * 4); return Float32Array.from({ length: n }, (_, i) => raw[Math.floor(i / 3) * 4 + i % 3] / 32767); } // Normals: three values, then a gap.
+    const raw = new Uint8Array(data, 0, n), size = a.normalized ? 255 : 1; return Float32Array.from(raw, (x) => x / size);
   };
   const flip = (a: Float32Array) => { for (let i = 0; i < a.length; i += 3) a[i] = -a[i]; return a; };
   const upright = (a: Float32Array) => { for (let i = 1; i < a.length; i += 2) a[i] = 1 - a[i]; return a; }; // This format counts pictures from the top.

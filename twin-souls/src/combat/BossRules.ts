@@ -7,9 +7,9 @@ import type { EncounterRule } from './EncounterRules';
 
 export const BOSS = {
   /** How much of a blow reaches the ensign while either of his shieldbearers stands. */
-  rankCover: 0.3,
+  rankCover: 0.4,
   /** When his health falls to this share, he calls the fallen back, once, with this share of theirs. */
-  recallAt: 0.5, recallWith: 0.55,
+  recallAt: 0.5, recallWith: 0.25,
   /** What is left of an attack that General Thrale has just seen, and the share of health at which he stops being polite. */
   seenBefore: 0.35, inEarnest: 0.5, earnestPower: 1.3,
 };

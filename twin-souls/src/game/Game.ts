@@ -42,6 +42,7 @@ import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade } from './Chapters';
 import { Clock } from './Clock';
+import { Notes } from './Notes';
 import { Gamepad } from './Gamepad';
 import { isBelow, regionAt } from '../world/VaultShape';
 import { GameState, newGame, type Chapter, type SaveData } from './GameState';
@@ -59,6 +60,7 @@ export class Game {
   readonly clock = new Clock();
   readonly state = new GameState();
   readonly saves = new SaveManager();
+  readonly notes = new Notes();
   readonly audio = new AudioManager();
   readonly input: InputManager;
   readonly inventory = new Inventory(this.state);
@@ -166,6 +168,7 @@ export class Game {
     if (controls.matches('sprintToggle', e.code) && mode === 'explore') this.toggleSprint();
     if (controls.matches('inventory', e.code)) this.togglePanel('inventory');
     if (controls.matches('map', e.code)) this.togglePanel('map');
+    if (controls.matches('note', e.code) && !this.menu.isOpen) { e.preventDefault(); /* or the letter would be typed into the note */ this.pause(); if (this.state.mode === 'paused') this.menu.writeNote(() => this.resume()); }
   }
 
   // --- Starting, pausing, saving --------------------------------------------
@@ -197,6 +200,8 @@ export class Game {
   /** After a small change worth keeping: save within a few seconds, so that many changes make one save. */
   saveSoon(): void { this.autosaveIn = Math.min(this.autosaveIn, 3); }
   pause(): void { const m = this.state.mode; if (m === 'menu' || m === 'paused' || this.menu.isOpen) return; this.pausedFrom = m; this.state.mode = 'paused'; this.menu.pause(); }
+  /** Was the inventory or the map open when the game was paused? */
+  get pausedInPanel(): boolean { return this.state.mode === 'paused' && this.pausedFrom === 'panel'; }
   resume(): void { this.menu.close(); this.state.mode = this.pausedFrom; }
 
   toggleSprint(): void { this.settings.sprint = !this.settings.sprint; this.applySettings(); this.audio.play('click'); }

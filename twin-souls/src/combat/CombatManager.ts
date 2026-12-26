@@ -51,7 +51,8 @@ export class CombatManager {
     this.enemies = enemyIds.map((id) => {
       const def = ENEMIES[id];
       if (!def) throw new Error(`Unknown enemy "${id}"`);
-      return { def, health: def.health, maxHealth: def.health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
+      const health = Math.round(def.health * DIFFICULTY[difficulty()].enemyHealth);
+      return { def, health, maxHealth: health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
     });
   }
 
@@ -210,7 +211,7 @@ export class CombatManager {
       this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded', grade });
       return;
     }
-    let damage = Math.max(1, this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage - stats.armour);
+    const force = this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage; let damage = Math.max(1, force * PLAYER.armourLetsThrough, force - stats.armour);
     let result: 'hit' | 'blocked' | 'shielded' = 'hit';
     if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
     else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }
