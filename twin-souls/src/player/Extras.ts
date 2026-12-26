@@ -1,9 +1,11 @@
 /**
- * Things added to a finished character model from outside: a spear in the hand, and the colour of the cloak Kael is wearing.
- * They only need the model to have a joint called "handR" and a mesh called "cloak".
+ * Changes to a finished character model from outside: a spear in the hand (which needs a joint called "handR"), and the clothes
+ * Kael changes into.
  */
-import { Mesh, TransformNode, VertexBuffer, type Scene } from '@babylonjs/core';
-import { LOOKS } from './Appearance';
+import { TransformNode, type Scene } from '@babylonjs/core';
+import type { EquipSlot } from '../data/items';
+import { ARMOUR_MODELS, LOOKS } from './Appearance';
+import type { Atmosphere } from '../world/Atmosphere';
 import type { Materials } from '../world/Materials';
 import { MeshBatch } from '../world/MeshBatch';
 import type { CharacterModel } from './CharacterModel';
@@ -21,16 +23,14 @@ export function giveSpear(model: CharacterModel, scene: Scene, materials: Materi
 }
 
 const CLOAKS: Record<string, [number, number, number]> = { white_cloak: [1.25, 1.32, 1.42], ranger_cloak: [0.24, 0.27, 0.25], shepherd_cloak: [0.62, 0.50, 0.34] };
-/** Colours Kael's cloak to match the one he has equipped. Without one he wears his own old travelling cloak. */
-export class CloakColour {
+/** Keeps Kael's appearance the same as what he has equipped: armour, cloak, ring, and the glass in Solara's hilt. */
+export class Wardrobe {
   private worn = '';
-  private plain: Float32Array | null = null;
-  constructor(private readonly model: CharacterModel) {}
-  show(item: string | undefined): void {
-    if ((item ?? '') === this.worn) return;
-    const mesh = this.model.root.getChildMeshes(false).find((m) => m.name === 'cloak') as Mesh | undefined; if (!mesh) return;
-    this.worn = item ?? ''; this.plain ??= Float32Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!);
-    const from = LOOKS.kael.cloak!, to = CLOAKS[this.worn] ?? from;
-    mesh.setVerticesData(VertexBuffer.ColorKind, this.plain.map((v, i) => i % 4 === 3 ? v : v / from[i % 4] * to[i % 4]));
+  constructor(private readonly model: CharacterModel, private readonly atmosphere: Atmosphere) {}
+  show(e: Partial<Record<EquipSlot, string>>): void {
+    const now = [ARMOUR_MODELS[e.armour ?? ''] ?? '', e.cloak ?? '', e.solaraFitting ?? '', e.trinket === 'roll_ring'].join(); if (now === this.worn) return;
+    this.worn = now; this.atmosphere.removeCasters(this.model.root.getChildMeshes());
+    this.model.change({ model: ARMOUR_MODELS[e.armour ?? ''] ?? LOOKS.kael.model, cloak: CLOAKS[e.cloak ?? ''] ?? LOOKS.kael.cloak, dawnglass: e.solaraFitting === 'dawnglass_pommel', ring: e.trinket === 'roll_ring' });
+    this.atmosphere.castShadow(this.model.root.getChildMeshes());
   }
 }

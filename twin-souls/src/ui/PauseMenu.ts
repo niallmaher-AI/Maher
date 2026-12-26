@@ -1,6 +1,6 @@
 /** Main menu, pause menu, settings, controls, and the defeat and chapter-end screens. */
 import type { Game } from '../game/Game';
-import { MOUNTAIN_TITLE } from '../data/mountain';
+import { MOUNTAIN_FINDS, MOUNTAIN_TITLE } from '../data/mountain';
 import { canCarryOver } from '../game/Chapters';
 import { SECRETS } from '../data/finds';
 import { DIFFICULTY, type Difficulty } from '../data/balance';
@@ -9,6 +9,9 @@ import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keycap } from './dom';
 
 export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty }
+
+/** Where the player wants to go after Chapter One. */
+export type Onward = 'begin' | 'return' | 'stay';
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -20,11 +23,12 @@ export class PauseMenu {
 
   main(): void {
     const g = this.game, save = g.saves.load(1), second = g.saves.load(2);
-    this.show('title', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: 'Chapter One: What the Fire Uncovered' }),
+    this.show('title', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: second ? `Chapter Two: ${MOUNTAIN_TITLE}` : 'Chapter One: What the Fire Uncovered' }),
+      // It is one story, so the furthest chapter comes first. The earlier one stays open to go back to.
       ...(second ? [this.item('Continue Chapter Two', () => g.continueGame(2))] : []),
-      ...(save ? [this.item(second ? 'Continue Chapter One' : 'Continue', () => g.continueGame(1))] : []),
+      ...(save ? [this.item(second ? 'Return to Chapter One' : 'Continue', () => g.continueGame(1))] : []),
       this.item('New Game', () => save ? this.confirm('Start again? Your saved game of Chapter One will be replaced.', () => this.chooseDifficulty(), () => this.main()) : this.chooseDifficulty()),
-      this.item('Chapter Two', () => this.chapterTwo()),
+      this.item('Start at Chapter Two', () => this.chapterTwo()),
       this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
   }
@@ -32,7 +36,7 @@ export class PauseMenu {
   private chapterTwo(): void {
     const g = this.game, old = g.saves.load(1), mine = canCarryOver(old);
     const begin = (own: boolean) => { const go = () => this.chooseDifficulty(() => g.startChapterTwo(own), () => this.chapterTwo()); if (g.saves.load(2)) this.confirm('Start again? Your saved game of Chapter Two will be replaced. Chapter One is not affected.', go, () => this.chapterTwo()); else go(); };
-    this.show('pause', el('h1', { text: 'Chapter Two' }), el('p', { class: 'sub', text: `${MOUNTAIN_TITLE}. The first part: Cairn Pass and the outer gate.` }),
+    this.show('pause', el('h1', { text: 'Chapter Two' }), el('p', { class: 'sub', text: `${MOUNTAIN_TITLE}. Cairn Pass, and the fortress of Cairnhold.` }),
       ...(mine ? [this.item('Bring my own Kael', () => begin(true)), el('p', { class: 'sub about', text: `Level ${old.stats.level}, with everything he owns and ${old.gold} gold. Your Chapter One save stays as it is.` })] : []),
       this.item('Start with a ready-made Kael', () => begin(false)), el('p', { class: 'sub about', text: `Level 4, with both swords, their four powers and a good coat.${mine ? '' : ' To bring your own Kael, finish Chapter One first.'}` }),
       this.item('Back', () => this.main()));
@@ -101,13 +105,22 @@ export class PauseMenu {
   defeat(story: boolean): Promise<void> { return new Promise((r) => this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : `The dead of ${this.game.chapter === 2 ? 'this mountain' : 'Harrowmere'} do not rest here. Neither will he.` }), this.item(story ? 'Stand up and try again' : 'Stand up', () => { this.close(); r(); }))); }
   /** Shown where the unfinished chapter stops. */
   partEnd(): Promise<void> {
-    const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick'].includes(x.id));
-    return new Promise((r) => this.show('ending', el('h1', { text: 'To be continued' }), el('p', { class: 'sub', text: `Chapter Two: ${MOUNTAIN_TITLE}. The first part ends at the inner door.` }), el('ul', { class: 'deeds' }, ...here.map((x) => el('li', { text: x.text }))),
-      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes.${d.flags.scout_found ? '' : ' Something white is still up on the scout\'s ledge.'}` }), this.item('Keep exploring', () => { this.close(); r(); })));
+    const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll'].includes(x.id));
+    const hidden = MOUNTAIN_FINDS.filter((f) => d.flags[f]).length;
+    return new Promise((r) => this.show('ending', el('h1', { text: 'To be continued' }), el('p', { class: 'sub', text: `Chapter Two: ${MOUNTAIN_TITLE}. This part ends at the calling of the roll. What lies beneath Cairnhold comes next.` }), el('ul', { class: 'deeds' }, ...here.map((x) => el('li', { text: x.text }))),
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${hidden} of ${MOUNTAIN_FINDS.length} pieces of hidden gear found.` }), this.item('Keep exploring', () => { this.close(); r(); })));
   }
-  ending(): Promise<void> {
+  /** The end of Chapter One, which leads straight on. Returns what the player chose to do. */
+  ending(): Promise<Onward> {
     const d = this.game.state.data;
-    return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter One' }), el('p', { class: 'sub', text: 'What Harrowmere will remember' }), el('ul', { class: 'deeds' }, ...d.decisions.map((x) => el('li', { text: x.text }))),
-      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${d.discovered.length} places discovered. ${SECRETS.filter((id) => d.flags[`used_${id}`]).length} of ${SECRETS.length} secrets found.` }), el('p', { class: 'sub', text: 'Chapter Two can be started from the main menu, with the Kael you have now.' }), this.item('Keep exploring', () => { this.close(); r(); })));
+    return this.onward([el('h1', { text: 'End of Chapter One' }), el('p', { class: 'sub', text: 'What Harrowmere will remember' }), el('ul', { class: 'deeds' }, ...d.decisions.map((x) => el('li', { text: x.text }))),
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${d.discovered.length} places discovered. ${SECRETS.filter((id) => d.flags[`used_${id}`]).length} of ${SECRETS.length} secrets found.` })]);
+  }
+  /** Asked again on the north road, for players who stayed to explore. */
+  setOut(): Promise<Onward> { return this.onward([el('h1', { text: 'The road north' }), el('p', { class: 'sub', text: `Chapter Two: ${MOUNTAIN_TITLE}. Kael keeps his level, his gold and everything he carries. You can come back to Harrowmere from the main menu.` })]); }
+  private onward(top: HTMLElement[]): Promise<Onward> {
+    const begun = this.game.saves.load(2);
+    return new Promise((r) => { const pick = (text: string, choice: Onward) => this.item(text, () => { this.close(); r(choice); });
+      this.show('ending', ...top, ...(begun ? [pick('Return to the mountain where you left it', 'return')] : []), pick(begun ? 'Begin Chapter Two again with this Kael' : 'Follow the lights into Chapter Two', 'begin'), pick('Keep exploring Harrowmere', 'stay')); });
   }
 }

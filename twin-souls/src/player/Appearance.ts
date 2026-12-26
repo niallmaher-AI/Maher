@@ -19,14 +19,20 @@ export interface Look {
   cloak?: Rgb;
   weapon?: 'twin' | 'sword' | 'hammer' | 'greatsword' | 'spear';
   shield?: boolean;
+  /** Solara's pommel is a lit glass instead of a plain one. */
+  dawnglass?: boolean;
+  /** A gold ring on the left hand. */
+  ring?: boolean;
   /** Replaces every material: a spirit made of light or shadow, or a statue. */
   spirit?: 'light' | 'shadow';
   stone?: boolean;
 }
 
 const EMBER: Rgb = [1, 0.32, 0.06];
+/** The dead who remember who they were have a steadier light in their eyes. */
+const HEARTH: Rgb = [1, 0.45, 0.15];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -39,9 +45,15 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   forsakenSoldier: { model: 'forsakenSoldier', hunch: 0.2, dead: true, eyes: EMBER, weapon: 'sword' },
   kingsman: { model: 'kingsman', scale: 1.02, weapon: 'sword', shield: true },
   spearman: { model: 'spearman', scale: 1.04, hunch: 0.14, dead: true, eyes: [0.35, 0.65, 1], weapon: 'spear', cloak: [0.16, 0.19, 0.24] },
-  kerrow: { model: 'kerrow', scale: 0.96, eyes: [1, 0.45, 0.15], cloak: [0.42, 0.45, 0.50] },
+  kerrow: { model: 'kerrow', scale: 0.96, eyes: HEARTH, cloak: [0.42, 0.45, 0.50] },
+  pell: { model: 'pell', scale: 0.98, eyes: HEARTH },
+  ansel: { model: 'ansel', scale: 0.92, eyes: HEARTH },
+  lowrie: { model: 'lowrie', scale: 1.03, eyes: HEARTH },
+  garrison: { model: 'garrison', eyes: HEARTH, cloak: [0.30, 0.33, 0.38] },
   shadeOfLight: { model: 'maren', scale: 1.35, spirit: 'light' },
   shadeOfWrath: { model: 'kael', scale: 1.12, cloak: [0.06, 0.02, 0.1], weapon: 'twin', spirit: 'shadow' },
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },
 };
-export const MODEL_FILES = [...new Set(Object.values(LOOKS).map((l) => l.model))];
+/** The figure Kael wears for each armour that is not part of his usual coat. */
+export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate' };
+export const MODEL_FILES = [...new Set([...Object.values(LOOKS).map((l) => l.model), ...Object.values(ARMOUR_MODELS)])];

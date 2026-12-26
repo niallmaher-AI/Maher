@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CombatManager } from '../../src/combat/CombatManager';
-import { PIECES, GATHERING } from '../../src/data/buildables';
+import { CELL, GATHERING, LEVEL_HEIGHT, MAX_SPAN, PIECES, RAMP_RISE } from '../../src/data/buildables';
 import { buildAreaAt } from '../../src/data/buildAreas';
 import { ITEMS } from '../../src/data/items';
 import { INTERACTIONS, TRIGGERS } from '../../src/data/interactions';
 import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_QUEST, MOUNTAIN_START, MOUNTAIN_TRIGGERS } from '../../src/data/mountain';
+import { CAIRNHOLD_DIALOGUE, CAIRNHOLD_PILES } from '../../src/data/cairnhold';
+import { CAIRNHOLD, twinsJoined, WARD } from '../../src/world/CairnholdShape';
 import { canCarryOver, carryOver, readyMade } from '../../src/game/Chapters';
 import { GameState, newGame } from '../../src/game/GameState';
 import { parseSave } from '../../src/game/SaveManager';
@@ -58,16 +60,45 @@ describe('beginning Chapter Two', () => {
 
 describe('the nameless dead of the pass', () => {
   const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const play = (seed: number, skill: 'good' | 'ordinary', careful: boolean) => {
+  const play = (seed: number, skill: 'good' | 'ordinary', careful: boolean, patrol = 0) => {
     const state = new GameState(); state.data = readyMade(); const inventory = new Inventory(state), stats = new PlayerStats(state, inventory); stats.clampHealth();
-    const c = new CombatManager(MOUNTAIN_PATROLS[0].members, { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) }, {}, seeded(seed), undefined, () => 'normal');
+    const c = new CombatManager(MOUNTAIN_PATROLS[patrol].members, { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) }, {}, seeded(seed), undefined, () => 'normal');
     const choose = () => (stats.health < 45 && inventory.count('potion') ? 'potion' : careful && c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : 'attack');
     for (let i = 0; i < 60 && c.outcome === 'ongoing'; i++) if (!c.act(choose(), 0, () => skill).length) c.act('defend', 0, () => skill);
     return { won: c.outcome === 'victory', lost: stats.maxHealth - stats.health };
   };
-  const many = (skill: 'good' | 'ordinary', careful: boolean) => Array.from({ length: 200 }, (_, i) => play((i + 1) * 7919, skill, careful));
+  const many = (skill: 'good' | 'ordinary', careful: boolean, patrol = 0) => Array.from({ length: 200 }, (_, i) => play((i + 1) * 7919, skill, careful, patrol));
   it('a sensible player with good timing nearly always wins, but not unhurt', () => { const r = many('good', true); expect(r.filter((x) => x.won).length).toBeGreaterThan(190); expect(r.reduce((n, x) => n + x.lost, 0) / 200).toBeGreaterThan(15); });
   it('a player who never presses in time can still win', () => { expect(many('ordinary', true).filter((x) => x.won).length).toBeGreaterThan(150); });
+  it('the pair on the bastion can be beaten even without the garrison mail', () => { expect(many('good', true, 1).filter((x) => x.won).length).toBeGreaterThan(180); expect(many('ordinary', true, 1).filter((x) => x.won).length).toBeGreaterThan(110); });
+});
+
+describe('Cairnhold', () => {
+  it('has building faces on even lines, and gaps and heights that the pieces fit', () => {
+    for (const [name, p] of Object.entries(CAIRNHOLD)) { for (const v of [p.minX, p.maxX, p.minZ, p.maxZ]) expect(v % 2, name).toBe(0); }
+    const { westTwin: w, eastTwin: e, eastWall, eastTower, shelf, highTower, bastion, granary } = CAIRNHOLD, span = MAX_SPAN * CELL;
+    expect(e.minX - w.maxX).toBeLessThanOrEqual(span); expect(eastTower.minZ - eastWall.maxZ - CELL).toBeLessThanOrEqual(span); expect(shelf.minZ - eastTower.maxZ).toBeLessThanOrEqual(span); expect(eastTower.top - eastWall.top).toBe(RAMP_RISE);
+    for (const rise of [w.top - bastion.top, highTower.top - shelf.top, granary.top - WARD.y]) expect(rise % LEVEL_HEIGHT).toBe(0);
+  });
+  it('is flat, and lets Kael stand everywhere he is meant to', () => {
+    for (let x = 974; x <= 1028; x += 3) for (let z = 88; z <= 136; z += 3) { expect(mountainHeight(x, z)).toBeCloseTo(WARD.y, 5); expect(keepInPass(x, z), `${x},${z}`).toBeNull(); }
+    for (const p of CAIRNHOLD_PILES) expect(buildAreaAt(p.x, p.z, WARD.y)?.id, p.id).toBe('cairnhold');
+  });
+  it('gives enough timber for every climb without spending gold', () => {
+    const { bridge, ramp, ladder } = PIECES, need = 1 * ladder.cost.timber! + 2 * ladder.cost.timber! + 4 * bridge.cost.timber! + ramp.cost.timber! + 4 * bridge.cost.timber! + 4 * ladder.cost.timber!;
+    expect(CAIRNHOLD_PILES.filter((p) => p.material === 'timber').length * GATHERING.timberPile.timber).toBeGreaterThanOrEqual(need / 2); // Pieces can be taken down and used again, so half is plenty.
+  });
+  it('knows when the hall towers are joined', () => {
+    const top = CAIRNHOLD.westTwin.top; expect(twinsJoined(() => WARD.y)).toBe(false); expect(twinsJoined((_x, z) => (z === 131 ? top + 0.12 : WARD.y))).toBe(true); expect(twinsJoined((x, z) => (z === 131 && x < 1002 ? top + 0.12 : WARD.y))).toBe(false);
+  });
+  it('sells no gear: only supplies and rumours', () => {
+    const sold = Object.values(CAIRNHOLD_DIALOGUE.pell.nodes).flatMap((n) => n.choices ?? []).filter((c) => c.do?.some((e) => 'gold' in e && e.gold < 0)); expect(sold.length).toBeGreaterThan(6);
+    for (const c of sold) { const price = c.do!.find((e) => 'gold' in e) as { gold: number }; expect(c.if).toContainEqual({ gold: -price.gold }); for (const e of c.do!) if ('give' in e) expect(ITEMS[e.give].slots).toBeUndefined(); }
+  });
+  it('joins every conversation up: each answer leads somewhere, and the debt is never mentioned', () => {
+    for (const [id, c] of Object.entries(CAIRNHOLD_DIALOGUE)) for (const n of [...c.start.map((x) => x.node), ...Object.values(c.nodes).flatMap((x) => [x.to, ...(x.choices ?? []).map((y) => y.to)])]) if (n) expect(c.nodes[n], `${id}: ${n}`).toBeDefined();
+    expect(JSON.stringify(CAIRNHOLD_DIALOGUE)).not.toMatch(/\b(debt|owes?|owed)\b/i);
+  });
 });
 
 describe('building starts in Chapter Two', () => {

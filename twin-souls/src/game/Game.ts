@@ -17,7 +17,7 @@ import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
 import type { CharacterModel } from '../player/CharacterModel';
-import { CloakColour } from '../player/Extras';
+import { Wardrobe } from '../player/Extras';
 import { createCharacter } from '../player/PersonModel';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
@@ -68,7 +68,7 @@ export class Game {
   readonly story: StoryManager;
   readonly life: VillageLife;
   readonly mountainLife: MountainLife;
-  private readonly cloak: CloakColour;
+  private readonly wardrobe: Wardrobe;
   readonly stage: CombatStage;
   readonly gathering: Gathering;
   readonly build: BuildManager;
@@ -104,7 +104,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.menu = new PauseMenu(this, layer); layer.append(this.curtain);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cloak = new CloakColour(this.kael);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -289,7 +289,7 @@ export class Game {
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.kael.update(dt); this.story.animate(dt); this.life.animate(dt); this.mountainLife.animate(); this.cloak.show(this.state.data.equipment.cloak);
+    this.kael.update(dt); this.story.animate(dt); this.life.animate(dt); this.mountainLife.animate(); this.wardrobe.show(this.state.data.equipment);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
