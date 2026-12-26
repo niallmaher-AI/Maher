@@ -26,6 +26,7 @@ twin-souls/
 │   ├── audio/       sound effects, music and background sounds
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
+├── tests/tools/     pretend players who measure how hard each fight is
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
 ├── public/assets/   the people, surfaces and sky (sources in ASSETS.md)
 ├── tools/art/       the programs that made them
@@ -165,11 +166,13 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
 | The tunes, their speed and the background sounds of each chapter | `src/audio/scores/` (see [SOUND.md](SOUND.md)) |
-| Objectives | `src/data/quests.ts` |
+| What "The story so far" says | `src/data/recap.ts`: one line for each story flag |
+| What each controller button does | `src/game/Gamepad.ts`, and its name on the screen in `src/game/Controls.ts` |
+| Objectives, and where the yellow star points | `target` in `src/data/quests.ts` and `src/data/mountain.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
-| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
 | Brightness, fog and light in each area | `MOODS` in `src/world/Atmosphere.ts` |
 
 **A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
