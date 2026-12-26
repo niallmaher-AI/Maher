@@ -8,7 +8,7 @@ import type { Quality } from '../world/Atmosphere';
 import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keycap } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty }
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; natureVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty }
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -66,7 +66,7 @@ export class PauseMenu {
     for (const id of Object.keys(DIFFICULTY) as Difficulty[]) { const o = el('option', { text: DIFFICULTY[id].name }); o.value = id; o.selected = s.difficulty === id; level.append(o); }
     level.addEventListener('change', () => { s.difficulty = level.value as Difficulty; about.textContent = DIFFICULTY[s.difficulty].about; apply(); });
     const status = el('p', { class: 'sub' });
-    this.show('pause', el('h1', { text: 'Settings' }), el('label', {}, el('span', { text: 'Difficulty' }), level), about, slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+    this.show('pause', el('h1', { text: 'Settings' }), el('label', {}, el('span', { text: 'Difficulty' }), level), about, slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Nature sounds volume', 0, 1, s.natureVolume, (v) => { s.natureVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
   }
   /** Every action with its key. Choosing one waits for the next key or mouse button and gives it that job. */
   controls(back: () => void): void {

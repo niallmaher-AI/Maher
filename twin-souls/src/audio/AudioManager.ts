@@ -1,26 +1,26 @@
 /**
  * TEMPORARY SOUND. Every sound is generated with the browser's Web Audio API, so there are no audio files.
- * The rest of the game only calls play('hit') or setPlace('tunnels'). To use recordings later, load them here and play them
- * from the same two functions.
+ * The rest of the game only calls play('hit') or setPlace(1, 'tunnels', false). To use recordings later, load them here and
+ * play them from the same two functions. Music and background sounds are chosen by chapter and place: see scores/.
  *
  * Loudness: small built-in speakers cannot play much below 250 Hz, so every sound also has something above that. The
  * browser playthrough measures each one and fails if any would be too quiet to hear.
  */
 import { Music } from './Music';
+import { Soundscape } from './Soundscape';
+import { pieceFor, sceneFor } from './scores';
+import type { Place } from './scores/types';
 
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
-
-/** Level of the wind outdoors. */
-const WIND = 0.6;
 
 export class AudioManager {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
-  private wind: GainNode | null = null;
-  private drone: GainNode | null = null;
   /** Null until the browser allows sound. */
   music: Music | null = null;
+  nature: Soundscape | null = null;
+  private _natureVolume = 0.5;
   private _musicOn = true;
   private _musicVolume = 0.5;
   private place = '';
@@ -35,46 +35,35 @@ export class AudioManager {
       // A soft limit: quiet sounds pass unchanged, and loud moments are rounded off instead of distorting.
       const limit = c.createWaveShaper(); limit.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.2) / 1.2);
       this.master.connect(limit); limit.connect(c.destination);
-      // Music has its own path to the speakers, so that its volume is separate from the sound effects.
+      // Music and background sounds have their own paths to the speakers, so that each has its own volume.
       this.music = new Music(c, limit); this.music.on = this._musicOn; this.music.volume = this._musicVolume;
+      this.nature = new Soundscape(c, limit); this.nature.volume = this._natureVolume;
       // Safari and macOS can stop the sound when another program or output device takes over. Start it again on return.
       document.addEventListener('visibilitychange', () => { if (!document.hidden) this.start(); });
       this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      this.ambience(c, this.master);
     } catch { this.context = null; }
   }
   get musicOn(): boolean { return this._musicOn; }
   set musicOn(v: boolean) { this._musicOn = v; if (this.music) this.music.on = v; }
   get musicVolume(): number { return this._musicVolume; }
   set musicVolume(v: number) { this._musicVolume = v; if (this.music) this.music.volume = v; }
+  get natureVolume(): number { return this._natureVolume; }
+  set natureVolume(v: number) { this._natureVolume = v; if (this.nature) this.nature.volume = v; }
   /** Call every frame, in every mode, so that the music carries on in menus. */
-  tick(): void { if (this.running) this.music?.tick(); }
+  tick(): void { if (this.running) { this.music?.tick(); this.nature?.tick(); } }
 
   /** True once the browser has allowed sound. */
   get running(): boolean { return this.context?.state === 'running'; }
   get volume(): number { return this._volume; }
   set volume(v: number) { this._volume = v; if (this.master) this.master.gain.value = v; }
 
-  private ambience(c: AudioContext, out: GainNode): void {
-    // Wind: noise through a slowly wandering filter.
-    const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.8;
-    const lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = 0.09; depth.gain.value = 170; lfo.connect(depth); depth.connect(f.frequency); lfo.start();
-    this.wind = c.createGain(); this.wind.gain.value = WIND; n.connect(f); f.connect(this.wind); this.wind.connect(out); n.start();
-    // A low hum for the places underground, slightly out of tune with itself. It is on D and A, to agree with the music.
-    this.drone = c.createGain(); this.drone.gain.value = 0;
-    for (const hz of [73.4, 73.9, 110, 146.8, 220.6, 293.7, 294.8, 440]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 200 ? 0.2 : hz > 100 ? 0.15 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
-    this.drone.connect(out);
-  }
-  setPlace(place: 'surface' | 'mountain' | 'tunnels' | 'sanctuary', fighting: boolean): void {
+  setPlace(chapter: number, place: Place, fighting: boolean): void {
     // The game asks every frame, but only a change needs a new fade.
-    const wanted = `${place} ${fighting}`; if (!this.context || wanted === this.place) return;
+    const wanted = `${chapter} ${place} ${fighting}`; if (!this.context || wanted === this.place) return;
     this.place = wanted;
-    this.music?.setMood(fighting ? 'combat' : place === 'surface' ? 'village' : 'under');
-    const t = this.context.currentTime;
-    this.wind?.gain.setTargetAtTime(place === 'mountain' ? WIND * 1.5 : place === 'surface' ? WIND : WIND * 0.25, t, 1.5);
-    this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'mountain' ? 0.05 : place === 'tunnels' ? 0.16 : 0.22) + (fighting ? 0.14 : 0), t, 1.2);
+    this.music?.play(pieceFor(chapter, place, fighting), fighting);
+    this.nature?.setScene(sceneFor(chapter, place), fighting ? 0.5 : 1);
   }
 
   private burst(length: number, frequency: number, q: number, level: number, type: BiquadFilterType = 'bandpass', slide = 1, delay = 0): void {
