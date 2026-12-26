@@ -23,8 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 101 fast tests of the rules, the timing, building, the collision and the story data |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 146 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -37,6 +37,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Space | Jump. In a fight, time a hit or a block. Clicking works too |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| C | Sneak, or stand up again |
 | B | Start or finish building |
 | T / G | While building: turn the piece / show the other page of pieces |
 | I / M / Esc | Inventory / map / pause |
@@ -44,6 +45,17 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | 1 to 9, Tab | Choose in fights and conversations / change target |
 
 Every key above can be changed in **Controls**, on the main menu or the pause menu, except Esc and the number keys. The right and middle mouse buttons can be used too.
+
+## Avoiding a fight
+
+Most patrols can be avoided, for the same experience as fighting them. Their gold and belongings come only from a fight.
+
+- **Sneak.** Press C, or press the right stick on a controller. Kael is noticed only by those who face him, and a sign under the compass says *Hidden*, *They have noticed something* or *Seen*. Come out on the far side of them and you have slipped past. Walls hide him. Night and weather make no difference.
+- **Talk.** Let them reach you, or creep close and press E. Mercy, fear and a lie can each work, and some answers need something you have found or somebody you have met. The wrong words start the fight.
+
+The nameless dead on the mountain cannot be talked to, only sneaked past. Ambushes, Corin and the great fights cannot be avoided.
+
+**People hear about it.** After two deeds of one kind, and more than of any other, Kael is known for mercy, fear or deceit. It changes what Maren, Hesper, Tam, Brannoc, Pell and Lowrie say, what Maren and Pell charge, and who will help. What happened to Corin never counts.
 
 ## Fights: watch the ring
 
@@ -138,7 +150,7 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 - Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
 - Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, in Chapter Two only, kept in the saved game.
-- Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
+- Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
 ## What is a placeholder or unfinished
 
@@ -148,7 +160,7 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 | **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
-| **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
+| **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass and the scout Wick were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | The pass and the outer gate only. The inner door stays shut. Rocks, trees and the fortress wall are simple shapes. The cold is scenery and does no harm |

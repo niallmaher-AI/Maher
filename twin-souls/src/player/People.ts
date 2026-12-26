@@ -85,6 +85,8 @@ function surface(scene: Scene, materials: Materials, name: string, look: { dead?
   const [kind, picture] = name.split(':'), key = `${name}:${look.dead ? 'dead' : ''}:${kind === 'eyes' ? look.eyes ?? '' : ''}`, old = cache.get(key); if (old) return old;
   const image = (file: string) => { const t = new Texture(asset(`people/${file}.webp`), scene); t.anisotropicFilteringLevel = 8; return t; };
   let m: PBRMaterial;
+  // Polished steel for a general: plain, with none of the rust and wear in the picture used for other metal.
+  if (kind === 'plate') { m = new PBRMaterial(key, scene); m.metallic = 0.78; m.roughness = 0.36; m.maxSimultaneousLights = 6; m.albedoColor = new Color3(0.62, 0.62, 0.66); cache.set(key, m); return m; }
   if (!picture && kind !== 'beard') {
     const base = materials.get(kind as MaterialKey); m = base.clone(`worn:${kind}`); m.albedoTexture = base.albedoTexture; m.bumpTexture = base.bumpTexture; m.metallicTexture = base.metallicTexture; m.albedoColor = new Color3(2, 2, 2);
   } else {

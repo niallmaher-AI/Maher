@@ -1,5 +1,5 @@
 /** Weapons, scabbards, shields and cloaks: the equipment that is attached to a person's joints. */
-import { Color3, Mesh, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
+import { Color3, CreateSphere, Mesh, PBRMaterial, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
 import { MeshBatch } from '../world/MeshBatch';
 import type { Materials } from '../world/Materials';
 import type { Look } from './Appearance';
@@ -31,6 +31,12 @@ function steel(scene: Scene, materials: Materials) {
   const base = materials.get('metal'), m = base.clone('steel'); m.albedoTexture = base.albedoTexture; m.metallicTexture = base.metallicTexture; m.bumpTexture = null; m.useRoughnessFromMetallicTextureGreen = false; m.roughness = 0.42; m.metallic = 0.6; m.albedoColor = new Color3(1.7, 1.7, 1.8); m.backFaceCulling = false; return m;
 }
 
+/** Warm glass that seems to have a light inside it. */
+function dawnglass(scene: Scene): PBRMaterial {
+  const old = scene.getMaterialByName('dawnglass') as PBRMaterial | null; if (old) return old;
+  const m = new PBRMaterial('dawnglass', scene); m.metallic = 0; m.roughness = 0.12; m.albedoColor = new Color3(1, 0.7, 0.35); m.emissiveColor = new Color3(1.6, 0.85, 0.3); return m;
+}
+
 export function equip(scene: Scene, materials: Materials, j: Record<string, TransformNode>, look: Look): Equipment {
   const gear: Equipment = { inHand: [], onBack: [] };
   const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); b.build('gear', scene, materials, parent, false); };
@@ -44,6 +50,7 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
       const grip = 0.13 * Math.sqrt(big); for (let i = 0; i < 9; i++) b.ball('leather', 0, 0, 0.022 - i * grip / 9, 0.027, 0.032, grip / 9 * 1.7, { tint: i % 2 ? 0.28 : 0.38 });
       b.ball(metal, 0, 0, 0.012 - grip, 0.036, 0.05, 0.05, { tint: tone }); if (accent) b.ball(accent === 'solara' ? 'paper' : 'black', 0, 0, 0.012 - grip, 0.042, 0.022, 0.022, { tint: 1.4 });
     });
+    if (accent === 'solara' && look.dawnglass) { const glass = CreateSphere('dawnglass', { diameter: 0.062, segments: 12 }, scene); glass.parent = parent; glass.position.z = -0.006 - 0.13 * Math.sqrt(big); glass.material = dawnglass(scene); glass.isPickable = false; }
   };
   // The palm closes around the grip a little below the wrist, towards the thumb.
   const hand = (side: 'L' | 'R') => at(j[`hand${side}`], (side === 'L' ? 1 : -1) * 0.028, -0.082, 0.012, gear.inHand);
@@ -62,6 +69,8 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
   else if (look.weapon === 'greatsword') sword(hand('R'), 1.35, 0.13);
   else if (look.weapon === 'hammer') part(hand('R'), (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.44], 0.028, { tint: 3 }, 0.036); b.box('metal', 0, -0.10, 0.42, 0.065, 0.19, 0.065, { tint: 0.6, rough: 0.003 }); b.box('metal', 0, -0.012, 0.415, 0.05, 0.024, 0.085, { tint: 0.35 }); });
+  // Worn over the glove, on the finger next to the smallest.
+  if (look.ring) part(at(j.gripAL, 0, 0, 0), (b) => b.cylinder('gold', 0, -0.022, -0.012, 0.027, 0.01, { sides: 12, tint: 1.4 }));
   if (look.shield) {
     // A round shield of boards with an iron rim, held in front of the forearm.
     const s = at(j.elbowL, -0.075, -0.17, 0.02); part(s, (b) => {

@@ -23,7 +23,7 @@ twin-souls/
 │   ├── story/       flags, consequences, conversations, quests, the trial
 │   ├── building/    placing pieces, the rules for them, and gathering materials
 │   ├── world/       terrain, buildings, tunnels, light, collision
-│   ├── audio/       sound effects and music
+│   ├── audio/       sound effects, music and background sounds
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
@@ -68,6 +68,14 @@ A fight can start in a doorway, where the camera has nowhere to go. Before each 
 ### Village life is separate from the story
 
 `VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
+
+### Being noticed is arithmetic
+
+`Watch.ts` answers one question: given a guard's distance, the way he faces, and whether a wall is between them, how fast does he become sure that he has seen Kael? Suspicion fills like a glass from 0 to 1 and slowly drains again. That is kinder than a simple yes or no, because the player gets a warning and time to step back. The distances and times are `SNEAK` in `balance.ts`.
+
+### Reputation is worked out, not stored
+
+`data/reputation.ts` lists which story flags count as mercy, fear or deceit. `Reputation.ts` counts them whenever somebody asks. There is no separate score to save, so it can never disagree with the story, and older saves already have one. A line of conversation asks for it with `{ known: 'mercy' }`.
 
 ### Special fights are add-on rules
 
@@ -140,6 +148,9 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Spirit Energy, health, speed, experience | `src/data/balance.ts` |
 | An ability's cost, strength or wording | `src/data/abilities.ts` |
 | Enemies, patrol routes and loot | `src/data/enemies.ts` |
+| What can be said to a patrol | `src/data/parley.ts` |
+| Which deeds people hear about | `src/data/reputation.ts` |
+| How far patrols see, and how quickly | `SNEAK` in `src/data/balance.ts` |
 | What people say | `src/data/dialogue.ts` |
 | How exact a key press must be, and the difficulty settings | `TIMING` and `DIFFICULTY` in `src/data/balance.ts` |
 | Things to find, and thoughts on entering a place | `src/data/interactions.ts` |
@@ -147,7 +158,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
-| The tunes and their speed | `src/audio/Music.ts` |
+| The tunes, their speed and the background sounds of each chapter | `src/audio/scores/` (see [SOUND.md](SOUND.md)) |
 | Objectives | `src/data/quests.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |

@@ -51,7 +51,7 @@ describe('talking to patrols', () => {
 
 describe('what Kael is known for', () => {
   const known = (...flags: string[]): Manner | null => knownFor(countDeeds((list: Condition[]) => list.every((c) => ('flag' in c ? flags.includes(c.flag) : 'notFlag' in c ? !flags.includes(c.notFlag) : false))));
-  it('takes two deeds of one kind, and more than of any other', () => { expect(known('soldier_mercy')).toBeNull(); expect(known('soldier_mercy', 'brannoc_helped')).toBe('mercy'); expect(known('soldier_fear', 'pass_fear', 'field_mercy', 'brannoc_helped')).toBeNull(); });
+  it('takes two deeds of one kind, and more than of any other', () => { expect(known('soldier_mercy')).toBeNull(); expect(known('soldier_mercy', 'brannoc_helped')).toBe('mercy'); expect(known('soldier_fear', 'beat_kings_patrol', 'field_mercy', 'brannoc_helped')).toBeNull(); });
   it('counts sending the patrol away once, for how it was done', () => { expect(known('patrol_dismissed', 'kings_deceit', 'field_deceit')).toBe('deceit'); expect(known('patrol_dismissed', 'brannoc_helped')).toBe('mercy'); });
   it('takes no notice of Corin', () => { const deeds = JSON.stringify(DEEDS); expect(deeds).not.toContain('corin'); expect(deeds).not.toContain('wren'); });
 });

@@ -69,6 +69,8 @@ export class HUD {
     this.prompt.classList.toggle('on', !!text);
   }
   think(text: string): void { this.thought.textContent = controls.fill(text); this.thought.classList.add('on'); this.thoughtUntil = this.game.clock.now + 3 + text.length * 0.055; }
+  /** Takes a thought away at once, for when somebody starts to speak. */
+  hush(): void { this.thought.classList.remove('on'); this.thoughtUntil = 0; }
   notice(text: string, kind: 'item' | 'story' | 'level' = 'story'): void {
     const n = el('div', { class: `notice ${kind}`, text: controls.fill(text) }); this.notices.append(n);
     while (this.notices.children.length > 5) this.notices.firstChild!.remove();

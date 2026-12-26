@@ -14,14 +14,14 @@ export const RAVINE = { south: 2, north: 10, bank: 50, bed: 36 };
 export const LEDGE = { minX: 982, maxX: 988, minZ: 28, maxZ: 36, foot: 50, top: 55 };
 export const GATE = { x: 1001, z: 64, y: 54 };
 /** How far south and north Kael can go. */
-export const PASS = { south: -92, north: 82 };
+export const PASS = { south: -92, north: 138 };
 
 const ease = (from: number, to: number, v: number) => { const t = clamp((v - from) / (to - from)); return t * t * (3 - 2 * t); };
 
 /** The middle of the King's road. It winds up from the south and then runs straight to the gate. */
 export function roadX(z: number): number { return 1001 + 13 * Math.sin((z + 20) * 0.075) * ease(-20, -42, z); }
 /** Half the width of the open ground at this point of the pass. */
-export function halfWidth(z: number): number { return z < 44 ? 7.5 + 11.5 * ease(-30, -10, z) : 19 - 8 * ease(44, 60, z); }
+export function halfWidth(z: number): number { return z < 44 ? 7.5 + 11.5 * ease(-30, -10, z) : 19 - 8 * ease(44, 60, z) + 20 * ease(78, 81, z); }
 /** The height of the road, as if the bridge still stood. */
 export function roadHeight(z: number): number {
   if (z < PASS.south) return 40 - Math.min(16, (PASS.south - z) * 0.3);
