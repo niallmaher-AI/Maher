@@ -4,9 +4,11 @@
  */
 import type { MaterialId } from './buildables';
 import { PATROLS } from './enemies';
+import { CAIRNHOLD_INTERACTIONS, CAIRNHOLD_PATROLS, CAIRNHOLD_PILES, KERROW_FIRE, RESIDENTS } from './cairnhold';
 import { INTERACTIONS } from './interactions';
 import { LIFE_CLEAR } from './life';
 import { MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_START } from './mountain';
+import { CAIRNHOLD, STAIR, WARD } from '../world/CairnholdShape';
 import { halfWidth, MOUNTAIN_EDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CHAPEL_STAIR, CORIN_ROUTE, KEEP_CLEAR, TAVERN_HATCH, VILLAGE_RADIUS } from './village';
 
@@ -56,5 +58,17 @@ const CAIRN_PASS: BuildArea = {
   piles: MOUNTAIN_PILES,
 };
 
-export const BUILD_AREAS: BuildArea[] = [HARROWMERE, CAIRN_PASS];
+/** The ward, the walls and the towers. The way from the inner door to the hall, and the stair, stay clear. */
+const FORTRESS: BuildArea = {
+  id: 'cairnhold',
+  inside: (x, z, y) => y > WARD.y - 1 && x > CAIRNHOLD.bastion.minX && x < CAIRNHOLD.highTower.maxX && z > CAIRNHOLD.southWall.minZ && z < CAIRNHOLD.highTower.maxZ,
+  reserved: [
+    ...CAIRNHOLD_INTERACTIONS.map((i): Circle => [i.at[0], i.at[2], 1.1]), ...[KERROW_FIRE, ...RESIDENTS.map((r) => r.at)].map((p): Circle => [p[0], p[2], 1.1]),
+    ...along([[1001, 82], [1001, 131]], 1.2), ...CAIRNHOLD_PATROLS.flatMap((p) => along([...p.route, p.route[0]], 0.7)),
+  ],
+  shut: [{ minX: STAIR.minX, maxX: STAIR.maxX + 1, minZ: STAIR.from - 2, maxZ: STAIR.to }],
+  piles: CAIRNHOLD_PILES,
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE, CAIRN_PASS, FORTRESS];
 export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));

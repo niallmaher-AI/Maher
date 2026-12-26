@@ -5,6 +5,7 @@
 import { ENEMIES, PATROLS, type PatrolDef } from '../data/enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
+import { KERROW_FIRE, RESIDENTS } from '../data/cairnhold';
 import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_TRIGGERS } from '../data/mountain';
 import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
@@ -13,6 +14,8 @@ import { giveSpear } from '../player/Extras';
 import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
+import type { Onward } from '../ui/PauseMenu';
+import { WARD } from '../world/CairnholdShape';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 
@@ -48,7 +51,11 @@ export class StoryManager {
   reset(): void {
     this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
     this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
-    if (this.game.chapter === 2) { this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) }); this.placePatrols(MOUNTAIN_PATROLS); return; }
+    if (this.game.chapter === 2) {
+      this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) });
+      for (const r of RESIDENTS) this.people.push({ id: r.id, name: r.name, talk: r.id, actor: this.person(r.look, ...r.at) });
+      this.settle(); this.placePatrols(MOUNTAIN_PATROLS); return;
+    }
     const s = this.game.state, done = s.has('chapter_complete');
     this.people.push({ id: 'maren', name: 'Maren', talk: 'maren', actor: this.person('maren', 42.3, 0.06, 19.2, Math.PI) });
     const brannoc = this.person('brannoc', 11.1, 0.06, -42.7, -Math.PI / 2); if (!s.has('brannoc_helped')) brannoc.model.play('kneel');
@@ -64,6 +71,12 @@ export class StoryManager {
     else if (done && s.has('corin_saved')) this.people.push({ id: 'corin', name: 'Corin', talk: 'corin_after', actor: this.person('corinSaved', 1.6, 0, 4.0, 2.6) });
     this.placePatrols(PATROLS);
   }
+  /** On the mountain: puts the people who have somewhere else to be in the right place. */
+  private settle(): void {
+    const s = this.game.state, move = (id: string, at: readonly [number, number, number, number]) => { const a = this.people.find((p) => p.id === id)?.actor; if (a && a.distanceTo(at[0], at[2]) > 0.1) a.place(...at); };
+    if (s.has('m_watch_found')) move('kerrow', KERROW_FIRE);
+    for (const r of RESIDENTS) if (r.later && s.has(r.later.flag)) move(r.id, r.later.at);
+  }
   private placePatrols(list: PatrolDef[]): void {
     const s = this.game.state;
     for (const def of list) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
@@ -73,7 +86,7 @@ export class StoryManager {
   }
   /** Adds or removes people after a choice, without disturbing anyone else. */
   refresh(): void {
-    if (this.game.chapter !== 1) return;
+    if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     const s = this.game.state;
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
@@ -170,13 +183,16 @@ export class StoryManager {
   private async fightPatrol(patrol: Patrol): Promise<void> {
     const g = this.game, { def } = patrol;
     await g.playScene(async () => {
-      const before = { x: g.player.x, y: g.player.y, z: g.player.z };
-      const outcome = await g.fight({ enemies: def.members, actors: patrol.actors, ...(def.ambush && { entrance: 'leap' as const, ideal: { x: (def.ambush.area.minX + def.ambush.area.maxX) / 2, z: (def.ambush.area.minZ + def.ambush.area.maxZ) / 2 } }) });
-      if (outcome === 'defeat') {
-        await g.menu.defeat(false);
-        g.revive(0.6); patrol.alert = false; patrol.calm = 9; patrol.next = 1;
-        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(def.route[0][0] + i, def.y, def.route[0][1]); }); if (def.ambush) this.hide(patrol);
-        g.player.place(before.x, before.y, before.z);
+      const { x, y, z, yaw } = g.player, { health, energy } = g.state.data.stats, potions = g.inventory.count('potion'), places = patrol.actors.map((a) => [a.x, a.y, a.z, a.yaw] as const);
+      const { ambush } = def, ground = ambush && { entrance: 'leap' as const, ideal: { x: (ambush.area.minX + ambush.area.maxX) / 2, z: (ambush.area.minZ + ambush.area.maxZ) / 2 } };
+      while (await g.fight({ enemies: def.members, actors: patrol.actors, ...ground }) === 'defeat') {
+        const next = await g.menu.defeat(false), used = potions - g.inventory.count('potion'); if (used > 0) g.inventory.add('potion', used);
+        // Everything as it was, but never so hurt that the fight cannot be won.
+        g.state.data.stats.health = Math.min(health, g.stats.maxHealth); g.state.data.stats.energy = energy; g.revive(0.6); g.player.place(x, y, z, yaw);
+        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(...places[i]); });
+        if (next === 'again') continue;
+        patrol.alert = false; patrol.calm = 9; patrol.next = 1;
+        patrol.actors.forEach((a, i) => a.place(def.route[0][0] + i, def.y, def.route[0][1])); if (ambush) this.hide(patrol);
         return;
       }
       g.rewards(def.members); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);
@@ -214,6 +230,7 @@ export class StoryManager {
     if (!i.repeat) g.state.set(`used_${i.id}`);
     if (i.read) { g.audio.play('page'); await g.playScene(async () => { const body = i.read!.body; await g.dialogueUI.read(i.read!.title, body.startsWith('@') ? ITEMS[body.slice(1)].body! : body); }); }
     if (i.do?.some((e) => 'give' in e || 'gold' in e)) g.audio.play('pickup');
+    if (i.thought) g.hud.think(i.thought);
     g.consequences.apply(i.do);
     if (!i.repeat) g.save();
   }
@@ -236,6 +253,9 @@ export class StoryManager {
       fight_unity: () => { void this.trialOfUnity(); },
       return_to_surface: () => { void this.ending(); },
       kerrow_challenge: () => { void this.kerrowChallenge(); },
+      set_out: () => { void this.onward(() => g.menu.setOut()); },
+      towers_meet: () => { void this.towersMeet(); },
+      roll_call: () => { void this.rollCall(); },
       mountain_arrival: () => { void this.mountainArrival(); },
     };
     if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
@@ -362,14 +382,24 @@ export class StoryManager {
     });
   }
   private async ending(): Promise<void> {
-    const g = this.game, first = !g.state.has('chapter_complete');
+    const g = this.game, first = !g.state.has('chapter_complete'); let next: Onward = 'stay';
     await g.playScene(async () => {
       g.audio.play('light');
       await g.fade(async () => { g.player.place(0, 0, -4.5, 0); g.camera.yaw = 0; g.camera.snap(); if (first) { g.state.set('chapter_complete'); this.reset(); } });
-      if (first) { await g.dialogue.run('ending'); g.save(); await g.menu.ending(); }
+      if (first) { await g.dialogue.run('ending'); g.save(); next = await g.menu.ending(); }
       g.save();
     });
+    this.leaveFor(next);
   }
+  /** From the north road, for those who stayed in Harrowmere. */
+  private async onward(ask: () => Promise<Onward>): Promise<void> {
+    const g = this.game; let next: Onward = 'stay';
+    await g.playScene(async () => { next = await ask(); g.save(); });
+    this.leaveFor(next);
+  }
+  /** Chapter One runs straight on into Chapter Two, with the Kael who finished it. */
+  private leaveFor(next: Onward): void { if (next === 'begin') this.game.startChapterTwo(true); else if (next === 'return') this.game.continueGame(2); }
+
   // --- Chapter Two -----------------------------------------------------------
 
   /** She speaks first. Afterwards she can be talked to like anyone else. */
@@ -383,10 +413,29 @@ export class StoryManager {
     });
     g.save();
   }
-  /** The end of the part that has been built so far. */
   private async mountainArrival(): Promise<void> {
     const g = this.game;
-    await g.playScene(async () => { g.audio.play('bell'); await g.dialogue.run('mountain_arrival'); await g.menu.partEnd(); });
+    await g.playScene(async () => { g.audio.play('bell'); await g.dialogue.run('mountain_arrival'); });
+    g.save();
+  }
+  /** Two watchmen find each other, on the bridge that Kael has built. */
+  private async towersMeet(): Promise<void> {
+    const g = this.game, find = (id: string) => this.people.find((p) => p.id === id)!.actor;
+    await g.playScene(async () => {
+      const jem = find('jem'), piers = find('piers');
+      await g.fade(async () => { g.player.place(990.4, jem.y, 130.4, 1.1); piers.place(1004.8, jem.y, 131, -1.57); g.focusOn(piers); });
+      await g.dialogue.run('towers_meet');
+      await g.fade(async () => { this.settle(); jem.place(jem.x, jem.y, jem.z, 1.5); g.focusOn(jem); });
+    });
+    g.save();
+  }
+  /** The nightly roll. It is as far as the chapter has been built. */
+  private async rollCall(): Promise<void> {
+    const g = this.game, kerrow = this.people.find((p) => p.id === 'kerrow')!.actor;
+    await g.playScene(async () => {
+      await g.fade(async () => { g.player.place(1000.4, WARD.y, 112.4, 2.2); g.focusOn(kerrow); }); g.audio.play('bell');
+      await g.dialogue.run('roll_call'); g.camera.bump(0.2); g.save(); await g.menu.partEnd();
+    });
     g.save();
   }
 

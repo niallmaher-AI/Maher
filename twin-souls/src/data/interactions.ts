@@ -15,6 +15,8 @@ export interface InteractionDef {
   /** Text shown on use. */
   read?: { title: string; body: string };
   talk?: string;
+  /** What Kael thinks on use. */
+  thought?: string;
   do?: Effect[];
   /** Can be used again and again. Everything else is used once and remembered. */
   repeat?: boolean;
@@ -27,6 +29,7 @@ export interface InteractionDef {
 const U = -7, H = -20;
 /** Chapter One. The mountain has its own list, in mountain.ts. */
 export const INTERACTIONS: InteractionDef[] = [
+  { id: 'set_out', at: [15, 0, 49], radius: 2.4, prompt: 'Set out for the mountain', repeat: true, if: [{ flag: 'chapter_complete' }], do: [{ run: 'set_out' }] },
   // --- The square and the streets ------------------------------------------
   { id: 'decree', at: [5.5, 0, -10.1], prompt: 'Read the notice', glint: true, read: { title: 'Royal Decree', body: '@decree' }, do: [{ give: 'decree' }, { xp: 5 }] },
   { id: 'statue', at: [-4.8, 0, -8.4], radius: 2.1, prompt: 'Look at the plinth', repeat: true, read: { title: 'A broken plinth', body: 'Only a pair of stone boots is left. The name has been struck out, but not very well.\n\n"...KAEL OF THE NINTH, who held the ford at Harrowmere."' } },

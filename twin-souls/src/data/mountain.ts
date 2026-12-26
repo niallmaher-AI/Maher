@@ -1,5 +1,5 @@
 /**
- * Chapter Two, "What the Mountain Kept": the first part. Everything on the mountain that is story rather than shape is here,
+ * Chapter Two, "What the Mountain Kept": the first part. The pass, as far as the inner door, is here; the fortress is in cairnhold.ts,
  * in the same small language as Chapter One (see story/Script.ts). Positions are x, y, z in metres; see world/MountainShape.ts.
  */
 import type { MaterialId } from './buildables';
@@ -7,9 +7,12 @@ import type { Conversation } from './dialogue';
 import type { PatrolDef } from './enemies';
 import type { InteractionDef, TriggerDef } from './interactions';
 import type { QuestStep, SideStory } from './quests';
+import { CAIRNHOLD_DIALOGUE, CAIRNHOLD_INTERACTIONS, CAIRNHOLD_PATROLS, CAIRNHOLD_PLACES, CAIRNHOLD_QUEST, CAIRNHOLD_STORIES, CAIRNHOLD_TRIGGERS } from './cairnhold';
 import { LEDGE, roadHeight, roadX } from '../world/MountainShape';
 
 export const MOUNTAIN_TITLE = 'What the Mountain Kept';
+/** The flags set by finding each piece of gear on the mountain. */
+export const MOUNTAIN_FINDS = ['scout_found', 'mail_found', 'dawnglass_found', 'roll_ring_found', 'old_plate_found'];
 export const MOUNTAIN_START = { x: roadX(-84), y: roadHeight(-84), z: -84, yaw: 0 };
 
 /** Where Sergeant Kerrow keeps the gate, and the way she faces. */
@@ -21,6 +24,7 @@ export const MOUNTAIN_PLACES: MountainPlace[] = [
   { id: 'fallen_bridge', name: 'The Fallen Bridge', x: 1001, z: 0, radius: 9 },
   { id: 'scouts_ledge', name: 'The Scout\'s Ledge', x: 985, z: 32, radius: 3.4 },
   { id: 'cairnhold_gate', name: 'Cairnhold, Outer Gate', x: 1001, z: 62, radius: 9 },
+  ...CAIRNHOLD_PLACES,
 ];
 
 export const MOUNTAIN_QUEST: QuestStep[] = [
@@ -30,17 +34,20 @@ export const MOUNTAIN_QUEST: QuestStep[] = [
   { id: 'm_gate', done: 'm_challenged', objective: 'Follow the lights to the fortress gate', target: [1001, 54, 58], xp: 10 },
   { id: 'm_name', done: 'm_admitted', objective: 'Give the sentry your name', target: [1004.6, 54, 59.2], xp: 20 },
   { id: 'm_yard', done: 'm_arrived', objective: 'Go in through the gate', target: [1001, 54, 74], xp: 0 },
-  { id: 'm_free', done: 'never', objective: 'The rest of Cairnhold is still to come. The pass is yours to explore', xp: 0 },
+  ...CAIRNHOLD_QUEST,
+  { id: 'm_free', done: 'never', objective: 'The way down beneath Cairnhold is still to come. The fortress and the pass are yours to explore', xp: 0 },
 ];
 
 export const MOUNTAIN_STORIES: SideStory[] = [
   { title: 'Absent from the roll', started: ['scout_found', 'scout_asked'], done: 'scout_named', finished: 'Wick has been read into the roll again, as still at his post.',
-    steps: [{ flag: 'scout_found', text: 'Take the scout\'s last report to Sergeant Kerrow at the gate.' }, { text: 'Kerrow\'s scout never came down from his ledge above the pass. A ladder would reach it.' }] },
+    steps: [{ flag: 'scout_found', text: 'Take the scout\'s last report to Sergeant Kerrow at the gate.' }, { text: 'Kerrow\'s scout never came down from his ledge above the pass. It is a sheer face: two ladders, one on top of the other, would reach it.' }] },
+  ...CAIRNHOLD_STORIES,
 ];
 
 export const MOUNTAIN_PATROLS: PatrolDef[] = [
   { id: 'pass_nameless', level: 'surface', y: 50, members: ['nameless_spearman', 'forsaken_soldier'], route: [[995, 28], [1007, 33], [1004, 25]], speed: 0.8,
     bark: 'They turn their heads together. One has no face left to turn. Neither of them says my name.', loot: [['potion', 1]] },
+  ...CAIRNHOLD_PATROLS,
 ];
 
 /** Heaps of timber and stone. A bridge needs 12 timber and the ladders 4. Heaps never grow back, so there is more than twice that. */
@@ -55,25 +62,29 @@ export const MOUNTAIN_INTERACTIONS: InteractionDef[] = [
     read: { title: 'A royal milestone', body: 'CAIRNHOLD, ONE LEAGUE\nHELD FOR THE KING BY THRALE\n\nThe last word has been chiselled away, and then, by a different and much less steady hand, scratched back in.' } },
   { id: 'bridge_end', at: [996.4, 50, 0.4], radius: 2, prompt: 'Look at the fallen bridge', repeat: true,
     read: { title: 'The fallen bridge', body: 'It did not rot, and it was not the snow. The great timbers have been sawn through from the southern side, neatly, by people who had all day.\n\nWhoever did it was not trying to keep anybody out.' } },
+  { id: 'scout_ladder', at: [LEDGE.maxX + 1.4, LEDGE.foot, 34.3], radius: 2, prompt: 'Look at the broken ladder', repeat: true, if: [{ notFlag: 'scout_found' }], thought: 'The scout\'s own way up. Five metres of sheer rock: two ladders. I should face the rock, open the pieces ({build}), turn to the ladders ({buildPage}), and stand one on the other.' },
   { id: 'scout_camp', at: [984.4, LEDGE.top, 33.6], radius: 2, prompt: 'Search the scout\'s camp', secret: true, do: [{ give: 'white_cloak' }, { give: 'scout_report' }, { gold: 9 }, { set: 'scout_found' }, { xp: 25 }],
     read: { title: 'The scout\'s last report', body: '@scout_report' } },
   { id: 'boot_mat', at: [1001, 54, 60.8], radius: 1.5, prompt: 'Wipe your boots', if: [{ flag: 'm_admitted' }], do: [{ set: 'boots_wiped' }, { xp: 5 }, { say: 'Sergeant Kerrow makes a small tick in the margin.' }] },
-  { id: 'inner_door', at: [1001, 54, 80.6], radius: 2.4, prompt: 'Listen at the inner door', repeat: true,
-    read: { title: 'The inner door', body: 'It is barred from inside until the roll is done.\n\nBehind it, one after another, a great many people are saying "here".\n\n(This is as far as Chapter Two has been built. The fortress itself comes next.)' } },
+  { id: 'inner_door', at: [1001, 54, 80.6], radius: 2.4, prompt: 'Listen at the inner door', repeat: true, if: [{ notFlag: 'm_arrived' }],
+    read: { title: 'The inner door', body: 'It is barred from inside until the roll is done.\n\nBehind it, one after another, a great many people are saying "here".' } },
+  ...CAIRNHOLD_INTERACTIONS,
 ];
 
 export const MOUNTAIN_TRIGGERS: TriggerDef[] = [
   { id: 'm_smoke', at: [roadX(-84), 40.3, -84], radius: 5, thought: 'Harrowmere is only smoke behind me now. Ahead, the lights are climbing.' },
   { id: 'm_lights', at: [1001, 49.6, -24], radius: 9, thought: 'They are walking straight on, over the gorge. As if the bridge were still there.' },
   { id: 'm_edge', at: [1001, 50, -5], radius: 14, do: [{ set: 'm_ravine' }], thought: 'Eight metres. Too far to jump. There is good timber lying about, and I have my tools.' },
-  { id: 'm_white', at: [992, 50, 32], radius: 5.5, if: [{ notFlag: 'scout_found' }], thought: 'Something white is moving on that ledge. A cloak, on a stick. Two ladders, one above the other, would reach it.' },
+  { id: 'm_white', at: [992, 50, 32], radius: 5.5, if: [{ notFlag: 'scout_found' }], thought: 'A cloak, on a stick, on that ledge. The rock is sheer, and his ladder is in pieces. I could build another: two lengths, one on top of the other ({build}).' },
   { id: 'm_challenge', at: [1001, 54, 56], radius: 5, if: [{ notFlag: 'm_challenged' }], do: [{ run: 'kerrow_challenge' }] },
   { id: 'm_yard', at: [1001, 54, 73], radius: 5, if: [{ flag: 'm_admitted' }, { notFlag: 'm_arrived' }], do: [{ run: 'mountain_arrival' }] },
+  ...CAIRNHOLD_TRIGGERS,
 ];
 
 export const MOUNTAIN_DIALOGUE: Record<string, Conversation> = {
+  ...CAIRNHOLD_DIALOGUE,
   kerrow: {
-    start: [{ if: [{ notFlag: 'm_challenged' }], node: 'a' }, { if: [{ notFlag: 'm_named' }], node: 'name' }, { if: [{ flag: 'boots_wiped' }, { notFlag: 'boots_thanked' }], node: 'boots' }, { node: 'hub' }],
+    start: [{ if: [{ notFlag: 'm_challenged' }], node: 'a' }, { if: [{ notFlag: 'm_named' }], node: 'name' }, { if: [{ flag: 'boots_wiped' }, { notFlag: 'boots_thanked' }], node: 'boots' }, { if: [{ flag: 'm_watch_found' }, { notFlag: 'm_reported' }], node: 'watch' }, { node: 'hub' }],
     nodes: {
       a: { who: 'A voice at the gate', text: 'Stand. Hands where I can count them.', do: [{ set: 'm_challenged' }], to: 'b' },
       b: { text: 'A woman in old, well-kept mail is standing at a writing desk in the snow. There is frost on her eyelashes, and it does not melt when she blinks.', to: 'c' },
@@ -96,6 +107,14 @@ export const MOUNTAIN_DIALOGUE: Record<string, Conversation> = {
       why: { who: 'Sergeant Kerrow', text: 'Because I asked, and you are. That\'s all it is. I read them out every night and they say "here", and so they are. You miss a night, you go a bit soft at the edges. You miss a year, and you\'re one of those poor souls down the road.', do: [{ set: 'roll_told' }], to: 'answer2' },
       answer2: { who: 'Sergeant Kerrow', text: 'So. Kael?', choices: [{ text: '"Here."', to: 'here' }] },
       here: { who: 'Sergeant Kerrow', text: 'There. That wasn\'t so bad.', do: [{ xp: 15 }, { decision: 'kerrow_book', text: 'You gave your name at the gate of Cairnhold, and Sergeant Kerrow wrote it in her book.' }], to: 'hub' },
+      watch: { who: 'Sergeant Kerrow', text: 'You\'ve been up on the west wall. Pell told me. He\'s been telling everybody. Well? Where are my two?',
+        choices: [
+          { text: '"They took off their helmets and went down the old stair."', to: 'watch2' },
+          { text: '"Something came up from below. I put it down again."', to: 'watch3' },
+        ] },
+      watch2: { who: 'Sergeant Kerrow', text: 'Took off... No. Dunn sleeps in his. Nobody made them do that. Somebody asked them.', to: 'watch4' },
+      watch3: { who: 'Sergeant Kerrow', text: 'From under us. They\'ve scratched about down there as long as I\'ve been dead, and they never once came up. What do they want to come up for now?', to: 'watch4' },
+      watch4: { who: 'Sergeant Kerrow', text: 'I\'ll read them out all the same. I read everybody. Sit down at the fire, Sir Kael. You\'re in the book, so you\'ll answer with the rest of us.', do: [{ set: 'm_reported' }] },
       boots: { who: 'Sergeant Kerrow', text: 'You did the boots. I saw. The living never do the boots.', do: [{ set: 'boots_thanked' }], to: 'hub' },
       hub: { who: 'Sergeant Kerrow', text: 'Anything else? I\'ve the roll to call.',
         choices: [
@@ -125,7 +144,8 @@ export const MOUNTAIN_DIALOGUE: Record<string, Conversation> = {
     nodes: {
       a: { text: 'The last of the lights go in ahead of you, two by two, and a door closes behind them. Then Sergeant Kerrow\'s voice comes over the wall, reading. After each name there is a pause, and out of the dark somebody answers.', to: 'b' },
       b: { who: 'Solara', text: 'I have not heard the dead answer to anything in longer than this fortress has stood.', to: 'c' },
-      c: { who: 'Umbra', text: 'Listen underneath it. Under the floor. There are more of them than she has names for.', do: [{ set: 'm_arrived' }] },
+      c: { who: 'Umbra', text: 'Listen underneath it. Under the floor. There are more of them than she has names for.', to: 'd' },
+      d: { text: 'The last name is read. A bar is drawn back, and the inner door of Cairnhold goes up into the wall.', do: [{ set: 'm_arrived' }] },
     },
   },
 };

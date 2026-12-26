@@ -5,6 +5,7 @@
  * To use a different kind of model, write a class that implements CharacterModel and return it from createCharacter() in
  * PersonModel.ts. Nothing else has to change.
  */
+import type { Look } from './Appearance';
 import type { TransformNode } from '@babylonjs/core';
 
 export type ActionName = 'attack' | 'heavy' | 'cast' | 'dash' | 'defend' | 'hurt' | 'drink' | 'speak' | 'fall' | 'kneel' | 'jump' | 'reach';
@@ -26,6 +27,8 @@ export interface CharacterModel {
   /** Weapons in the hands or on the back. */
   drawWeapons(drawn: boolean): void;
   update(dt: number): void;
+  /** Changes clothes: only the parts of the look that are given. The meshes are new afterwards. */
+  change(part: Partial<Look>): void;
   setVisible(visible: boolean): void;
   dispose(): void;
 }

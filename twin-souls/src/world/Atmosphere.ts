@@ -165,15 +165,15 @@ export class Atmosphere {
     return p;
   }
 
-  /** A short burst of light or shadow for sword magic. Small on purpose. */
-  burst(x: number, y: number, z: number, colour: Color3, count = 40, rising = false): void {
+  /** A short burst of light or shadow for sword magic. Small on purpose. `size` makes it larger and slower to fade. */
+  burst(x: number, y: number, z: number, colour: Color3, count = 40, rising = false, size = 1): void {
     const p = new ParticleSystem('burst', count, this.scene);
     p.particleTexture = this.puffTexture(); p.emitter = new Vector3(x, y, z);
     const spread = rising ? 0.5 : 0.15;
     p.minEmitBox = new Vector3(-spread, rising ? -1 : -0.15, -spread); p.maxEmitBox = new Vector3(spread, 0.3, spread);
     const c = new Color4(colour.r, colour.g, colour.b, 0.9);
     p.color1 = c; p.color2 = new Color4(colour.r * 0.6, colour.g * 0.6, colour.b * 0.6, 0.8); p.colorDead = new Color4(colour.r * 0.3, colour.g * 0.3, colour.b * 0.3, 0);
-    p.minSize = 0.05; p.maxSize = 0.2; p.minLifeTime = 0.35; p.maxLifeTime = 0.9; p.manualEmitCount = count; p.updateSpeed = 1 / 60; p.targetStopDuration = 1.2; p.disposeOnStop = true;
+    p.minSize = 0.05 * size; p.maxSize = 0.2 * size; p.minLifeTime = 0.35 * size; p.maxLifeTime = 0.9 * size; p.manualEmitCount = count; p.updateSpeed = 1 / 60; p.targetStopDuration = 1.2; p.disposeOnStop = true;
     p.blendMode = ParticleSystem.BLENDMODE_ADD;
     p.direction1 = rising ? new Vector3(-0.2, 1, -0.2) : new Vector3(-1, -0.6, -1); p.direction2 = rising ? new Vector3(0.2, 2.4, 0.2) : new Vector3(1, 1.4, 1);
     p.minEmitPower = 0.8; p.maxEmitPower = 2.6; p.disposeOnStop = true;

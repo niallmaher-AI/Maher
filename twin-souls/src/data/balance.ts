@@ -29,6 +29,21 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
 };
 
 /**
+ * TIMING HELP is separate from difficulty, so that someone can have hard fights without needing quick hands. Automatic never
+ * gives a perfect result: pressing the key well is still worth more.
+ */
+export type TimingHelp = 'off' | 'wide' | 'auto';
+export const TIMING_HELP: Record<TimingHelp, { name: string; about: string; /** Multiplies the time allowed. */ window: number }> = {
+  off: { name: 'Off', about: 'The difficulty alone decides how exact you must be.', window: 1 },
+  wide: { name: 'More time', about: 'Two thirds more time for every press, on any difficulty.', window: 5 / 3 },
+  auto: { name: 'Automatic', about: 'No key needed. Every blow and block counts as Good, but never as Perfect.', window: 1 },
+};
+/** Seconds before a blow lands at which a soft tick sounds. Always the same, so that it can be learned: tick, tick, now. */
+export const TIMING_TICKS = [0.6, 0.3];
+/** What is left of a heavy attack after a perfect strike has weakened it. */
+export const WEAKENED = 0.5;
+
+/**
  * SPIRIT ENERGY rewards good timing (Niall's decision, 26 December 2026). Well-timed hits and blocks give the most, and
  * ordinary ones still give a little. Every number is here and is read only by magic/SpiritEnergy.ts. Set a value to 0 to
  * switch that source off.

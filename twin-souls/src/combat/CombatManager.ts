@@ -7,7 +7,7 @@
  * key. The rules never ask where the answer came from, so a test can answer at once and the game can wait for a person.
  */
 import { ABILITIES } from '../data/abilities';
-import { DIFFICULTY, PLAYER, TIMING, type Difficulty, type Grade } from '../data/balance';
+import { DIFFICULTY, PLAYER, TIMING, WEAKENED, type Difficulty, type Grade } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { Inventory } from '../inventory/Inventory';
@@ -31,6 +31,8 @@ export class CombatManager {
   private shield = 0;
   private evading = false;
   private strikeBonus = 0;
+  /** True while Kael is acting. Light thrown back by the Dawn Shield comes too late to break the blow that struck it. */
+  private kaelActs = false;
 
   private events: CombatEvent[] = [];
   private currentAction = '';
@@ -96,7 +98,7 @@ export class CombatManager {
     this.currentAction = actionId;
     this.defending = false; this.shield = 0; this.evading = false; this.strikeGrade = 'ordinary';
 
-    yield* this.playerTurn(action, target);
+    this.kaelActs = true; yield* this.playerTurn(action, target); this.kaelActs = false;
     this.checkEnd();
     if (this.outcome === 'ongoing') this.allyTurn();
     if (this.outcome === 'ongoing') yield* this.enemyTurns();
@@ -151,6 +153,24 @@ export class CombatManager {
     }
   }
 
+  /** Can the heavy attack this enemy is preparing be broken? */
+  canBreak(index: number): boolean { const e = this.enemies[index]; return this.rule.breakable !== false && !!e && e.health > 0 && !!e.intent.heavy && !e.interrupted; }
+  /** One line of guidance for an ordinary fight. */
+  advice(): string {
+    if (!this.enemies.some((_, i) => this.canBreak(i))) return '';
+    return this.player.souls.forCombat().some((a) => a.needsTarget) ? 'A heavy attack is coming. A sword\'s power breaks it, and a perfect strike weakens it.' : 'A heavy attack is coming. A perfectly timed strike will weaken it.';
+  }
+  /**
+   * BREAKING A HEAVY ATTACK. Kael sees it coming, so he can plan: striking with either sword's power costs energy and stops
+   * it, a perfect plain strike costs nothing and halves it, and blocking it instead earns energy.
+   */
+  private interrupt(target: number, kind: 'steel' | 'light' | 'shadow'): void {
+    if (!this.kaelActs || !this.canBreak(target) || (kind === 'steel' && this.strikeGrade !== 'perfect')) return;
+    const how = kind === 'steel' ? 'weakened' : 'broken';
+    this.enemies[target].interrupted = how;
+    this.push({ t: 'interrupted', enemy: target, how });
+  }
+
   private allyTurn(): void {
     const target = this.enemies.findIndex((e) => e.health > 0);
     if (!this.ally || target < 0) return;
@@ -162,15 +182,15 @@ export class CombatManager {
   private *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {
     for (const [index, enemy] of this.enemies.entries()) {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
-      const move = enemy.intent;
-      this.say(`${enemy.def.name}: ${move.name}.`);
-      const of = move.blows ?? 1;
+      const move = enemy.intent, { interrupted } = enemy;
+      this.say(interrupted === 'broken' ? `${enemy.def.name} staggers. The blow never comes.` : `${enemy.def.name}: ${move.name}.`);
+      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1);
       for (let blow = 1; blow <= of && enemy.health > 0 && this.player.stats.health > 0; blow++) {
         // Someone who is about to step into shadow has nothing to block.
         const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of });
-        this.receive(index, move.power, !!move.heavy, grade);
+        this.receive(index, power, !!move.heavy, grade);
       }
-      enemy.turnsTaken += 1;
+      enemy.turnsTaken += 1; enemy.interrupted = undefined;
       enemy.intent = chooseMove(enemy.def, enemy.turnsTaken, move, this.random);
       this.checkEnd();
     }
@@ -221,7 +241,7 @@ export class CombatManager {
     this.push({ t: 'enemyHurt', enemy: target, amount: damage, health: enemy.health, kind, weak });
     if (weak && !fromAlly) { this.player.energy.gain('weakness'); this.emitEnergy(); }
     this.rule.afterStrike?.(this, target, kind, this.currentAction);
-    if (enemy.health <= 0) this.push({ t: 'enemyDown', enemy: target });
+    if (enemy.health <= 0) this.push({ t: 'enemyDown', enemy: target }); else if (!fromAlly) this.interrupt(target, kind);
     return damage;
   }
 

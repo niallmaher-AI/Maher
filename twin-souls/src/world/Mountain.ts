@@ -8,6 +8,7 @@ import { Color3, Mesh, RawTexture, Texture, TransformNode, Vector3, VertexData, 
 import { KERROW } from '../data/mountain';
 import type { Atmosphere } from './Atmosphere';
 import { Builder } from './Builder';
+import { buildCairnhold } from './Cairnhold';
 import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { GATE, halfWidth, LEDGE, mountainHeight, PASS, RAVINE, roadHeight, roadX, snowAt } from './MountainShape';
@@ -20,7 +21,7 @@ type Rgb = [number, number, number];
 const COLD: Rgb = [0.62, 0.68, 0.78], SNOW: Rgb = [0.62, 0.67, 0.75];
 const cold = (k: number): Rgb => [COLD[0] * k, COLD[1] * k, COLD[2] * k];
 /** The edges of the ground mesh. */
-const AREA = { minX: 925, maxX: 1077, minZ: -150, maxZ: 128 };
+const AREA = { minX: 925, maxX: 1077, minZ: -150, maxZ: 184 };
 
 /** The top of the stick that the scout's cloak hangs from. */
 const CLOAK_AT = [987.4, LEDGE.top + 2.2, 34.6] as const;
@@ -34,7 +35,7 @@ export function buildMountain(scene: Scene, materials: Materials, collision: Col
   const gate = fortress(b, scene, materials, root, collision);
   const cloak = whiteCloak(scene, materials, root, collision, atmosphere);
   atmosphere.addSmoke(roadX(PASS.south) - 6, 30, -138, 5); // Harrowmere, far below and behind.
-  return { root, movables: [gate, cloak], cloak: cloak.node };
+  return { root, movables: [gate, cloak, ...buildCairnhold(scene, materials, collision, atmosphere, root)], cloak: cloak.node };
 }
 
 /** The ground: one mesh, with a painted picture of snow, rock and road laid over it. */
@@ -55,7 +56,7 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   const data = new VertexData(); data.positions = positions; data.normals = normals; data.uvs = uvs; data.indices = indices;
   const mesh = new Mesh('mountain-ground', scene); data.applyToMesh(mesh);
 
-  const W = 512, H = 936, pixels = new Uint8Array(W * H * 4);
+  const W = 512, H = 1124, pixels = new Uint8Array(W * H * 4);
   for (let j = 0, i = 0; j < H; j++) for (let k = 0; k < W; k++, i += 4) {
     const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, big = fbm(x * 0.12, z * 0.12, 3, 65), fine = 0.88 + noise(x * 1.9, z * 1.9, 66) * 0.24, snow = snowAt(x, z);
     const trodden = step01(3.2, 1.8, Math.abs(x - roadX(z))) * (z > RAVINE.south && z < RAVINE.north ? 0 : 1);
@@ -89,7 +90,7 @@ function cliffs(b: Builder): void {
       const at = (out: number) => roadX(z) + s * (halfWidth(z) + out), size = b.between(0.9, 2.9);
       if (b.random() < 0.72) boulder(b, at(size * 0.42), roadHeight(z), z + b.between(-0.6, 0.6), size, b.random() < 0.75);
       const far = at(b.between(9, 20)), y = mountainHeight(far, z), slope = Math.hypot(mountainHeight(far + 1, z) - y, mountainHeight(far, z + 1) - y);
-      if (slope < 1.1) boulder(b, far, y - 0.5, z, b.between(1.8, 4));
+      if (slope < 1.1 && z < 66) boulder(b, far, y - 0.5, z, b.between(1.8, 4));
       // Joined in groups, so that the ones out of view are not drawn.
       if (++count % 24 === 0) b.finish(`cliffs-${count}`, true);
     }
@@ -146,8 +147,16 @@ function ledge(b: Builder): void {
   let y0 = foot - 1; while (y0 < top) { const h = Math.min(top - y0, b.between(0.55, 1.15)), out = b.between(-0.1, 0.03); b.box('rock', cx + out / 2, y0, cz, maxX - minX + out, h, maxZ - minZ + out, { tint: cold(b.between(1.9, 2.7)), tile: 2.2 }); y0 += h; }
   b.box('snow', cx - 0.1, top - 0.04, cz, maxX - minX - 0.3, 0.07, maxZ - minZ - 0.2, { tint: SNOW, rough: 0.02 });
   for (let i = 0; i < 9; i++) boulder(b, minX - 0.2 - b.random(), top - 1.2 + b.random(), minZ + i, b.between(1.6, 2.8)); // The mountain behind it
-  for (const z of [minZ - 0.7, maxZ + 0.7]) for (let k = 0; k < 4; k++) boulder(b, minX + 0.8 + k * 1.3, foot + 2.6 - k * 0.7, z, 2.6 - k * 0.3);
-  for (const z of [minZ - 0.7, maxZ + 0.7]) b.blocker(cx - 0.8, foot, z, 4.6, 4.4, 1.5);
+  // Sheer buttresses on both sides, higher than the ledge. Loose boulders here looked like steps, and a player tried to climb them.
+  for (const s of [-1, 1]) {
+    const z = s < 0 ? minZ - 1.5 : maxZ + 1.5; b.blocker(cx - 0.5, foot - 3, z, maxX - minX - 1, top - foot + 5.4, 3);
+    let y = foot - 1; while (y < top + 2.2) { const h = b.between(0.9, 1.7), out = b.between(-0.25, 0.05), slim = Math.max(0, y - top) * 0.5; b.box('rock', cx - 0.5 + out - slim, y, z, maxX - minX - 1 + out * 2, h, 3 + out - slim, { tint: cold(b.between(1.7, 2.5)), tile: 2.4, rough: 0.07 }); y += h; }
+    b.rock('rock', cx - 0.9, y - 1, z, 5.4, 4.4, 3.8, { ry: 0.3 * s, tint: cold(1.9), rough: 0.5, tile: 2.6 }); b.rock('rock', cx - 0.2, foot + 3.4, z + s * 0.6, 5, 7.4, 3.2, { ry: -0.2 * s, tint: cold(2.1), rough: 0.35, tile: 2.6 });
+    b.box('snow', cx - 1.6, y - 0.05, z, maxX - minX - 2.6, 0.16, 1.9, { tint: SNOW, rough: 0.05 });
+  }
+  // The scout's own way up, in pieces at the foot of the face.
+  b.setFrame(maxX + 1.5, foot, 34.3, 0.5); for (const x of [-0.24, 0.24]) b.beam('wood', [x, 0.1, -1.1], [x, 0.16, 1.1], 0.08, { tint: 0.75 }); for (let i = 0; i < 6; i++) if (i !== 3) b.beam('wood', [-0.24, 0.13, -0.95 + i * 0.38], [0.24, 0.13, -0.95 + i * 0.38], 0.05, { tint: 0.75 });
+  b.setFrame(0, 0, 0); b.beam('wood', [maxX + 0.5, foot + 0.05, 35.2], [maxX + 0.12, foot + 1.5, 35.3], 0.08, { tint: 0.75 }); b.beam('wood', [maxX + 0.12, foot + 0.6, 35.25], [maxX + 0.6, foot + 0.2, 34.6], 0.05, { tint: 0.75 });
   // The camp: a bedroll, a dead fire, and the cloak on its stick, which can be seen from below.
   b.box('cloth', 983.6, top, 31, 0.8, 0.14, 1.9, { tint: [0.16, 0.17, 0.2], rough: 0.04 }); b.box('leather', 984.5, top, 34.4, 0.45, 0.28, 0.32, { ry: 0.5, tint: [0.17, 0.09, 0.05] });
   for (let i = 0; i < 7; i++) b.rock('rock', 985.6 + Math.sin(i * 0.9) * 0.42, top + 0.06, 32 + Math.cos(i * 0.9) * 0.42, 0.22, 0.18, 0.2, { tint: 0.6 }); b.ball('charred', 985.6, top + 0.03, 32, 0.6, 0.1, 0.6);
@@ -203,10 +212,8 @@ function fortress(b: Builder, scene: Scene, materials: Materials, root: Transfor
   brazier(b, kx + 2.3, kz + 0.3, 0, 0.45);
   b.setFrame(0, 0, 0); b.finish('gate', true);
 
-  // The yard, closed at the far end for now.
-  for (const s of [-1, 1]) b.solid('masonry', x + s * 9.6, y - 1, z + 10.4, 1.4, 7, 18, { tint: cold(0.95), ground: 0.3, tile: 3 });
-  b.solid('masonry', x, y - 1, 83.2, 20, 12, 3, { tint: cold(0.95), ground: 0.3, tile: 3 }); battlements(x - 10, x + 10, 83.2, y + 11, 3);
-  b.box('planks', x, y, 81.66, 3, 3.9, 0.12, { tint: 0.5 }); for (const h of [0.7, 2, 3.2]) b.box('metal', x, y + h, 81.58, 3.05, 0.16, 0.06, { tint: 0.3 }); b.box('ancient', x, y + 3.9, 81.6, 3.8, 0.5, 0.3, { tint: 1.9 });
+  // The yard. Its far end is the inner wall of the fortress (see Cairnhold.ts).
+  for (const s of [-1, 1]) b.solid('masonry', x + s * 9.6, y - 1, z + 9.6, 1.4, 7, 16.6, { tint: cold(0.95), ground: 0.3, tile: 3 });
   b.setFrame(0, y, 0); brazier(b, x - 4.6, 78.6, 0, 1); brazier(b, x + 4.6, 78.6, 0, 1); brazier(b, x - 5, 69, 0, 0.8); barrel(b, x + 7.6, 70.4); barrel(b, x + 7.9, 71.3); crate(b, x + 7.2, 72.8, 0.8); cart(b, x - 6.4, 74.6, 0.5);
   b.setFrame(0, 0, 0); b.finish('yard', true);
 

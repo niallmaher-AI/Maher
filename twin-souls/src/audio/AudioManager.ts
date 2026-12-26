@@ -11,7 +11,7 @@ import { FAIR, Soundscape, type Skies } from './Soundscape';
 import { pieceFor, sceneFor } from './scores';
 import type { Place } from './scores/types';
 
-export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
+export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
 
 /** Places where the weather can be heard. */
 const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain']);
@@ -101,6 +101,7 @@ export class AudioManager {
       case 'good': this.tone(784, 0.22, 0.2, 'triangle'); break;
       case 'perfect': this.tone(988, 0.2, 0.22, 'triangle'); this.tone(1319, 0.45, 0.24, 'triangle', 1, 0.05); break;
       case 'parry': for (const h of [1480, 2217, 3320]) this.tone(h, 0.7, 0.15, 'triangle', 0.99); this.burst(0.1, 3400, 1, 0.7); break;
+      case 'tick': this.tone(1175, 0.09, 0.26, 'triangle', 0.98); break;
       case 'crow': [0, 0.28, 0.6].forEach((at) => { this.tone(620, 0.19, 0.16, 'sawtooth', 0.72, at); this.burst(0.19, 1500, 2.5, 0.4, 'bandpass', 0.7, at); }); break;
       case 'bark': [0, 0.24].forEach((at) => { this.tone(430, 0.13, 0.3, 'sawtooth', 0.5, at); this.burst(0.12, 900, 1.2, 0.8, 'bandpass', 0.5, at); }); break;
       case 'growl': this.tone(92, 0.9, 0.3, 'sawtooth', 0.85); this.burst(0.9, 480, 2, 0.9, 'bandpass', 0.8); break;

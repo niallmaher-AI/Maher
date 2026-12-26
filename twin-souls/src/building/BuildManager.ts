@@ -105,11 +105,18 @@ export class BuildManager {
     }
     // Take every free grid position in reach, and try them in order of how close they are to the line of sight.
     const def = PIECES[this.tool], stop = world.collision.ray(eye.x, eye.y, eye.z, end.x, end.y, end.z) * far;
-    const options = BuildPlan.positions(def, this.turn, player.x, player.z, REACH, this.heights(def)).map((p) => {
+    const facing = [Math.sin(camera.yaw), Math.cos(camera.yaw)];
+    const score = (p: Placed): number => {
       const [mx, mz] = toWorld(p, 0, def.middle.z), x = mx - eye.x, y = heightOf(p) + def.middle.y - eye.y, z = mz - eye.z, ahead = x * look.x + y * look.y + z * look.z;
       // Of two that look equally close, prefer the nearer one, and do not reach through walls.
-      return { p, score: Math.hypot(x - look.x * ahead, y - look.y * ahead, z - look.z * ahead) + ahead * 0.05 + (ahead > stop + 1.5 ? 2 : 0) + (ahead < 1 ? 50 : 0) };
-    }).sort((a, b) => a.score - b.score);
+      return Math.hypot(x - look.x * ahead, y - look.y * ahead, z - look.z * ahead) + ahead * 0.05 + (ahead > stop + 1.5 ? 2 : 0) + (ahead < 1 ? 50 : 0)
+        + ((mx - player.x) * facing[0] + (mz - player.z) * facing[1] < -0.8 ? 2 : 0); // Behind Kael, between him and the camera
+    };
+    // Looking at any ladder is enough to stand another on top of it, so that a tall face can be climbed without looking straight up.
+    const ladders = def.id === 'ladder' ? this.plan.pieces.filter((q) => q.kind === 'ladder') : [];
+    const options = BuildPlan.positions(def, this.turn, player.x, player.z, REACH, this.heights(def))
+      .map((p) => ({ p, score: Math.min(score(p), ...ladders.filter((q) => q.x === p.x && q.z === p.z && q.turn === p.turn && heightOf(q) < heightOf(p)).map((q) => score(q) + 0.1)) }))
+      .sort((a, b) => a.score - b.score);
     let choice = options[0], problem: string | null = 'Nothing fits here';
     for (const o of options) {
       const no = this.plan.refusal(o.p, this.site);

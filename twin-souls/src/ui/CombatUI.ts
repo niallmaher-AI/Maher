@@ -2,7 +2,7 @@
 import type { CombatManager } from '../combat/CombatManager';
 import type { ActionView } from '../combat/CombatTurn';
 import { controls } from '../game/Controls';
-import { bar, el } from './dom';
+import { bar, el, fixedKey } from './dom';
 import { TimingRing } from './TimingRing';
 
 export class CombatUI {
@@ -69,8 +69,11 @@ export class CombatUI {
   intents(): void {
     const c = this.combat; if (!c) return;
     c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? 'Heavy attack: ' : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
-    this.status.textContent = c.rule.status?.(c) ?? '';
+    this.status.textContent = c.rule.status?.(c) ?? c.advice();
   }
+
+  /** A heavy attack has been stopped or weakened. */
+  interrupted(i: number, how: 'broken' | 'weakened'): void { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = how === 'broken' ? 'Staggered: it will lose its turn' : 'Weakened: its heavy attack will do half as much'; n.classList.remove('heavy'); this.status.textContent = ''; }
 
   /** Waits for the player to choose an action. */
   choose(): Promise<{ action: string; target: number }> {
@@ -81,12 +84,12 @@ export class CombatUI {
       const pick = (a: ActionView) => () => { if (a.blocked) { this.hint.textContent = `${a.label}: ${a.blocked}.`; return; } this.keys = []; this.actions.classList.add('waiting'); (document.activeElement as HTMLElement | null)?.blur(); /* or the timing key would press this button again */ resolve({ action: a.id, target: this.target }); };
       this.actions.classList.remove('waiting');
       this.actions.replaceChildren(...list.map((a, i) => {
-        const b = el('button', { class: `act ${a.group}${a.blocked ? ' blocked' : ''}`, title: a.blocked ?? '', onclick: pick(a) }, el('kbd', { text: String(i + 1) }), el('span', { text: a.label }), ...(a.cost ? [el('em', { text: `${a.cost}` })] : []));
+        const b = el('button', { class: `act ${a.group}${a.blocked ? ' blocked' : ''}`, title: a.blocked ?? '', onclick: pick(a) }, fixedKey(String(i + 1)), el('span', { text: a.label }), ...(a.cost ? [el('em', { text: `${a.cost}` })] : []));
         b.dataset.action = a.id;
         const show = () => { this.hint.textContent = controls.fill(a.blocked ? `${a.hint} (${a.blocked}.)` : a.hint); }; b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
         return b;
       }));
-      this.hint.textContent = 'Your turn. Choose with the mouse or the number keys.';
+      this.hint.textContent = controls.pad ? `Your turn. Move with the stick, then press ${controls.label('jump')}.` : 'Your turn. Choose with the mouse or the number keys.';
       this.keys = list.map(pick);
     });
   }
