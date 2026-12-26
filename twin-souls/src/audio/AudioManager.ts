@@ -11,7 +11,7 @@ import { FAIR, Soundscape, type Skies } from './Soundscape';
 import { pieceFor, sceneFor } from './scores';
 import type { Place } from './scores/types';
 
-export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
+export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings' | 'crumble';
 
 /** Places where the weather can be heard. */
 const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain']);
@@ -119,6 +119,8 @@ export class AudioManager {
       case 'shadow': this.tone(170, 0.8, 0.3, 'sawtooth', 0.25); this.burst(0.6, 1400, 1.2, 0.25, 'bandpass', 0.1); break;
       case 'shatter': this.burst(0.5, 3200, 0.7, 0.4, 'highpass', 0.6); [1500, 2100, 2900].forEach((h, i) => this.tone(h, 0.5, 0.06, 'triangle', 0.9, i * 0.03)); break;
       case 'stone': this.burst(2.4, 110, 1, 0.8, 'lowpass', 0.8); this.burst(2.2, 520, 1.2, 0.9, 'bandpass', 0.7); this.tone(48, 2.2, 0.25, 'sine', 0.85); break;
+      // A long fall of stone: a rumble, then single blocks landing.
+      case 'crumble': this.burst(2.6, 420, 0.8, 1.0, 'lowpass', 0.5); this.burst(1.8, 900, 0.9, 0.6, 'bandpass', 0.5, 0.1); for (let i = 0; i < 12; i++) this.burst(0.14, 700 + Math.random() * 900, 1, 0.7, 'bandpass', 0.4, 0.25 + i * 0.13 + Math.random() * 0.08); break;
       case 'pickup': this.tone(660, 0.16, 0.28, 'triangle'); this.tone(990, 0.3, 0.26, 'triangle', 1, 0.07); break;
       case 'click': this.tone(520, 0.09, 0.32, 'triangle'); break;
       case 'page': this.burst(0.22, 2400, 0.6, 0.3, 'highpass', 0.7); break;

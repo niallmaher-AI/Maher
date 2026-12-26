@@ -4,8 +4,7 @@
  */
 import {
   Color3, Constants, Effect, MaterialPluginBase, RawTexture2DArray, ShaderMaterial, ShaderStore, Texture, Vector3,
-  type BaseTexture, type PBRMaterial, type Scene, type UniformBuffer,
-} from '@babylonjs/core';
+  type BaseTexture, type PBRMaterial, type Scene, type UniformBuffer, RegisterClass } from '@babylonjs/core';
 import { MOUNTAIN_EDGE } from './MountainShape';
 import { asset, pixels } from '../game/Assets';
 
@@ -162,6 +161,9 @@ export class MoonEdgePlugin extends MaterialPluginBase {
       finalEmissive+=(surfaceAlbedo*vec3(.30,.36,.48)+vec3(.09,.125,.20)*edge*1.8)*away; }` };
   }
 }
+
+// The death films copy materials, and Babylon.js looks up by name whatever was plugged into the original.
+RegisterClass('BABYLON.WeatherPlugin', WeatherPlugin); RegisterClass('BABYLON.MoonEdgePlugin', MoonEdgePlugin);
 
 /**
  * The sky. At dawn and dusk it is mostly the photographed sunset, turned to follow the sun. At other hours it is painted:

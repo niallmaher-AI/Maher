@@ -9,6 +9,7 @@ import { INTERACTIONS } from './interactions';
 import { LIFE_CLEAR } from './life';
 import { MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_START } from './mountain';
 import { CAIRNHOLD, STAIR, WARD } from '../world/CairnholdShape';
+import { VAULT_Y } from '../world/VaultShape';
 import { halfWidth, MOUNTAIN_EDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CHAPEL_STAIR, CORIN_ROUTE, KEEP_CLEAR, TAVERN_HATCH, VILLAGE_RADIUS } from './village';
 
@@ -70,5 +71,11 @@ const FORTRESS: BuildArea = {
   piles: CAIRNHOLD_PILES,
 };
 
-export const BUILD_AREAS: BuildArea[] = [HARROWMERE, CAIRN_PASS, FORTRESS];
+/** Beneath the fortress, only in the hall of niches, where there is a gallery to climb to. */
+const VAULT_HALL: BuildArea = {
+  id: 'vault', inside: (x, z, y) => y < VAULT_Y + 8 && y > VAULT_Y - 1 && x > 1088 && x < 1112 && z > 36 && z < 58,
+  reserved: along([[1100, 36], [1100, 58]], 1.2), shut: [], piles: [],
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE, VAULT_HALL, CAIRN_PASS, FORTRESS];
 export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));

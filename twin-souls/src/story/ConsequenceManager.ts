@@ -12,7 +12,7 @@ export class ConsequenceManager {
   constructor(private readonly state: GameState, private readonly inventory: Inventory, private readonly stats: PlayerStats) {}
 
   allowed(conditions: Condition[] | undefined): boolean {
-    return (conditions ?? []).every((c) => 'flag' in c ? this.state.has(c.flag) : 'notFlag' in c ? !this.state.has(c.notFlag) : 'gold' in c ? this.inventory.gold >= c.gold : this.inventory.has(c.item, c.count));
+    return (conditions ?? []).every((c) => 'flag' in c ? this.state.has(c.flag) && (!c.is || this.state.data.flags[c.flag] === c.is) : 'notFlag' in c ? !this.state.has(c.notFlag) : 'gold' in c ? this.inventory.gold >= c.gold : this.inventory.has(c.item, c.count));
   }
 
   apply(effects: Effect[] | undefined): void {

@@ -101,6 +101,8 @@ export class Atmosphere {
     return s;
   }
 
+  removeLight(s: LightSource): void { const i = this.sources.indexOf(s); if (i >= 0) this.sources.splice(i, 1); }
+
   /** A flame that is drawn as a flickering card facing the camera, plus a light source. */
   addFlame(x: number, y: number, z: number, size: number, parent: TransformNode | null, lit = true): { light: LightSource | null; mesh: InstancedMesh } {
     if (!this.flame) {
@@ -182,6 +184,25 @@ export class Atmosphere {
     p.start();
   }
 
+  /** Stone dust: heavy puffs that roll outwards along the ground and thin out. */
+  dust(x: number, y: number, z: number, radius: number, count: number): void {
+    const p = new ParticleSystem('dust', count, this.scene); p.particleTexture = this.puffTexture(); p.emitter = new Vector3(x, y + 0.25, z);
+    p.minEmitBox = new Vector3(-radius, 0, -radius); p.maxEmitBox = new Vector3(radius, 0.9, radius);
+    p.color1 = new Color4(0.50, 0.46, 0.48, 0.95); p.color2 = new Color4(0.36, 0.34, 0.38, 0.8); p.colorDead = new Color4(0.3, 0.28, 0.32, 0);
+    p.minSize = 1; p.maxSize = 1.5; p.addSizeGradient(0, 0.7); p.addSizeGradient(1, 3); p.minLifeTime = 1.6; p.maxLifeTime = 3.6; p.manualEmitCount = count; p.updateSpeed = 1 / 60; p.targetStopDuration = 4; p.disposeOnStop = true;
+    p.direction1 = new Vector3(-1, 0.05, -1); p.direction2 = new Vector3(1, 0.6, 1); p.minEmitPower = 0.3; p.maxEmitPower = 1; p.minAngularSpeed = -0.4; p.maxAngularSpeed = 0.4; p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    p.onDisposeObservable.addOnce(() => { p.particleTexture = null; }); p.start();
+  }
+  /** Sparks left behind by something that moves. Move `at` to move the source, and call stop() at the end. */
+  trail(at: Vector3, colour: Color3): ParticleSystem {
+    const p = new ParticleSystem('trail', 260, this.scene); p.particleTexture = this.puffTexture(); p.emitter = at;
+    p.minEmitBox = new Vector3(-0.04, -0.04, -0.04); p.maxEmitBox = new Vector3(0.04, 0.04, 0.04);
+    p.color1 = new Color4(colour.r * 2, colour.g * 2, colour.b * 2, 1); p.color2 = new Color4(colour.r, colour.g, colour.b, 0.9); p.colorDead = new Color4(colour.r * 0.3, colour.g * 0.3, colour.b * 0.3, 0);
+    p.minSize = 0.04; p.maxSize = 0.15; p.minLifeTime = 0.4; p.maxLifeTime = 1.3; p.emitRate = 130; p.updateSpeed = 1 / 60; p.blendMode = ParticleSystem.BLENDMODE_ADD; p.disposeOnStop = true;
+    p.direction1 = new Vector3(-0.25, -0.3, -0.25); p.direction2 = new Vector3(0.25, 0.25, 0.25); p.onDisposeObservable.addOnce(() => { p.particleTexture = null; }); p.start();
+    return p;
+  }
+
   // --- Shadows and post-processing -----------------------------------------
 
   castShadow(meshes: AbstractMesh[]): void { this.casters.push(...meshes); meshes.forEach((m) => this.shadows?.addShadowCaster(m, false)); }
@@ -256,7 +277,8 @@ export class Atmosphere {
     const lit = lerp(1, 0.045, night) * light; s.setColor3('cloudLit', this.paint.lit.set((open.horizon[0] * 0.8 + open.sunColour[0] * 0.55) * lit, (open.horizon[1] * 0.8 + open.sunColour[1] * 0.55) * lit, (open.horizon[2] * 0.8 + open.sunColour[2] * 0.55) * lit));
     s.setColor3('cloudDark', this.paint.dark.set((open.horizon[0] * 0.5 + open.zenith[0] * 0.5) * light, (open.horizon[1] * 0.5 + open.zenith[1] * 0.5) * light, (open.horizon[2] * 0.5 + open.zenith[2] * 0.5) * light));
     this.dome.setEnabled(this.depth < 0.98); if (this.shadows) this.sun.shadowEnabled = this.depth < 0.98;
-    outside.wet = title ? 0 : w.wet; outside.rain = title ? 0 : w.air.rain; outside.cover = title ? 0 : w.cover; outside.night = night * (1 - Math.min(1, this.depth));
+    const reach = title || this.depth > 0.98 ? 0 : 1; // Neither rain nor snow reaches the tunnels, the Sanctuary, or the vault and hall of Cairnhold.
+    outside.wet = w.wet * reach; outside.rain = w.air.rain * reach; outside.cover = w.cover * reach; outside.night = night * (1 - Math.min(1, this.depth));
   }
   /** The sky program keeps hold of each colour it is given, so every one needs its own. */
   private readonly paint = { zenith: new Color3(), horizon: new Color3(), lit: new Color3(), dark: new Color3(), falling: new Color3() };

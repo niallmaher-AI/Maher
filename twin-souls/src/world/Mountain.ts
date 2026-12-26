@@ -15,6 +15,7 @@ import { GATE, halfWidth, LEDGE, mountainHeight, PASS, RAVINE, roadHeight, roadX
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { WeatherPlugin } from './Shaders';
+import { buildVault } from './Vault';
 import { barrel, brazier, cart, crate, rubble, table, torch } from './Props';
 
 type Rgb = [number, number, number];
@@ -34,6 +35,7 @@ export function buildMountain(scene: Scene, materials: Materials, collision: Col
   cliffs(b); road(b); gorge(b); ledge(b); trees(b);
   const gate = fortress(b, scene, materials, root, collision);
   const cloak = whiteCloak(scene, materials, root, collision, atmosphere);
+  buildVault(b);
   atmosphere.addSmoke(roadX(PASS.south) - 6, 30, -138, 5); // Harrowmere, far below and behind.
   return { root, movables: [gate, cloak, ...buildCairnhold(scene, materials, collision, atmosphere, root)], cloak: cloak.node };
 }

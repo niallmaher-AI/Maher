@@ -13,6 +13,7 @@ import { GROUND_SIZE } from './Shaders';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
 import { buildTerrain, type Vegetation } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
+import { isBelow } from './VaultShape';
 import { buildVillage, SHAFT_LIGHT, type VillageParts } from './Village';
 import type { Camera, PBRMaterial } from '@babylonjs/core';
 
@@ -46,7 +47,7 @@ export class World {
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;
     this.collision.terrain = (x, z) => (x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
-    this.collision.limit = (x, y, z) => { if (x > MOUNTAIN_EDGE) return keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
+    this.collision.limit = (x, y, z) => { if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);

@@ -2,6 +2,8 @@
  * The main quest as an ordered list. The current objective is simply the first step whose flag
  * is not set yet, so there is no separate "quest stage" that could disagree with the save file.
  */
+import type { Region } from '../world/VaultShape';
+
 export interface QuestStep {
   id: string;
   /** Flag that marks this step as done. */
@@ -11,6 +13,8 @@ export interface QuestStep {
   variants?: { flag: string; objective: string; target?: [number, number, number]; skip?: boolean }[];
   /** Compass marker, x y z. Left out when the player should search for themselves. */
   target?: [number, number, number];
+  /** Another marker while Kael is in this part of the mountain, such as the stair that leads to the real one. */
+  from?: Partial<Record<Region, [number, number, number]>>;
   xp: number;
 }
 

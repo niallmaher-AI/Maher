@@ -323,7 +323,7 @@ class Person:
     # --- Saving -----------------------------------------------------------------------------------------------------------
 
     def save(self, path):
-        """Writes a .glb file. Parts with the same material become one mesh, which is quicker to draw."""
+        """Writes a .glb file. Run `node tools/art/squeeze.mjs` afterwards to make the files smaller for download. Parts with the same material become one mesh, which is quicker to draw."""
         blob, views, access = bytearray(), [], []
         def put(a, kind, target=None, normalised=False, bounds=False, stride=0):
             while len(blob) % 4: blob.append(0)

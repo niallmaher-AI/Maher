@@ -26,6 +26,7 @@ twin-souls/
 │   ├── audio/       sound effects, music and background sounds
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
+├── tests/tools/     pretend players who measure how hard each fight is
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
 ├── public/assets/   the people, surfaces and sky (sources in ASSETS.md)
 ├── tools/art/       the programs that made them
@@ -73,6 +74,23 @@ A fight can start in a doorway, where the camera has nowhere to go. Before each 
 
 Saving Corin, surviving until dawn and breaking the Guardian's wards are not ordinary fights. Each is a small set of extra rules in `EncounterRules.ts` that plugs into the same combat system, so the basic system stays simple.
 
+### Films are drawn by the game
+
+When a boss dies, a short film plays. It is not a video file: the game moves its own camera around its own figures, so it always matches the place, Kael's cloak and the graphics quality, and adds nothing to the download.
+
+| File | What it does |
+|---|---|
+| `src/cinema/films.ts` | The films, as lists: which shot, caption and event happens at which second. Change a scene here |
+| `src/cinema/bossDeaths.ts` | Which boss has which film |
+| `src/cinema/Film.ts` | What a film is made of. Places are measured from the dying one's feet, so a film works anywhere with about six metres clear around it |
+| `src/cinema/Cinema.ts` | Plays a film: camera, black bars, captions, the skip key, and handing control back |
+| `src/cinema/FilmSet.ts` | What a film can do: poses, cracks, a soul leaving, a sword left standing |
+| `src/cinema/Breaking.ts` | Cuts a figure's own surface into pieces that fall as stone or lift off as ash |
+
+Two rules keep films safe. A film can be skipped, so it never holds something the player must know. And its `end` step always runs, so the world is the same whether it was watched or skipped. The rubble and the sword stay until another game is loaded; they are not saved.
+
+To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
+
 ### Chapter Two is another place in the same world
 
 The mountain stands a kilometre east of Harrowmere, in the same 3D space. The code asks one question, "is x greater than 500?", to know which place something is in. That is simpler than loading a second world, and the same collision, building and fights work in both. The mountain is built only when Chapter Two is first opened, so Chapter One starts as fast as before.
@@ -86,6 +104,12 @@ The mountain stands a kilometre east of Harrowmere, in the same 3D space. The co
 | `src/game/Chapters.ts` | What Kael brings with him from one chapter to the next |
 
 Each chapter has its own save under its own name. Beginning Chapter Two copies the first save and never writes to it.
+
+**The fortress, the vault and the endings.** Each place has a file of plain numbers and a file that builds what you see from them: `CairnholdShape.ts` and `Cairnhold.ts`, `VaultShape.ts` and `Vault.ts`. The map, the building rules and the tests read the numbers, so they always agree. The vault and the General's hall stand east of the pass and far below it. Kael is moved there behind a short fade.
+
+The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` runs the scenes after the roll. Each part sets a flag when it is won, so if the page is closed, the ending carries on from the last part that was won.
+
+**Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a player with ordinary timing should beat the First Rank or General Thrale about half the time, and one with good timing more than eight times in ten. A unit test fails if this stops being true.
 
 ### Collision uses simple shapes
 
@@ -167,11 +191,13 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
 | The tunes, their speed and the background sounds of each chapter | `src/audio/scores/` (see [SOUND.md](SOUND.md)) |
-| Objectives | `src/data/quests.ts` |
+| What "The story so far" says | `src/data/recap.ts`: one line for each story flag |
+| What each controller button does | `src/game/Gamepad.ts`, and its name on the screen in `src/game/Controls.ts` |
+| Objectives, and where the yellow star points | `target` in `src/data/quests.ts` and `src/data/mountain.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
-| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
 | Light, fog and sky at each hour, and how long a day lasts | `src/world/DayNight.ts` |
 | Which weather comes, how often, and how thick it is | `src/world/Weather.ts` |
 | Light in the tunnels and the Sanctuary | `DEEP` in `src/world/Atmosphere.ts` |

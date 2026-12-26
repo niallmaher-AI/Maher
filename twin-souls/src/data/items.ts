@@ -1,6 +1,6 @@
 /** Every item in the game. To add an item, add one entry here: no other code needs to change. */
 
-export type EquipSlot = 'mainHand' | 'offHand' | 'armour' | 'cloak' | 'trinket' | 'solaraFitting';
+export type EquipSlot = 'mainHand' | 'offHand' | 'armour' | 'cloak' | 'trinket' | 'solaraFitting' | 'umbraFitting';
 
 export interface ItemDef {
   id: string;
@@ -66,6 +66,8 @@ const list: ItemDef[] = [
     description: 'Riveted mail from the armoury of Cairnhold, oiled this week by somebody who has been dead for a generation.' },
   { id: 'thrale_plate', name: 'Thrale\'s Old Plate', kind: 'armour', slots: ['armour'], armour: 8, maxHealth: 10,
     description: 'A general\'s armour, without a general\'s star. He left it where only the wind would see it. Adds 10 maximum health.' },
+  { id: 'nightiron_guard', name: 'Nightiron Guard', kind: 'treasure', slots: ['umbraFitting'], attack: 3, maxHealth: 8,
+    description: 'A cross-guard of black iron that takes no light at all. It closed on Umbra\'s hilt by itself, like a hand.' },
   { id: 'dawnglass_pommel', name: 'Dawnglass Pommel', kind: 'treasure', slots: ['solaraFitting'], attack: 2, maxEnergy: 10,
     description: 'A drop of glass with a sunrise in it. It fits the end of Solara\'s hilt as if it had been made for her. Adds 2 attack and 10 maximum Spirit Energy.' },
   { id: 'roll_ring', name: 'Roll-Keeper\'s Ring', kind: 'treasure', slots: ['trinket'], maxHealth: 14, maxEnergy: 12,

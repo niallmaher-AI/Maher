@@ -21,6 +21,8 @@ export interface Look {
   shield?: boolean;
   /** Solara's pommel is a lit glass instead of a plain one. */
   dawnglass?: boolean;
+  /** Umbra has a broad black cross-guard. */
+  nightiron?: boolean;
   /** A gold ring on the left hand. */
   ring?: boolean;
   /** Replaces every material: a spirit made of light or shadow, or a statue. */
@@ -45,6 +47,10 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   forsakenSoldier: { model: 'forsakenSoldier', hunch: 0.2, dead: true, eyes: EMBER, weapon: 'sword' },
   kingsman: { model: 'kingsman', scale: 1.02, weapon: 'sword', shield: true },
   spearman: { model: 'spearman', scale: 1.04, hunch: 0.14, dead: true, eyes: [0.35, 0.65, 1], weapon: 'spear', cloak: [0.16, 0.19, 0.24] },
+  shieldbearer: { model: 'spearman', scale: 1.14, hunch: 0.1, dead: true, eyes: [0.35, 0.65, 1], weapon: 'sword', shield: true },
+  firstRank: { model: 'firstRank', scale: 1.24, hunch: 0.05, dead: true, eyes: [0.45, 0.75, 1], weapon: 'greatsword', cloak: [0.07, 0.085, 0.13] },
+  thrale: { model: 'thrale', scale: 1.06, eyes: HEARTH, weapon: 'greatsword', cloak: [0.34, 0.05, 0.06] },
+  captain: { model: 'captain', scale: 1.05, weapon: 'sword', shield: true, cloak: [0.5, 0.04, 0.05] },
   kerrow: { model: 'kerrow', scale: 0.96, eyes: HEARTH, cloak: [0.42, 0.45, 0.50] },
   pell: { model: 'pell', scale: 0.98, eyes: HEARTH },
   ansel: { model: 'ansel', scale: 0.92, eyes: HEARTH },

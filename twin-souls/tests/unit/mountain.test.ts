@@ -1,3 +1,4 @@
+import { KAELS, measure } from '../tools/fights';
 import { describe, expect, it } from 'vitest';
 import { CombatManager } from '../../src/combat/CombatManager';
 import { CELL, GATHERING, LEVEL_HEIGHT, MAX_SPAN, PIECES, RAMP_RISE } from '../../src/data/buildables';
@@ -68,9 +69,10 @@ describe('the nameless dead of the pass', () => {
     return { won: c.outcome === 'victory', lost: stats.maxHealth - stats.health };
   };
   const many = (skill: 'good' | 'ordinary', careful: boolean, patrol = 0) => Array.from({ length: 200 }, (_, i) => play((i + 1) * 7919, skill, careful, patrol));
-  it('a sensible player with good timing nearly always wins, but not unhurt', () => { const r = many('good', true); expect(r.filter((x) => x.won).length).toBeGreaterThan(190); expect(r.reduce((n, x) => n + x.lost, 0) / 200).toBeGreaterThan(15); });
-  it('a player who never presses in time can still win', () => { expect(many('ordinary', true).filter((x) => x.won).length).toBeGreaterThan(150); });
-  it('the pair on the bastion can be beaten even without the garrison mail', () => { expect(many('good', true, 1).filter((x) => x.won).length).toBeGreaterThan(180); expect(many('ordinary', true, 1).filter((x) => x.won).length).toBeGreaterThan(110); });
+  // These players never use the swords' powers. With them, see `npm run fights`.
+  it('good timing alone usually wins, but at a price', () => { const r = many('good', true); expect(r.filter((x) => x.won).length).toBeGreaterThan(150); expect(r.reduce((n, x) => n + x.lost, 0) / 200).toBeGreaterThan(40); });
+  it('neither timing nor powers is not enough on Normal', () => { expect(many('ordinary', true).filter((x) => x.won).length).toBeLessThan(100); });
+  it('the pair on the bastion can be beaten with the ready-made Kael', () => { expect(measure(MOUNTAIN_PATROLS[1].members, KAELS.readyMade, 'good', 'normal', { times: 300 }).won).toBeGreaterThan(0.9); });
 });
 
 describe('Cairnhold', () => {

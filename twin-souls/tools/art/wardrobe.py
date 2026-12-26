@@ -133,17 +133,18 @@ def kael_mail(P):
     for s in 'LR': P.pauldron(s, 'leather', (0.34, 0.20, 0.12))
     mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.036, drop=0.05); collar(P, 'cloth', (0.36, 0.42, 0.40)); kael_head(P)
 
-def kael_plate(P):
+def kael_plate(P, plate=(0.86, 0.87, 0.92), mail=(0.62, 0.63, 0.67), cape=(0.36, 0.42, 0.40), swords=True, face=kael_head):
     """General Thrale's old armour: a polished breastplate over mail, broad shoulders, and steel on the arms and shins."""
-    plate, mail = (0.86, 0.87, 0.92), (0.62, 0.63, 0.67)
     legs(P, (0.17, 0.16, 0.17), fine=False); boots(P, (0.20, 0.14, 0.10)); sleeves(P, mail, gap=0.016, material='mail', to=0.9, strength=0.004); cloth = body(P, 'plate', plate, gap=0.034, low=-0.06, fold=0, relax=22, dirt=0, tile=3)
     P.skirt('mail', waist(P) - 0.02, 0.42, mail, flare=0.14, gap=0.020, folds=(7, 0.007), cloth=cloth, tile=2.6, dirt=0)
     for a, b in ((-0.21, -0.02), (0.02, 0.21), (0.29, 0.48), (0.52, 0.71)): P.skirt('plate', waist(P) - 0.02, 0.23, np.array(plate) * 0.9, flare=0.20, gap=0.046, folds=(3, 0.0), cover=(a, b), tile=3)
-    belt(P, cloth=cloth, gap=0.034, width=0.05, metal='gold'); strap(P, cloth, 1, gap=0.012); strap(P, cloth, -1, gap=0.012); bracers(P, plate, material='plate'); gloves(P, (0.15, 0.10, 0.08))
+    belt(P, cloth=cloth, gap=0.034, width=0.05, metal='gold')
+    if swords: strap(P, cloth, 1, gap=0.012); strap(P, cloth, -1, gap=0.012)
+    bracers(P, plate, material='plate'); gloves(P, (0.15, 0.10, 0.08))
     for s in 'LR':
         P.pauldron(s, 'plate', plate, plates=5, size=1.22); c, d = P.at['knee' + s], P.at['foot' + s] - P.at['knee' + s]; k = P.along('knee' + s, 'foot' + s); own = P.w[:, [J['knee' + s], J['foot' + s]]].sum(1) - 0.5
         P.garment('plate', np.minimum(own, np.minimum((k - 0.05) * 5, (0.8 - k) * 5)), 0.036, plate, relax=10, tile=3, hide=False, fine=False, dirt=0)
-    mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.044, drop=0.03); collar(P, 'cloth', (0.36, 0.42, 0.40)); kael_head(P)
+    mantle(P, 'cloth', cape, gap=0.044, drop=0.03); collar(P, 'cloth', cape); face(P)
 
 def commoner(P, shirt, trousers, over, boot=(0.22, 0.15, 0.10), skirt=0.32, slit=0.1, sleeve_to=1.0, fine=True):
     """The plain clothes most villagers share: trousers, boots, shirt and a belted tunic."""
@@ -226,6 +227,21 @@ def garrison(P):
     """A soldier of Cairnhold: the King's old colours, faded, and mail that has been looked after."""
     soldier(P, (0.30, 0.10, 0.10), (0.74, 0.75, 0.79), (0.20, 0.19, 0.20)); mantle(P, 'cloth', (0.30, 0.33, 0.38), gap=0.040, drop=0.08); head(P, 'grey', 'eyebrow009', None, (0.5, 0.45, 0.4)); P.skin('skin:young_caucasian_male', PALE)
 
+def thrale(P):
+    """General Oswin Thrale: a second suit of plate, never polished as well as the first, and white hair that is always combed."""
+    def face(P): head(P, 'grey', 'eyebrow012', 'short01', (0.86, 0.86, 0.87), (0.7, 0.7, 0.7)); P.beard(face_hair(P), 0.012, (0.60, 0.60, 0.61)); P.skin('skin:old_caucasian_male', PALE)
+    kael_plate(P, (0.40, 0.41, 0.45), (0.50, 0.51, 0.55), (0.30, 0.06, 0.07), False, face)
+
+def first_rank(P):
+    """The ensign of the First Rank: armour from before there were kings here, black, with a closed hood under the helmet."""
+    def face(P): head(P, 'grey', lashes=False); coif(P, (0.30, 0.33, 0.40)); helmet(P, (0.34, 0.37, 0.46)); P.skin('skin:old_caucasian_male', (0.30, 0.35, 0.42))
+    kael_plate(P, (0.13, 0.145, 0.19), (0.28, 0.32, 0.40), (0.09, 0.105, 0.14), False, face)
+
+def captain(P):
+    """The captain of the King's vanguard: young, well paid, and in the King's red."""
+    def face(P): head(P, 'brown', 'eyebrow010', 'short02', (0.42, 0.28, 0.18)); P.skin('skin:middleage_caucasian_male', SKIN)
+    kael_plate(P, (0.78, 0.76, 0.74), (0.70, 0.70, 0.73), (0.56, 0.04, 0.05), False, face)
+
 def guardian(P):
     legs(P, (0.8,) * 3); boots(P, (0.85,) * 3); sleeves(P, (0.8,) * 3); cloth = body(P, 'cloth', (0.9,) * 3, gap=0.03, low=-0.09); P.skirt('cloth', waist(P) - 0.02, 0.46, (0.9,) * 3, flare=0.18, gap=0.028, folds=(9, 0.022), cloth=cloth); tabard(P, (0.95,) * 3, cloth, length=0.6)
     belt(P, (0.8,) * 3, cloth=cloth, gap=0.03, width=0.07); bracers(P, (0.8,) * 3); gloves(P, (0.8,) * 3); coif(P, (0.75,) * 3); helmet(P, (0.95,) * 3)
@@ -252,6 +268,9 @@ LOOKS = {
     'ansel': dict(shape=dict(age=0.0, muscle=0.35, weight=0.35), wear=ansel),
     'lowrie': dict(shape=dict(age=0.5, muscle=0.7, weight=0.8, face={'head/head-square': 0.5}), wear=lowrie),
     'garrison': dict(shape=dict(age=0.25, muscle=0.7, weight=0.45, face={'cheek/*-cheek-volume-decr': 0.6}), wear=garrison),
+    'thrale': dict(shape=dict(age=0.8, muscle=0.7, weight=0.45, face={'nose/nose-hump-incr': 0.4, 'cheek/*-cheek-volume-decr': 0.8, 'chin/chin-prominent-incr': 0.4}), wear=thrale),
+    'firstRank': dict(shape=dict(age=0.8, muscle=0.9, weight=0.45, face=GAUNT), wear=first_rank),
+    'captain': dict(shape=dict(age=0.3, muscle=0.75, weight=0.5, face={'chin/chin-width-incr': 0.3}), wear=captain),
     'guardian': dict(shape=dict(age=0.3, muscle=1.0, weight=0.7, face={'head/head-square': 0.8, 'chin/chin-width-incr': 0.6}), wear=guardian),
 }
 
