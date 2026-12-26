@@ -11,6 +11,7 @@ import { CAIRNHOLD as C, INNER_DOOR, STAIR, WARD, type Block } from './Cairnhold
 import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { Movable } from './Movable';
+import { GALLERY } from './VaultShape';
 import { barrel, bed, bench, brazier, crate, rubble, table, torch } from './Props';
 
 type Rgb = [number, number, number];
@@ -58,6 +59,8 @@ function walls(b: Builder): void {
   for (const [z0, z1, h] of [[104, 110, 3.4], [118, 122, 3]] as const) { b.solid('masonry', 1027, WARD.y - 1, (z0 + z1) / 2, 1.6, h + 1, z1 - z0, { tint: cold(1), rough: 0.05, slope: 0.4, tile: 3 }); b.blocker(1027, WARD.y, (z0 + z1) / 2, 1.6, 12, z1 - z0); }
   // The north side of the ward, on either side of the hall.
   for (const [x0, x1, z] of [[1012, 1022, 134]] as const) b.solid('masonry', (x0 + x1) / 2, WARD.y - 1, z + 1, x1 - x0, 9, 2, { tint: cold(0.98), ground: 0.25, tile: 3 });
+  // The frame of the way down, older than the wall that was built around it.
+  b.box('black', 1017, WARD.y, 133.96, 2.4, 3, 0.1); for (const k of [-1, 1]) b.box('ancient', 1017 + k * 1.45, WARD.y, 133.8, 0.5, 3.4, 0.5, { tint: cold(1.7) }); b.box('ancient', 1017, WARD.y + 3, 133.8, 3.6, 0.6, 0.55, { tint: cold(1.7) });
   b.finish('cairnhold-walls', true);
 
   // The stair. Every step can be seen, and a smooth slope over them keeps the walk even.
@@ -165,6 +168,10 @@ function innerDoor(t: Things): Movable {
 }
 
 /** The gear, in place until it is taken. */
+/** The way down, in the corner behind the granary: a slab of black stone. It is found standing open after the roll. */
+function vaultDoor(t: Things): Movable {
+  const m = new Movable(t.scene, t.root, 'm_roll_called', new Vector3(0, -3.2, 0), 0.1); t.fill(m, 'vault-door', (b) => b.box('ancient', 1017, WARD.y, 133.93, 2.4, 3, 0.16, { tint: 1.1, tile: 1.4 })); return m;
+}
 function finds(t: Things): Movable[] {
   const suit = (b: Builder, x: number, y: number, z: number, kind: 'mail' | 'metal', tint: number) => {
     b.cylinder(kind, x, y + 0.78, z, 0.46, 0.62, { sides: 14, top: 1.15, tint }); b.cylinder(kind, x, y + 0.42, z, 0.56, 0.4, { sides: 14, top: 0.8, tint: tint * 0.9 }); for (const s of [-1, 1]) b.ball(kind, x, y + 1.36, z + s * 0.27, 0.26, 0.2, 0.26, { tint });
@@ -173,6 +180,8 @@ function finds(t: Things): Movable[] {
     t.until('used_mail_stand', (b) => suit(b, 977.1, WARD.walk, 111, 'mail', 0.85)),
     t.until('used_old_plate', (b) => { suit(b, 1026, 70.35, 131, 'metal', 1.05); b.box('gold', 1026, 71.35, 130.72, 0.1, 0.24, 0.02); }),
     t.until('used_dawnglass', (b) => { b.ball('paper', 1026, 61.1, 114, 0.17, 0.17, 0.17, { tint: [2.6, 2.1, 1.2] }); b.cylinder('gold', 1026, 60.95, 114, 0.2, 0.05, { sides: 14, tint: 1 }); }),
+    t.until('used_nightiron', (b) => { b.box('black', 1089.6, GALLERY.top + 1.02, 49, 0.1, 0.05, 0.42, { ry: 0.3 }); b.box('metal', 1089.6, GALLERY.top + 1.0, 49, 0.14, 0.04, 0.16, { ry: 0.3, tint: 0.25 }); }),
+    vaultDoor(t),
     t.until('used_roll_ring', (b) => b.cylinder('gold', 1000, 64.96, 132.84, 0.09, 0.03, { rx: Math.PI / 2, sides: 14, tint: 1.3 })),
     t.until('used_ledger_page', (b) => b.box('paper', 1017.4, 56.52, 119, 0.24, 0.015, 0.32, { ry: 0.4 })),
     t.until('used_ansel_letter', (b) => b.box('paper', 1019.2, WARD.y + 0.02, 98.9, 0.2, 0.012, 0.13, { ry: 0.6, tint: 1.2 })),

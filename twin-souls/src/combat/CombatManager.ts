@@ -36,6 +36,12 @@ export class CombatManager {
 
   private events: CombatEvent[] = [];
   private currentAction = '';
+  /** What Kael chose this turn, for rules that remember it. */
+  get lastAction(): string { return this.currentAction; }
+  /** True while Kael himself is striking, and false when light is thrown back at an attacker. */
+  get striking(): boolean { return this.kaelActs; }
+  /** Multiplies what an enemy's blows do. A rule may change it during a fight. */
+  readonly power: number[] = [];
   /** How well Kael's current blow was timed. */
   strikeGrade: Grade = 'ordinary';
 
@@ -184,7 +190,7 @@ export class CombatManager {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent, { interrupted } = enemy;
       this.say(interrupted === 'broken' ? `${enemy.def.name} staggers. The blow never comes.` : `${enemy.def.name}: ${move.name}.`);
-      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1);
+      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1) * (this.power[index] ?? 1);
       for (let blow = 1; blow <= of && enemy.health > 0 && this.player.stats.health > 0; blow++) {
         // Someone who is about to step into shadow has nothing to block.
         const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of });

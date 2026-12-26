@@ -13,10 +13,12 @@ export interface EnemyMove {
   weight?: number;
   /** Blows in this one move, each with its own key press. One if left out. */
   blows?: number;
+  /** Holds the blow back by up to this many extra seconds, so that blocking on a guess comes too early. */
+  uneven?: number;
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
 
 export interface EnemyDef {
   id: string;
@@ -61,6 +63,35 @@ const list: EnemyDef[] = [
       { name: 'Two quick thrusts', power: 12, blows: 2, weight: 3, telegraph: 'draws its spear back twice, very fast. Block twice' },
       { name: 'Braced charge', power: 23, heavy: true, weight: 1, telegraph: 'sets the butt of its spear and leans' },
     ] },
+
+  { id: 'nameless_shieldbearer', name: 'Nameless Shieldbearer', appearance: 'shieldbearer', health: 74, armour: 4, weakness: 'light', xp: 50, gold: 5,
+    lore: 'The shield has been painted over many times, each time with a different badge. Nobody can say which was his.',
+    moves: [
+      { name: 'Slow cut', power: 19, uneven: 0.7, weight: 3, telegraph: 'lifts its sword behind the shield, and holds it there. Wait for it' },
+      { name: 'Shield drop', power: 29, heavy: true, uneven: 0.5, weight: 1, telegraph: 'raises the whole shield over its head' },
+    ] },
+  { id: 'first_rank', name: 'Ensign of the First Rank', appearance: 'firstRank', health: 170, armour: 3, weakness: 'light', xp: 180, gold: 0,
+    lore: 'He was told to hold the rank until he was relieved. Nobody remembers by whom, and nobody came.',
+    moves: [
+      { name: 'Dress the line', power: 15, blows: 2, telegraph: 'beats the time twice with the foot of his standard. Block twice' },
+      { name: 'Slow cut', power: 22, uneven: 0.6, telegraph: 'draws back his sword and counts under his breath' },
+      { name: 'Trample', power: 36, heavy: true, telegraph: 'lowers the standard like a lance, and the whole floor leans with him' },
+    ], pattern: [0, 1, 0, 2] },
+  { id: 'thrale', name: 'General Oswin Thrale', appearance: 'thrale', health: 250, armour: 4, weakness: 'shadow', xp: 260, gold: 0,
+    lore: 'He held this pass for eleven years and lost nobody. Then he was thanked for it.',
+    moves: [
+      { name: 'A lesson in measure', power: 21, uneven: 0.4, telegraph: 'opens his guard, courteously, to see what you will do with it' },
+      { name: 'Two for the King', power: 16, blows: 2, telegraph: 'turns his wrist twice, as if warming it. Block twice' },
+      { name: 'The sentence', power: 42, heavy: true, telegraph: 'takes his sword in both hands, and bows his head over it' },
+      { name: 'Three for the garrison', power: 13, blows: 3, telegraph: 'sets his feet and breathes out. Block three times' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
+  { id: 'kings_captain', name: 'Captain Aldous Verrin', appearance: 'captain', health: 190, armour: 4, weakness: 'shadow', xp: 210, gold: 45,
+    lore: 'He has sealed this pass once already, as a very young man. He has told nobody that he dreams about it.',
+    moves: [
+      { name: 'Drill cut', power: 17, telegraph: 'steps in behind a clean, practised cut' },
+      { name: 'Left and right', power: 13, blows: 2, telegraph: 'crosses his sword from one side to the other. Block twice' },
+      { name: 'By order of the King', power: 34, heavy: true, telegraph: 'shouts for his men to stand clear, and swings with everything' },
+    ], pattern: [0, 1, 2] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 66, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',
