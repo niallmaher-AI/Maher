@@ -7,7 +7,7 @@ import { ITEMS, type EquipSlot, type ItemDef } from '../data/items';
 import { ATTRIBUTE_INFO } from '../player/PlayerStats';
 import { el, keycap } from './dom';
 
-const SLOTS: Record<EquipSlot, string> = { mainHand: 'Right hand', offHand: 'Left hand', armour: 'Armour', cloak: 'Cloak', trinket: 'Trinket' };
+const SLOTS: Record<EquipSlot, string> = { mainHand: 'Right hand', offHand: 'Left hand', armour: 'Armour', cloak: 'Cloak', trinket: 'Trinket', solaraFitting: 'Solara\'s hilt' };
 
 export class InventoryUI {
   private readonly root = el('div', { class: 'panel inventory' });

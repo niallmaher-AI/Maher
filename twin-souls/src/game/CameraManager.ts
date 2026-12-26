@@ -11,6 +11,8 @@ export class CameraManager {
   pitch = 0.2;
   sensitivity = 1;
   invertY = false;
+  /** Some people feel ill when the picture shakes, so Settings can stop it. */
+  shakes = true;
   private distance = 4.6;
   private readonly position = new Vector3();
   private readonly target = new Vector3();
@@ -34,7 +36,7 @@ export class CameraManager {
   /** Hands the camera to a film (see cinema/Cinema.ts). It cuts there at once, and back when this is null. */
   view(film: { position: Vector3; target: Vector3; lens: number } | null): void { this.film = film; this.camera.fov = film?.lens ?? LENS; }
   private film: { position: Vector3; target: Vector3 } | null = null;
-  bump(amount: number): void { this.shake = Math.max(this.shake, amount); }
+  bump(amount: number): void { if (this.shakes) this.shake = Math.max(this.shake, amount); }
   /** Jump straight to the follow position, for example after loading a save. */
   snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; }
 

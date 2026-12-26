@@ -5,13 +5,16 @@
 export type Condition =
   | { flag: string }
   | { notFlag: string }
-  | { item: string; count?: number };
+  | { item: string; count?: number }
+  /** Kael carries at least this much gold. */
+  | { gold: number };
 
 export type Effect =
   | { set: string; to?: boolean | number | string }
   | { add: string; by: number }
   | { give: string; count?: number }
   | { take: string; count?: number }
+  /** A negative amount is spent. */
   | { gold: number }
   | { heal: number }
   | { xp: number }

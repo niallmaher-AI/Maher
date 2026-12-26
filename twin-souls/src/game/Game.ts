@@ -9,7 +9,7 @@ import { Gathering } from '../building/Gathering';
 import type { CombatPlayer } from '../combat/CombatManager';
 import { CombatStage, type FightOptions } from '../combat/CombatStage';
 import type { Outcome } from '../combat/CombatTurn';
-import { DIFFICULTY } from '../data/balance';
+import { DIFFICULTY, TIMING_HELP } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { INTERACTIONS } from '../data/interactions';
 import { MOUNTAIN_INTERACTIONS } from '../data/mountain';
@@ -18,7 +18,7 @@ import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
 import type { CharacterModel } from '../player/CharacterModel';
-import { CloakColour } from '../player/Extras';
+import { Wardrobe } from '../player/Extras';
 import { createCharacter } from '../player/PersonModel';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
@@ -35,18 +35,22 @@ import { el } from '../ui/dom';
 import { HUD } from '../ui/HUD';
 import { InventoryUI } from '../ui/InventoryUI';
 import { MapUI } from '../ui/MapUI';
-import { PauseMenu, type Settings } from '../ui/PauseMenu';
+import { PauseMenu, TEXT_SIZES, type Settings } from '../ui/PauseMenu';
 import type { Actor } from '../world/Actor';
 import { World } from '../world/World';
 import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade } from './Chapters';
 import { Clock } from './Clock';
+import { Gamepad } from './Gamepad';
 import { GameState, newGame, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
+import { SwordsPull } from './SwordsPull';
 
 const SETTINGS_KEY = 'twin-souls.settings';
+/** After this long away, Continue opens with the story so far. In milliseconds. */
+const RECAP_AFTER = 60 * 60 * 1000;
 
 export class Game {
   readonly engine: Engine;
@@ -69,7 +73,9 @@ export class Game {
   readonly story: StoryManager;
   readonly life: VillageLife;
   readonly mountainLife: MountainLife;
-  private readonly cloak: CloakColour;
+  private readonly wardrobe: Wardrobe;
+  private readonly pull = new SwordsPull(this);
+  private readonly gamepad = new Gamepad(this);
   readonly stage: CombatStage;
   readonly gathering: Gathering;
   readonly build: BuildManager;
@@ -83,7 +89,7 @@ export class Game {
   readonly menu: PauseMenu;
   /** Short films, such as the death of a boss. */
   readonly cinema: Cinema;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal' };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
@@ -107,7 +113,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cloak = new CloakColour(this.kael);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -175,7 +181,9 @@ export class Game {
   startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; }
   /** Chapter Two, with the Kael who finished Chapter One or with a ready-made one. Chapter One's own save stays as it is. */
   startChapterTwo(own: boolean): void { const old = this.saves.load(1); this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade()); this.save(); this.state.mode = 'explore'; }
-  continueGame(chapter: Chapter = this.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded'); }
+  continueGame(chapter: Chapter = this.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded');
+    if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
+  }
   toMenu(): void { this.begin(newGame()); this.state.mode = 'menu'; this.menu.main(); }
   get canSave(): boolean { return (this.state.mode === 'explore' || (this.state.mode === 'paused' && this.pausedFrom === 'explore')) && this.player.grounded; }
 
@@ -235,10 +243,13 @@ export class Game {
     // Settings saved before the new graphics hold the old default of medium. Move those to high, once.
     if (this.settings.look !== 2) { if (this.settings.quality === 'medium') this.settings.quality = 'high'; this.settings.look = 2; }
     if (!(this.settings.difficulty in DIFFICULTY)) this.settings.difficulty = 'normal';
+    if (!(this.settings.timingHelp in TIMING_HELP)) this.settings.timingHelp = 'off';
+    if (!TEXT_SIZES.some(([size]) => size === this.settings.textSize)) this.settings.textSize = 1;
     this.applySettings();
   }
   applySettings(): void {
-    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.player.sprintOn = s.sprint;
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake;
+    document.documentElement.style.setProperty('--text', String(s.textSize)); document.documentElement.classList.toggle('plain-text', s.plainText);
     if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }
@@ -270,6 +281,7 @@ export class Game {
   }
 
   update(dt: number): void {
+    this.gamepad.update(dt);
     const { state, player: p, input } = this, mode = state.mode;
     if (mode === 'paused') { this.input.takeLook(); this.input.endFrame(); return; }
     this.clock.advance(dt);
@@ -282,7 +294,7 @@ export class Game {
       this.mapUI.explore();
       this.story.update(dt); this.life.update(dt); this.mountainLife.update(dt);
       if (state.mode === 'explore') {
-        this.build.update();
+        this.build.update(); this.pull.update(dt);
         const story = this.story.nearest(), near = this.build.active ? null : story && !story.quiet ? story : this.gathering.nearest() ?? story; // The dog waits her turn
         this.hud.setPrompt(near?.prompt ?? null);
         if (near && input.wasPressed('interact')) near.use();
@@ -292,13 +304,13 @@ export class Game {
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cloak.show(this.state.data.equipment.cloak);
+    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.wardrobe.show(this.state.data.equipment);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
     this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter, this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

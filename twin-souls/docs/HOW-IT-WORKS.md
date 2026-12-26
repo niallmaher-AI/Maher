@@ -23,7 +23,7 @@ twin-souls/
 │   ├── story/       flags, consequences, conversations, quests, the trial
 │   ├── building/    placing pieces, the rules for them, and gathering materials
 │   ├── world/       terrain, buildings, tunnels, light, collision
-│   ├── audio/       sound effects and music
+│   ├── audio/       sound effects, music and background sounds
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
@@ -80,6 +80,7 @@ When a boss dies, a short film plays. It is not a video file: the game moves its
 | File | What it does |
 |---|---|
 | `src/cinema/films.ts` | The films, as lists: which shot, caption and event happens at which second. Change a scene here |
+| `src/cinema/bossDeaths.ts` | Which boss has which film |
 | `src/cinema/Film.ts` | What a film is made of. Places are measured from the dying one's feet, so a film works anywhere with about six metres clear around it |
 | `src/cinema/Cinema.ts` | Plays a film: camera, black bars, captions, the skip key, and handing control back |
 | `src/cinema/FilmSet.ts` | What a film can do: poses, cracks, a soul leaving, a sword left standing |
@@ -87,7 +88,7 @@ When a boss dies, a short film plays. It is not a video file: the game moves its
 
 Two rules keep films safe. A film can be skipped, so it never holds something the player must know. And its `end` step always runs, so the world is the same whether it was watched or skipped. The rubble and the sword stay until another game is loaded; they are not saved.
 
-To play one from the browser console, open the game with `?debug` in the address. To use one in the story: `await g.cinema.play({ film: FILMS.thrale, boss })`, then remove the boss's figure.
+To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
 
 ### Chapter Two is another place in the same world
 
@@ -163,7 +164,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
-| The tunes and their speed | `src/audio/Music.ts` |
+| The tunes, their speed and the background sounds of each chapter | `src/audio/scores/` (see [SOUND.md](SOUND.md)) |
 | Objectives | `src/data/quests.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |

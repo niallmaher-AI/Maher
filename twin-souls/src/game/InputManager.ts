@@ -19,6 +19,8 @@ export class InputManager {
   private wheel = 0;
   private turns = 0;
   private wheelRest = 0;
+  /** A controller's left stick, from -1 to 1: right, and forwards. Set by Gamepad.ts. */
+  stick = { x: 0, y: 0 };
   /** Called when the player leaves pointer lock with Esc. Browsers do not send the Esc key itself in that case. */
   onLockLost: () => void = () => {};
   /** Clicking the game world captures the mouse, but only while this returns true. */
@@ -66,6 +68,7 @@ export class InputManager {
 
   isHeld(action: Action): boolean { return [...this.held].some((c) => controls.matches(action, c)); }
   wasPressed(action: Action): boolean { return [...this.pressed].some((c) => controls.matches(action, c)); }
+  addLook(x: number, y: number): void { this.lookX += x; this.lookY += y; }
   takeLook(): { x: number; y: number } {
     const look = { x: this.lookX, y: this.lookY };
     this.lookX = this.lookY = 0;

@@ -17,28 +17,37 @@ class PersonModel implements CharacterModel {
   guard = false;
   climbing = false;
   private readonly body: TransformNode;
-  private readonly figure: Figure;
-  private readonly gear: Equipment;
-  private readonly cloak: Cloak | null = null;
+  private figure!: Figure;
+  private gear!: Equipment;
+  private cloak: Cloak | null = null;
   private armed = false;
   private stride = Math.random();
   private time = Math.random() * 10;
   private action: { def: Action; start: number } | null = null;
   /** The angles currently shown. They chase the wanted angles, which gives every change a soft blend. */
   private readonly shown: Record<string, number> = {};
-  private readonly leg: { hip: number; thigh: number; shin: number; ankle: number };
+  private leg!: { hip: number; thigh: number; shin: number; ankle: number };
 
-  constructor(scene: Scene, materials: Materials, private readonly look: Look, name: string) {
+  constructor(private readonly scene: Scene, private readonly materials: Materials, private look: Look, name: string) {
     this.root = new TransformNode(name, scene); this.body = new TransformNode(`${name}:body`, scene); this.body.parent = this.root;
     const scale = look.scale ?? 1; this.body.scaling.setAll(scale); this.height = 1.8 * scale;
-    this.figure = createFigure(scene, materials, look.model, this.body, look);
+    this.dress();
+    this.drawWeapons(look.weapon !== 'twin');
+    this.update(0.5);
+  }
+
+  /** Puts the body, clothes and weapons of the present look on the joints. */
+  private dress(): void {
+    const { scene, materials, look } = this; this.figure = createFigure(scene, materials, look.model, this.body, look);
     const j = this.figure.joints; this.leg = { hip: j.legL.position.y, thigh: -j.kneeL.position.y, shin: -j.footL.position.y, ankle: j.hips.position.y + j.legL.position.y + j.kneeL.position.y + j.footL.position.y };
     this.gear = equip(scene, materials, j, look);
     if (look.cloak) this.cloak = new Cloak(scene, materials, j.chest, look.cloak);
     if (look.stone) for (const m of this.root.getChildMeshes()) if (!m.name.startsWith('eyes')) m.material = statue(scene, materials);
     if (look.spirit) this.makeSpirit(scene, look.spirit);
-    this.drawWeapons(look.weapon !== 'twin');
-    this.update(0.5);
+  }
+  change(part: Partial<Look>): void {
+    this.cloak?.dispose(); this.cloak = null; this.figure.skeleton.dispose(); for (const n of this.body.getChildren()) n.dispose(false, false);
+    this.look = { ...this.look, ...part }; this.dress(); this.drawWeapons(this.armed); this.update(0);
   }
 
   /** Turns the body into light or shadow. */

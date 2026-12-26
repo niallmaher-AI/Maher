@@ -7,11 +7,11 @@ import type { Game } from '../game/Game';
 import type { Actor } from '../world/Actor';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 import { CombatManager } from './CombatManager';
-import { DIFFICULTY, TIMING, type Grade } from '../data/balance';
+import { TIMING, TIMING_TICKS, type Grade } from '../data/balance';
 import type { CombatEvent, Outcome } from './CombatTurn';
 import type { EncounterRule } from './EncounterRules';
 import { chooseGround, type Point } from './Staging';
-import { gradePress, type TimingResult } from './Timing';
+import { gradePress, timingWindow, type TimingResult } from './Timing';
 
 /** Seconds taken to step up to someone before striking. */
 const STEP = 0.2;
@@ -134,6 +134,10 @@ export class CombatStage {
       case 'energy': ui.setEnergy(e.energy); break;
       case 'meter': ui.setMeter(e.value); await clock.wait(0.25); break;
       case 'ward': this.wards[e.ward] = e.up; ui.setWards(this.wards); if (!e.up) { audio.play('shatter'); atmosphere.burst(actors[0].x, actors[0].y + 1.8, actors[0].z, e.ward === 'sun' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); g.camera.bump(0.15); } await clock.wait(0.35); break;
+      case 'interrupted': {
+        const a = actors[e.enemy], broken = e.how === 'broken'; ui.interrupted(e.enemy, e.how); this.float(a, a.model.height * 1.15, broken ? 'Broken' : 'Weakened', 'perfect timing');
+        audio.play(broken ? 'shatter' : 'parry'); if (broken) { a.model.clear(); a.model.play('hurt'); g.camera.bump(0.1); } await clock.wait(0.45); break;
+      }
       case 'enemyDown': actors[e.enemy].model.play('fall'); await clock.wait(0.8); break;
       case 'intents': kael.clear(); actors.forEach((a, i) => { if (combat.alive(i)) a.model.clear(); }); ui.intents(); break;
       case 'end': g.combatUI.ring.hide(); if (e.outcome === 'defeat') { kael.clear(); kael.play('fall'); await clock.wait(1.2); } break;
@@ -151,25 +155,34 @@ export class CombatStage {
    * player pressed the key. Only the first press counts, so pressing over and over does not work.
    */
   private async timed(kind: 'strike' | 'guard', where: () => { x: number; y: number }, lead: number, blowSeconds: number, blow: () => Promise<void>, onPress: () => void = () => {}): Promise<TimingResult> {
-    const { clock, combatUI: ui, settings } = this.game, lands = clock.now + lead, late = DIFFICULTY[settings.difficulty].good, place = where();
+    const { clock, combatUI: ui, settings, audio } = this.game;
+    if (settings.timingHelp === 'auto') { // Nothing to press, so there is no ring to wait for. Give the player a moment to see who is moving.
+      await clock.wait(0.2); if (kind === 'guard') onPress(); await blow(); return { grade: 'good', note: 'Good' };
+    }
+    const lands = clock.now + lead, allowed = timingWindow(settings.difficulty, settings.timingHelp), late = allowed.good, place = where();
+    const ticks = settings.timingSound ? TIMING_TICKS.filter((t) => t < lead) : [];
     let offset: number | null = null, finish = () => {};
     const pressed = new Promise<void>((r) => { finish = r; });
     ui.onPress = () => { offset = clock.now - lands; onPress(); finish(); };
-    const drawn = clock.tween(lead + late, () => { if (offset === null) ui.ring.show(place.x, place.y, lands - clock.now, settings.difficulty, kind, false); });
+    const drawn = clock.tween(lead + late, () => {
+      if (offset !== null) return;
+      const left = lands - clock.now; ui.ring.show(place.x, place.y, left, allowed, kind, false);
+      if (left <= ticks[0]) { ticks.shift(); audio.play('tick'); }
+    });
     await clock.wait(Math.max(0, lead - blowSeconds - 0.03)); // Each wait ends on the next frame, so start a little early.
     await blow();
     // The blow has landed. A press may still come slightly late, so wait for it, but no longer than the rules allow.
     await Promise.race([pressed, drawn]);
     ui.onPress = null; ui.ring.hide();
-    return gradePress(offset, settings.difficulty);
+    return gradePress(offset, settings.difficulty, settings.timingHelp);
   }
 
   /** Before the very first fight: what the ring means, and three goes at it that cannot hurt. */
   private async teach(): Promise<void> {
     const g = this.game, { state, clock, combatUI: ui, player: p } = g;
-    if (state.has('timing_taught')) return;
+    if (state.has('timing_taught') || g.settings.timingHelp === 'auto') return;
     state.set('timing_taught');
-    await g.dialogueUI.read('Timing your blows', 'Just before a blow lands, a white ring closes on a circle. Press {jump}, or click, as the two meet.\n\nOn your own attacks, good timing does more damage. On an enemy\'s attack, it blocks part of the blow, even if you did not choose Defend. Both fill your Spirit Energy much faster.\n\nOnly the first press counts, so wait for it. You can change how strict this is in Settings, under Difficulty.\n\nTry it three times now. Nothing can hurt you yet.');
+    await g.dialogueUI.read('Timing your blows', 'Just before a blow lands, a white ring closes on a circle. Press {jump}, or click, as the two meet.\n\nA soft tick counts you in: tick, tick, now. On your own attacks, good timing does more damage. On an enemy\'s attack, it blocks part of the blow, even if you did not choose Defend. Both fill your Spirit Energy much faster.\n\nOnly the first press counts, so wait for it. Settings can allow more time, or do the timing for you.\n\nTry it three times now. Nothing can hurt you yet.');
     for (let i = 1; i <= 3; i++) {
       ui.say(`Practice ${i} of 3`);
       const r = await this.timed('strike', () => this.screen(p.x + this.forward.x * 2, p.y + 1.2, p.z + this.forward.z * 2), TIMING.lead + 0.25, STEP + 0.32, async () => { await clock.wait(STEP); g.kael.play('attack'); g.audio.play('swing'); await clock.wait(0.32); });

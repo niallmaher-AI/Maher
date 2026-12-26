@@ -2,7 +2,7 @@
 import type { Game } from '../game/Game';
 import type { BuildTool } from '../building/BuildManager';
 import { PAGES, PIECES, type MaterialId } from '../data/buildables';
-import { el, keycap } from './dom';
+import { el, fixedKey, keycap } from './dom';
 
 /** Simple line drawings, on a 24 by 24 grid. */
 const ICONS: Record<BuildTool, string> = {
@@ -27,7 +27,7 @@ export class BuildUI {
   private page = -1;
 
   constructor(private readonly game: Game, layer: HTMLElement) {
-    this.root.append(this.status, this.tabs, this.bar, el('div', { class: 'build-help' }, this.stock, el('span', {}, el('kbd', { text: 'Click' }), 'or ', keycap('interact'), 'Use'), el('span', {}, keycap('buildTurn'), 'Turn'), el('span', {}, keycap('buildPage'), 'Other pieces'), el('span', {}, keycap('build'), 'Finish')));
+    this.root.append(this.status, this.tabs, this.bar, el('div', { class: 'build-help' }, this.stock, el('span', {}, fixedKey('Click'), el('span', { class: 'keys-only', text: 'or ' }), keycap('interact'), 'Use'), el('span', { class: 'pad-only' }, el('kbd', { text: 'LB RB' }), 'Choose'), el('span', {}, keycap('buildTurn'), 'Turn'), el('span', {}, keycap('buildPage'), 'Other pieces'), el('span', {}, keycap('build'), 'Finish')));
     layer.append(this.root);
   }
 
@@ -37,7 +37,7 @@ export class BuildUI {
     const quiet = (b: HTMLButtonElement) => { b.tabIndex = -1; b.addEventListener('mousedown', (e) => e.preventDefault()); return b; }; // A button must not keep the keyboard, or Space would press it instead of jumping.
     this.tabs.replaceChildren(...PAGES.map((p, i) => quiet(el('button', { class: i === page ? 'tab sel' : 'tab', text: p.name, onclick: () => { if (i !== build.page) build.turnPage(); } }))));
     const list = [...PAGES[page].pieces.map((id, i) => ({ tool: id as BuildTool, key: i + 1, name: PIECES[id].name, cost: price(PIECES[id].cost) })), { tool: 'remove' as const, key: 0, name: 'Take down', cost: 'returns all' }];
-    this.bar.replaceChildren(...list.map((s) => { const b = quiet(el('button', { class: 'slot', onclick: () => build.choose(s.tool) }, el('kbd', { text: String(s.key) }), icon(s.tool), el('span', { text: s.name }), el('small', { text: s.cost }))); this.slots.set(s.tool, b); return b; }));
+    this.bar.replaceChildren(...list.map((s) => { const b = quiet(el('button', { class: 'slot', onclick: () => build.choose(s.tool) }, fixedKey(String(s.key)), icon(s.tool), el('span', { text: s.name }), el('small', { text: s.cost }))); this.slots.set(s.tool, b); return b; }));
   }
 
   update(): void {

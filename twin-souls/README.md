@@ -138,7 +138,7 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 - Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
 - Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, in Chapter Two only, kept in the saved game.
-- Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
+- Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
 ## What is a placeholder or unfinished
 
@@ -148,7 +148,7 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 | **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
-| **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
+| **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass and the scout Wick were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | The pass and the outer gate only. The inner door stays shut. Rocks, trees and the fortress wall are simple shapes. The cold is scenery and does no harm |

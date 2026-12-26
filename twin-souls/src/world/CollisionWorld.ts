@@ -113,7 +113,7 @@ export class CollisionWorld {
     for (const b of this.near(x, z)) {
       if (!b.enabled || b.cameraOnly || b.top > reach || b.top <= best || skip?.(b)) continue;
       const dx = x - b.x, dz = z - b.z;
-      if (Math.abs(dx * b.cos - dz * b.sin) < b.halfX && Math.abs(dx * b.sin + dz * b.cos) < b.halfZ) best = b.top;
+      if (Math.abs(dx * b.cos - dz * b.sin) <= b.halfX && Math.abs(dx * b.sin + dz * b.cos) <= b.halfZ) best = b.top;
     }
     return best;
   }
