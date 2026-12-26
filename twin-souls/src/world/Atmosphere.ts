@@ -135,6 +135,12 @@ export class Atmosphere {
     return { light: lit ? this.addLight(x, y + 0.35, z, new Color3(1, 0.55, 0.24), 7 * Math.min(1.6, 0.7 + size * 0.7), 9 + size * 3) : null, mesh: node };
   }
 
+  removeFlame(f: { light: LightSource | null; mesh: InstancedMesh }): void {
+    const i = this.flames.findIndex((x) => x.node === f.mesh); if (i >= 0) this.flames.splice(i, 1);
+    const k = f.light ? this.sources.indexOf(f.light) : -1; if (k >= 0) this.sources.splice(k, 1);
+    f.mesh.dispose();
+  }
+
   private puff: DynamicTexture | null = null;
   private puffTexture(): DynamicTexture {
     if (this.puff) return this.puff;

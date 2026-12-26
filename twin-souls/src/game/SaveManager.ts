@@ -41,6 +41,8 @@ export function parseSave(raw: string): SaveData | null {
     if (parsed?.version !== 1 || !parsed.player || !parsed.stats) return null;
     if (![parsed.player.x, parsed.player.y, parsed.player.z, parsed.stats.health].every(Number.isFinite)) return null;
     const fresh = newGame();
-    return { ...fresh, ...parsed, stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
+    // Saves from before building was added have neither list.
+    const built = Array.isArray(parsed.built) ? parsed.built.filter(Array.isArray) : [], gathered = Array.isArray(parsed.gathered) ? parsed.gathered : [];
+    return { ...fresh, ...parsed, built, gathered, stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
   } catch { return null; }
 }

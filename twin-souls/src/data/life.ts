@@ -12,6 +12,9 @@ export const ROUTINES: Record<string, { if?: Condition[]; spots: Spot[] }[]> = {
   hesper: [{ if: [{ flag: 'chapter_complete' }], spots: [] }, { spots: [[-56, 45.6], [-55, 48.2], [-57, 45.4]] }],
 };
 
+/** Places where someone starts out or ends up, apart from their walks: Tam's hiding place and Hesper's stone. */
+const HOMES: Spot[] = [[-47.2, -3.2], [-56, 45.6]];
+
 /** Said aloud as Kael passes. Each line is used once, in order, when its conditions are met. */
 export interface Bark { who: string; if?: Condition[]; text: string }
 export const BARKS: Bark[] = [
@@ -56,3 +59,6 @@ export const ANIMALS = {
   crows: [[3.5, -20], [-6.5, 4], [18, 52], [-24, 15], [2, 34], [36, 8], [-50, 14]] as Spot[],
   deer: [[-70, -26], [-72, -24], [74, 24]] as Spot[],
 };
+
+/** Every spot that people and animals here depend on. Nothing can be built on them, and no heap of materials is left there. */
+export const LIFE_CLEAR: Spot[] = [...HOMES, ...Object.values(ROUTINES).flatMap((sets) => sets.flatMap((r) => r.spots)), ANIMALS.dog, ANIMALS.ewe.caught, ANIMALS.ewe.home];

@@ -5,6 +5,7 @@
 import { PATROLS, type PatrolDef } from '../data/enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
+import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { createCharacter, type LookId } from '../player/HumanoidModel';
@@ -14,8 +15,6 @@ import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 
 interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean }
-/** The way Corin leads Kael: down from the chapel road, across the square, into the tavern. */
-const CORIN_ROUTE: [number, number][] = [[-3, 19], [-11, 9.5], [-16.5, 4], [-20.5, 4], [-25.6, 2.6]];
 const OBELISK_SECONDS = 22;
 /** Where Tam stays once he is safe: x, y, z and the way he faces. */
 const TAM_SAFE = [43.2, 0, 14.6, Math.PI] as const;
@@ -77,6 +76,9 @@ export class StoryManager {
   }
 
   // --- Every frame ---------------------------------------------------------
+
+  /** Everyone who is somewhere in the world, so that nothing is built on top of them. */
+  actors(): Actor[] { return [...this.people.map((p) => p.actor), ...this.patrols.flatMap((p) => p.actors), ...(this.corin ? [this.corin] : [])]; }
 
   /** Models keep breathing in every mode. */
   animate(dt: number): void {
@@ -177,17 +179,17 @@ export class StoryManager {
   // --- Things Kael can use --------------------------------------------------
 
   /** The best thing within reach, preferring what is closest and in front. */
-  nearest(): { prompt: string; use: () => void } | null {
-    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void } | null = null;
-    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void) => {
+  nearest(): { prompt: string; use: () => void; quiet?: boolean } | null {
+    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void; quiet: boolean } | null = null;
+    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false) => {
       const d = Math.hypot(x - p.x, z - p.z); if (d > radius || Math.abs(y - p.y) > 2) return;
       const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6;
-      if (!best || score < best.score) best = { score, prompt, use };
+      if (!best || score < best.score) best = { score, prompt, use, quiet };
     };
     for (const i of INTERACTIONS) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
-    for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use);
+    for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;
   }
   available(i: InteractionDef): boolean { return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }

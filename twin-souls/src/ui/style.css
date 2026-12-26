@@ -68,3 +68,12 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; } .float { animation-duration: 1.4s !important; } }
 
 .talk-nav { display: flex; gap: .6em; justify-content: flex-end; margin-top: .6em; font-size: .85em; min-height: 2em; } .talk-nav button { padding: .2em .7em; } .dialogue.old p { color: var(--dim); }
+
+/* Building */
+.build { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: none; width: max-content; max-width: 96vw; } .build.on { display: block; }
+.slots { display: flex; gap: 6px; justify-content: center; } .slot { position: relative; width: 92px; padding: 6px 4px; display: grid; justify-items: center; text-align: center; background: var(--panel); line-height: 1.15; font-size: .8em; align-content: start; } .slot kbd { position: absolute; left: 4px; top: 4px; margin: 0; padding: 0 .35em; }
+.slot svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; margin-left: 14px; } .slot small { color: var(--dim); } .slot.poor { color: var(--dim); } .slot.poor small { color: #ff9a6b; } .slot.sel { border-color: var(--gold); background: rgba(84, 62, 38, .95); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.build-help { display: flex; gap: 1.6em; justify-content: center; margin-top: 8px; font-size: .85em; text-shadow: 0 1px 4px #000; } .stock { white-space: pre; color: var(--gold); }
+.build-status { width: max-content; margin: 0 auto 10px; padding: .25em .9em; background: var(--panel); border: 1px solid var(--line); visibility: hidden; } .build-status.on { visibility: visible; }
+.building .vitals { bottom: auto; top: 26px; } .building .notices { top: 150px; } .building .keys, .building .prompt { display: none; } .building .thought { bottom: 250px; }
+@media (max-width: 1050px) { .slot { width: 72px; font-size: .7em; } }

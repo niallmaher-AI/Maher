@@ -45,6 +45,11 @@ export const ROADS: [number, number, number, number, number][] = [
 export const TAVERN_HATCH = { minX: -30.2, maxX: -27.8, minZ: 0, maxZ: 5.5 };
 export const CHAPEL_STAIR = { minX: -1.2, maxX: 1.2, minZ: 47, maxZ: 52.5 };
 
+/** The way Corin leads Kael: down from the chapel road, across the square, into the tavern. */
+export const CORIN_ROUTE: [number, number][] = [[-3, 19], [-11, 9.5], [-16.5, 4], [-20.5, 4], [-25.6, 2.6]];
+/** Where people stand or arrive during the story. Nothing can be built here. */
+export const KEEP_CLEAR: [x: number, z: number][] = [[0, 28.5], [0, 22], [42.3, 19.2], [11.1, -42.7], [-41, -19.4], [2.9, 3], [1.6, 4], [0, -4.5], [0, -78]];
+
 export const STANDING_STONES = { x: -58, z: 48 };
 export const HUNTERS_CAMP = { x: 66, z: -36 };
 export const VILLAGE_RADIUS = 92;

@@ -6,7 +6,7 @@ export interface ItemDef {
   id: string;
   name: string;
   description: string;
-  kind: 'weapon' | 'armour' | 'consumable' | 'tool' | 'document' | 'treasure' | 'keepsake';
+  kind: 'weapon' | 'armour' | 'consumable' | 'tool' | 'document' | 'treasure' | 'keepsake' | 'material';
   /** Where it can be worn. A weapon listed for both hands can fill either. */
   slots?: EquipSlot[];
   /** Bonuses that apply while equipped. */
@@ -33,7 +33,11 @@ const list: ItemDef[] = [
   { id: 'ration', name: 'Food Ration', kind: 'consumable', heal: 15,
     description: 'Hard bread and salt pork. Restores 15 health. There is no time to eat in a fight.' },
   { id: 'rope', name: 'Rope', kind: 'tool', description: 'Fifteen metres of tarred hemp. Enough to reach the bottom of a well.' },
-  { id: 'tools', name: 'Basic Tools', kind: 'tool', description: 'A pry bar, a hammer, a whetstone and a handful of nails.' },
+  { id: 'tools', name: 'Basic Tools', kind: 'tool', description: 'A hatchet, a pry bar, a hammer, a whetstone and a handful of nails.' },
+
+  // --- Building materials (see data/buildables.ts) --------------------------
+  { id: 'timber', name: 'Timber', kind: 'material', description: 'Sound wood, from felled trees and what the fire left behind. Used for building ({build}).' },
+  { id: 'stone', name: 'Stone', kind: 'material', description: 'Squared blocks from fallen walls. Used for building ({build}).' },
 
   // --- The Twin Souls -----------------------------------------------------
   { id: 'umbra', name: 'Umbra, the Sword of Shadow', kind: 'weapon', slots: ['mainHand'], attack: 5,

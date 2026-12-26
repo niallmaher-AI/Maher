@@ -21,8 +21,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 60 fast tests of the rules, the timing, the collision and the story data |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, and once for the side stories. Add `-- saved`, `-- defeated` or `-- side` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 73 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, and once to gather materials and build a house. Add `-- saved`, `-- defeated`, `-- side` or `-- building` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -35,6 +35,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Space | Jump. In a fight, time a hit or a block. Clicking works too |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| B | Start or finish building |
 | I / M / Esc | Inventory / map / pause |
 | Backspace / X | In a conversation: read earlier lines again / skip to the next choice or the end |
 | 1 to 9, Tab | Choose in fights and conversations / change target |
@@ -52,6 +53,19 @@ A white ring closes on a circle just before a blow lands. Press Space, or click,
 | **Missed, or not pressed** | Normal damage, a little Spirit Energy | Full damage. Defend still stops 65% of it, and gives a little energy |
 
 The first fight begins with three practice rings. **Story**, **Normal** and **Hard** change how exact the press must be and how hard enemies hit. Choose when a new game starts, and change it at any time in Settings.
+
+## Building
+
+1. **Gather.** Walk up to a heap of timber or stone near a ruined house, or to any tree in or near the village, and press E. A tree takes three blows.
+2. **Press B.** Choose a piece with 1 to 9. A see-through copy shows where it will go: gold means it fits, red means it does not, and the reason is shown.
+3. **Look where you want it and click,** or press E. T or the mouse wheel turns it.
+4. **Press 0 to take pieces down.** All the materials come back.
+
+Pieces snap to a grid of 2 metre squares and can be up to four storeys high. Upper floors and roofs need walls beneath them. Prices and gathering amounts are in `src/data/buildables.ts`.
+
+Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
+
+![A house built in Harrowmere](docs/images/building.jpg)
 
 ## What happens in the chapter
 
@@ -84,6 +98,7 @@ None of this is needed to finish. The inventory lists side stories once they hav
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
 - Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
+- Building: nine kinds of piece, made from timber and stone gathered in the village, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished
@@ -98,6 +113,7 @@ None of this is needed to finish. The inventory lists side stories once they hav
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble and the names on the graves were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Saves** | One slot, kept in this browser only |
 | **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
+| **What building is for** | In this chapter, only itself. Chapter Two is planned to use it first for reaching hidden places (bridges, ladders, ramps), then for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, enemies ignore buildings, and pieces stand only on the level ground of the village. Heaps and trees do not grow back |
 | **Gamepad and touch** | Not supported |
 
 There are no third-party art or sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.

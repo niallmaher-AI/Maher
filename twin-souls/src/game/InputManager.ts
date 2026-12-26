@@ -14,6 +14,11 @@ export class InputManager {
   private lookY = 0;
   private dragging = false;
   private releasing = false;
+  private clicked = false;
+  private pressedAt: { x: number; y: number } | null = null;
+  private wheel = 0;
+  private turns = 0;
+  private wheelRest = 0;
   /** Called when the player leaves pointer lock with Esc. Browsers do not send the Esc key itself in that case. */
   onLockLost: () => void = () => {};
   /** Clicking the game world captures the mouse, but only while this returns true. */
@@ -28,7 +33,13 @@ export class InputManager {
     });
     window.addEventListener('keyup', (e) => this.held.delete(e.code));
     window.addEventListener('blur', () => { this.held.clear(); this.dragging = false; });
-    canvas.addEventListener('mousedown', (e) => { if (e.button !== 0) return; this.dragging = true; if (this.wantsLock()) this.lock(); });
+    canvas.addEventListener('mousedown', (e) => { if (e.button !== 0) return; this.dragging = true;
+      // A click counts at once while the mouse is captured. Otherwise wait for the release, to tell a click from a drag.
+      if (this.locked) this.clicked = true; else { this.pressedAt = { x: e.clientX, y: e.clientY }; if (this.wantsLock()) this.lock(); }
+    });
+    window.addEventListener('mouseup', (e) => { const at = this.pressedAt; this.pressedAt = null; if (at && e.button === 0 && !this.locked && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 5) this.clicked = true; });
+    // One step for each notch. A trackpad sends many small movements, so those are added up and then ignored for a moment.
+    canvas.addEventListener('wheel', (e) => { if (e.timeStamp < this.wheelRest) return; this.wheel += e.deltaY; if (Math.abs(this.wheel) >= 60) { this.turns += Math.sign(this.wheel); this.wheel = 0; this.wheelRest = e.timeStamp + 250; } }, { passive: true });
     // The middle and right buttons can be chosen as controls. They are passed on as if they were keys.
     const asKey = (type: 'keydown' | 'keyup') => (e: MouseEvent) => {
       const code = `Mouse${e.button}`; if (e.button === 0 || !controls.used(code)) return;
@@ -60,6 +71,12 @@ export class InputManager {
     this.lookX = this.lookY = 0;
     return look;
   }
+  /** The number key pressed this frame, from 0 to 9, or null. */
+  digit(): number | null { for (const c of this.pressed) { const m = /^(?:Digit|Numpad)(\d)$/.exec(c); if (m) return Number(m[1]); } return null; }
+  /** Was the game itself clicked? */
+  takeClick(): boolean { const c = this.clicked; this.clicked = false; return c; }
+  /** Notches turned on the mouse wheel. */
+  takeWheel(): number { const t = this.turns; this.turns = 0; return t; }
   /** Call at the end of every frame. */
-  endFrame(): void { this.pressed.clear(); }
+  endFrame(): void { this.pressed.clear(); this.clicked = false; this.turns = 0; }
 }

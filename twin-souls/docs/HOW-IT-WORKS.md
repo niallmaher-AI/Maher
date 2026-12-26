@@ -21,6 +21,7 @@ twin-souls/
 │   ├── magic/       Spirit Energy, Solara, Umbra, and which abilities are unlocked
 │   ├── inventory/   what Kael carries and wears
 │   ├── story/       flags, consequences, conversations, quests, the trial
+│   ├── building/    placing pieces, the rules for them, and gathering materials
 │   ├── world/       terrain, buildings, tunnels, light, collision
 │   ├── audio/       sound effects and music
 │   └── ui/          everything drawn over the 3D picture
@@ -78,6 +79,14 @@ A detailed building is expensive to test for contact. The game uses invisible bo
 
 Asking the graphics card to draw is slow each time, whatever the size of the object. `MeshBatch.ts` joins everything in a building that shares a material into one object, so that a wall of a hundred stones is a single request.
 
+### Building has rules, and a picture of the rules
+
+`BuildPlan.ts` knows what stands where and what holds it up. It contains no 3D, so it can be tested in milliseconds. `BuildManager.ts` shows the plan: the see-through preview, the finished pieces and their collision.
+
+Pieces snap to a **grid**, which turns a hard question ("do these walls meet?") into an easy one ("is this square taken?"). To choose a spot, the game lists every free position within reach and takes the one closest to where the player is looking.
+
+Finished pieces are joined into one object for each 12 metre square, for the reason given above. Placing a wall redraws only the squares it touches. The save stores five small values for each piece, never the shapes.
+
 ### Code asks about actions, not keys
 
 The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` alone knows which key means sprint. That is why the player can change every key without any other file changing.
@@ -98,6 +107,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Things to find, and thoughts on entering a place | `src/data/interactions.ts` |
 | Hidden places and side stories | `src/data/finds.ts`, `src/data/sideDialogue.ts` and `SIDE_STORIES` in `src/data/quests.ts` |
 | Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
+| What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
@@ -111,4 +121,4 @@ Open http://localhost:5173/?debug, press F12 and choose Console. Try `game.state
 
 ## Automated tests
 
-`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it three times: saving Corin, cutting him down, and doing the side stories. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.
+`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it four times: saving Corin, cutting him down, doing the side stories, and gathering materials to build a house. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.
