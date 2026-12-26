@@ -43,8 +43,8 @@ export class PlayerController {
   update(dt: number, cameraYaw: number, canDash: boolean): void {
     // 1. What does the player want? Directions are relative to the camera.
     const i = this.input;
-    let ahead = (i.isHeld('forward') ? 1 : 0) - (i.isHeld('back') ? 1 : 0);
-    let side = (i.isHeld('right') ? 1 : 0) - (i.isHeld('left') ? 1 : 0);
+    let ahead = (i.isHeld('forward') ? 1 : 0) - (i.isHeld('back') ? 1 : 0) + i.stick.y;
+    let side = (i.isHeld('right') ? 1 : 0) - (i.isHeld('left') ? 1 : 0) + i.stick.x;
     const length = Math.hypot(ahead, side);
     if (length > 1) { ahead /= length; side /= length; } // Diagonals must not be faster.
     const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);

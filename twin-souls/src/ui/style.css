@@ -21,7 +21,9 @@ p { margin: 0; }
 .vitals { position: absolute; left: 28px; bottom: 26px; width: calc(270px * var(--text)); } .vitals-name { display: flex; justify-content: space-between; font-family: var(--head); text-shadow: 0 1px 4px #000; } .level { font-size: .78em; color: var(--gold); align-self: end; }
 .xp { height: 3px; background: rgba(0, 0, 0, .5); } .xp i { display: block; height: 100%; background: var(--gold); }
 .objective { position: absolute; right: 28px; top: 26px; width: calc(300px * var(--text)); text-align: right; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, .7); } .objective h2 { font-size: .8em; color: var(--gold); } .objective.fresh { animation: arrive 1.2s; }
-.compass { position: absolute; top: 24px; left: 50%; width: min(400px, 34vw); height: 28px; transform: translateX(-50%); border-bottom: 1px solid var(--line); } .strip span, .marker { position: absolute; transform: translateX(-50%); } .strip span { font: 600 17px var(--head); text-shadow: 0 1px 4px #000; } .strip .minor { font-size: 12px; top: 4px; color: var(--dim); } .marker { bottom: -7px; width: 12px; height: 12px; background: var(--gold); rotate: 45deg; translate: 0 0; box-shadow: 0 0 8px #000; }
+.compass { position: absolute; top: 24px; left: 50%; width: min(400px, 34vw); height: 28px; transform: translateX(-50%); border-bottom: 1px solid var(--line); } .strip span, .marker { position: absolute; transform: translateX(-50%); } .strip span { font: 600 17px var(--head); text-shadow: 0 1px 4px #000; } .strip .minor { font-size: 12px; top: 4px; color: var(--dim); } .marker { bottom: -17px; width: 26px; height: 26px; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px rgba(0, 0, 0, .8)); }
+/* The yellow star: where the story goes next. At the end of the compass it means "turn this way". */
+.marker::before { content: ''; position: absolute; inset: 0; background: #ffd92e; clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 80% 92%, 50% 71%, 20% 92%, 31% 57%, 2% 35%, 38% 35%); }
 .keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 1.1em; font-size: .85em; text-shadow: 0 1px 4px #000; }
 .keys { align-items: center; }
 .sprint { padding: .25em .7em; }
@@ -80,3 +82,7 @@ p { margin: 0; }
 .build-status { width: max-content; margin: 0 auto 10px; padding: .25em .9em; background: var(--panel); border: 1px solid var(--line); visibility: hidden; } .build-status.on { visibility: visible; }
 .building .vitals { bottom: auto; top: 26px; } .building .notices { top: 150px; } .building .keys, .building .prompt { display: none; } .building .thought { bottom: 250px; }
 @media (max-width: 1050px) { .slot { width: 72px; font-size: .7em; } }
+
+/* While a controller is in use: no mouse pointer, no number keys, and a clear outline round the chosen button. */
+.pad, .pad * { cursor: none !important; } .pad .keys-only { display: none; } .pad-only { display: none !important; } .pad .pad-only { display: inline !important; }
+.pad button:focus, .pad select:focus, .pad input:focus { outline: 2px solid var(--gold); outline-offset: 2px; background: rgba(84, 62, 38, .92); }

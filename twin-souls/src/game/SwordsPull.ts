@@ -35,7 +35,7 @@ export class SwordsPull {
     const { x, y, z } = p, way = Math.max(across, 0.01);
     for (let i = 1; i <= SPARKS && g.state.mode === 'explore'; i++) {
       const d = Math.min(across, i * SPACING), aside = APART * (1 - i / SPARKS), fx = dx / way, fz = dz / way;
-      for (const [side, colour] of [[1, SOLARA_COLOUR], [-1, UMBRA_COLOUR]] as const) g.world.atmosphere.burst(x + fx * d + fz * aside * side, y + 1.2, z + fz * d - fx * aside * side, colour, 22, true);
+      for (const [side, colour] of [[1, SOLARA_COLOUR], [-1, UMBRA_COLOUR]] as const) g.world.atmosphere.burst(x + fx * d + fz * aside * side, y + 1.2, z + fz * d - fx * aside * side, colour, 22, true, 1.8);
       await g.clock.wait(0.12);
     }
   }

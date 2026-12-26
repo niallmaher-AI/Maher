@@ -41,6 +41,7 @@ import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade } from './Chapters';
 import { Clock } from './Clock';
+import { Gamepad } from './Gamepad';
 import { GameState, newGame, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
@@ -73,6 +74,7 @@ export class Game {
   readonly mountainLife: MountainLife;
   private readonly cloak: CloakColour;
   private readonly pull = new SwordsPull(this);
+  private readonly gamepad = new Gamepad(this);
   readonly stage: CombatStage;
   readonly gathering: Gathering;
   readonly build: BuildManager;
@@ -276,6 +278,7 @@ export class Game {
   }
 
   update(dt: number): void {
+    this.gamepad.update(dt);
     const { state, player: p, input } = this, mode = state.mode;
     if (mode === 'paused') { this.input.takeLook(); this.input.endFrame(); return; }
     this.clock.advance(dt);

@@ -16,7 +16,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
 }
 /** A drawn key that always shows the player's current choice for an action. */
 export function keycap(action: Action): HTMLElement { const k = el('kbd', { text: controls.label(action) }); k.dataset.key = action; return k; }
-controls.onChange = () => document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach((k) => { k.textContent = controls.label(k.dataset.key as Action); });
+/** The same, but always the key, even while a controller is in use. */
+export function keyName(action: Action): HTMLElement { const k = el('kbd', { text: controls.keyLabel(action) }); k.dataset.keyboard = action; return k; }
+const padTexts = new Map<HTMLElement, () => string>();
+/** A key that is not an action, such as Esc or a mouse button, with what to show instead while a controller is in use. */
+export function fixedKey(text: string, onPad?: () => string): HTMLElement { const k = el('kbd', { class: onPad ? '' : 'keys-only', text }); if (onPad) { k.dataset.text = text; padTexts.set(k, onPad); if (controls.pad) k.textContent = onPad(); } return k; }
+controls.onChange = () => { padTexts.forEach((text, k) => { k.textContent = controls.pad ? text() : k.dataset.text!; }); document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach((k) => { k.textContent = controls.label(k.dataset.key as Action); });
+  document.querySelectorAll<HTMLElement>('kbd[data-keyboard]').forEach((k) => { k.textContent = controls.keyLabel(k.dataset.keyboard as Action); }); };
 
 /** A labelled bar. set(value, max) updates it. */
 export function bar(kind: string, label: string): { root: HTMLElement; set: (value: number, max: number) => void } {

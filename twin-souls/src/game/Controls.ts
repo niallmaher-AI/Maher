@@ -33,8 +33,25 @@ const STORAGE = 'twin-souls.controls';
 /** Left and right Shift count as the same key. */
 export const normalCode = (code: string): string => (code === 'ShiftLeft' || code === 'ShiftRight' ? 'Shift' : code);
 
+/** The makers print different names on the same buttons. */
+export type PadFamily = 'xbox' | 'playstation' | 'nintendo';
+/** The browser gives a controller's name and its maker's number. */
+export const padFamily = (id: string): PadFamily => (/054c|dualse|dualsh|playstation/i.test(id) ? 'playstation' : /057e|nintendo|pro controller|joy-con/i.test(id) ? 'nintendo' : 'xbox');
+/** What each action is called on a controller. The buttons themselves are read in Gamepad.ts, and cannot be changed yet. */
+const PAD: Record<PadFamily, { a: string; b: string; x: string; y: string; l: string; r: string; l2: string; r2: string; view: string; start: string }> = {
+  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', l: 'LB', r: 'RB', l2: 'LT', r2: 'RT', view: 'View', start: 'Menu' },
+  playstation: { a: 'Cross', b: 'Circle', x: 'Square', y: 'Triangle', l: 'L1', r: 'R1', l2: 'L2', r2: 'R2', view: 'Create', start: 'Options' },
+  nintendo: { a: 'B', b: 'A', x: 'Y', y: 'X', l: 'L', r: 'R', l2: 'ZL', r2: 'ZR', view: '-', start: '+' },
+};
+const ON_PAD: Record<Action, keyof (typeof PAD)['xbox'] | { text: string }> = {
+  forward: { text: 'Left stick' }, back: { text: 'Left stick' }, left: { text: 'Left stick' }, right: { text: 'Left stick' }, sprint: { text: 'Press left stick' }, sprintToggle: { text: 'Press left stick' },
+  jump: 'a', dash: 'b', interact: 'x', listen: 'y', target: 'r', inventory: { text: 'Pad up' }, build: { text: 'Pad down' }, map: 'view', talkBack: 'b', talkSkip: 'y', buildTurn: 'r2', buildPage: 'l2',
+};
+
 export class Controls {
   private bindings = {} as Record<Action, Binding>;
+  /** The kind of controller in use, or null while the player uses the keyboard and mouse. */
+  pad: PadFamily | null = null;
   /** Called after any change, so that keys shown on screen can be redrawn. */
   onChange: () => void = () => {};
 
@@ -54,7 +71,13 @@ export class Controls {
   }
   private setDefaults(): void { for (const a of ACTIONS) this.bindings[a.id] = { code: a.code, label: a.label }; }
 
-  label(action: Action): string { return this.bindings[action].label; }
+  usePad(family: PadFamily | null): void { this.pad = family; this.onChange(); }
+  /** What to show the player for an action: a key, or a button while a controller is in use. */
+  label(action: Action): string { return this.pad ? this.padLabel(action, this.pad) : this.keyLabel(action); }
+  keyLabel(action: Action): string { return this.bindings[action].label; }
+  padLabel(action: Action | 'start', family: PadFamily = this.pad ?? 'xbox'): string { const on = action === 'start' ? 'start' : ON_PAD[action]; return typeof on === 'string' ? PAD[family][on] : on.text; }
+  /** The key itself, in the browser's words. */
+  code(action: Action): string { return this.bindings[action].code; }
   /** Does this key perform this action? */
   matches(action: Action, code: string): boolean {
     const c = normalCode(code);

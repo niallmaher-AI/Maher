@@ -9,7 +9,7 @@ import type { SaveData } from '../game/GameState';
 import { storySoFar } from '../story/Recap';
 import type { Quality } from '../world/Atmosphere';
 import { ACTIONS, controls, type Action } from '../game/Controls';
-import { el, keycap } from './dom';
+import { el, keyName } from './dom';
 
 export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty;
   timingHelp: TimingHelp; /** Ticks that count in to each blow. */ timingSound: boolean;
@@ -112,7 +112,7 @@ export class PauseMenu {
     for (const [v, name] of TEXT_SIZES) { const o = el('option', { text: name }); o.value = String(v); o.selected = s.textSize === v; size.append(o); }
     size.addEventListener('change', () => { s.textSize = Number(size.value); this.game.applySettings(); });
     this.show('pause', el('h1', { text: 'Reading and comfort' }), el('label', {}, el('span', { text: 'Text size' }), size), this.tick('Plain lettering', s.plainText, (v) => { s.plainText = v; }),
-      this.tick('Camera shake', s.shake, (v) => { s.shake = v; }), this.tick('Show the objective on the compass', s.marker, (v) => { s.marker = v; }),
+      this.tick('Camera shake', s.shake, (v) => { s.shake = v; }), this.tick('Show the next story place on the compass, as a yellow star', s.marker, (v) => { s.marker = v; }),
       el('p', { class: 'sub about', text: controls.fill('Without it, press {listen} and the swords will pull towards the objective.') }), this.item('Back', back));
   }
   /** Every action with its key. Choosing one waits for the next key or mouse button and gives it that job. */
@@ -133,16 +133,20 @@ export class PauseMenu {
       stop = () => {
         stop = () => {};
         window.removeEventListener('keydown', onKey, true); window.removeEventListener('mousedown', onMouse, true); setTimeout(() => window.removeEventListener('contextmenu', noMenu, true), 300);
-        button.classList.remove('waiting'); button.replaceChildren(keycap(action));
+        button.classList.remove('waiting'); button.replaceChildren(keyName(action));
       };
     };
     for (const a of ACTIONS) {
-      const button = el('button', { aria: `Change the key for: ${a.name}` }, keycap(a.id)); button.dataset.bind = a.id;
+      const button = el('button', { aria: `Change the key for: ${a.name}` }, keyName(a.id)); button.dataset.bind = a.id;
       button.addEventListener('click', () => { if (!button.classList.contains('waiting')) listen(a.id, button); });
       list.append(el('dt', { text: a.name }), el('dd', {}, button));
     }
     for (const [k, t] of [['Mouse', 'Look (click the game first, or drag)'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights, or a piece to build'], ['Click', 'Building: place or take down (or use the Interact key)'], ['Wheel', 'Building: turn the piece']]) list.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
-    this.show('pause wide', el('h1', { text: 'Controls' }), status, list, this.item('Restore the original controls', () => { stop(); controls.reset(); status.textContent = 'The original controls are back.'; }), this.item('Back', () => { stop(); back(); }));
+    const pad = el('dl', { class: 'controls' }), onPad: [string, string][] = [['Left stick', 'Walk, and move about in menus'], ['Right stick', 'Look, and scroll long pages'], ['Press left stick', 'Sprint on or off'],
+      [controls.padLabel('jump'), 'Jump, choose, and time a hit or block'], [controls.padLabel('interact'), 'Interact, continue, place a piece'], [controls.padLabel('dash'), 'Dash, go back, finish building'], [controls.padLabel('listen'), 'Listen to the swords, skip in a conversation, take down'],
+      [controls.padLabel('target'), 'Change target, or the next piece to build'], [controls.padLabel('buildTurn'), 'Building: turn the piece'], [controls.padLabel('buildPage'), 'Building: show other pieces'], ['Pad up', 'Inventory'], ['Pad down', 'Start or finish building'], [controls.padLabel('map'), 'Map'], [controls.padLabel('start'), 'Pause']];
+    for (const [k, t] of onPad) pad.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
+    this.show('pause wide', el('h1', { text: 'Controls' }), status, list, el('h2', { text: 'With a controller' }), el('p', { class: 'sub about', text: 'Connect it by cable or Bluetooth, then press any button. These buttons cannot be changed yet.' }), pad, this.item('Restore the original controls', () => { stop(); controls.reset(); status.textContent = 'The original controls are back.'; }), this.item('Back', () => { stop(); back(); }));
   }
 
   /** Kael has lost a fight. A story fight has to be won, so it cannot be left. */

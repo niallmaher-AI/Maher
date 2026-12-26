@@ -5,6 +5,8 @@ import { gradePress, timingWindow } from '../../src/combat/Timing';
 import { TIMING, TIMING_TICKS, type Difficulty, type Grade } from '../../src/data/balance';
 import { ENEMIES } from '../../src/data/enemies';
 import { RECAP } from '../../src/data/recap';
+import { Controls, padFamily } from '../../src/game/Controls';
+import { nextSpot, stick } from '../../src/game/Gamepad';
 import { GameState, newGame } from '../../src/game/GameState';
 import { parseBackup } from '../../src/game/SaveManager';
 import { pullText } from '../../src/game/SwordsPull';
@@ -74,4 +76,23 @@ describe('backups', () => {
 
 describe('the pull of the swords', () => {
   it('says how far, and whether up or down', () => { expect(pullText(3, 0)).toMatch(/right here/); expect(pullText(5, -7)).toMatch(/beneath/); expect(pullText(60, -7)).toMatch(/below/); expect(pullText(60, 9)).toMatch(/higher/); });
+});
+
+describe('game controllers', () => {
+  it('ignores a stick at rest, keeps its full range, and never exceeds it', () => {
+    expect(stick(0.1, -0.1)).toEqual({ x: 0, y: 0 });
+    expect(stick(1, 0).x).toBeCloseTo(1); expect(Math.hypot(stick(1, 1).x, stick(1, 1).y)).toBeCloseTo(1);
+    expect(stick(0.5, 0).x).toBeGreaterThan(0.3); expect(stick(0.5, 0).x).toBeLessThan(0.5);
+  });
+  it('moves to the nearest entry in a direction', () => {
+    const grid = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 40 }, { x: 100, y: 40 }];
+    expect(nextSpot(grid, 0, 'right')).toBe(1); expect(nextSpot(grid, 0, 'down')).toBe(2); expect(nextSpot(grid, 3, 'up')).toBe(1); expect(nextSpot(grid, 0, 'left')).toBe(-1);
+  });
+  it('knows the three makers, and keeps the player\'s own keys', () => {
+    expect(padFamily('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')).toBe('xbox');
+    expect(padFamily('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)')).toBe('playstation');
+    expect(padFamily('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)')).toBe('nintendo');
+    const c = new Controls(); c.usePad('playstation'); expect(c.label('jump')).toBe('Cross'); expect(c.keyLabel('jump')).toBe('Space'); expect(c.fill('{interact}')).toBe('Square');
+    c.usePad(null); expect(c.label('jump')).toBe('Space');
+  });
 });

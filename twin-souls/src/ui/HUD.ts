@@ -1,7 +1,7 @@
 /** What is on screen while exploring: health, Spirit Energy, objective, compass, prompts and messages. */
 import type { Game } from '../game/Game';
 import { controls } from '../game/Controls';
-import { bar, el, keycap } from './dom';
+import { bar, el, fixedKey, keycap } from './dom';
 
 export class HUD {
   readonly root = el('div', { class: 'hud' });
@@ -14,7 +14,7 @@ export class HUD {
   private readonly thought = el('div', { class: 'thought' });
   private readonly notices = el('div', { class: 'notices' });
   private readonly strip = el('div', { class: 'strip' });
-  private readonly marker = el('div', { class: 'marker', title: 'Objective' });
+  private readonly marker = el('div', { class: 'marker', title: 'Where the story goes next' });
   private readonly timer = el('div', { class: 'timer' });
   private readonly sprint = el('button', { class: 'sprint', onclick: () => this.game.toggleSprint() }, keycap('sprintToggle'), el('span', { text: 'Sprint: off' }));
   private readonly buildKey = el('span', {}, keycap('build'), 'Build');
@@ -28,7 +28,7 @@ export class HUD {
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
-      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, el('kbd', { text: 'Esc' }), 'Pause')));
+      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
     this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);
@@ -41,7 +41,8 @@ export class HUD {
     const running = this.game.settings.sprint; this.sprint.classList.toggle('on', running); this.sprint.lastElementChild!.textContent = running ? 'Sprint: on' : 'Sprint: off';
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
-    if (this.objectiveText !== quests.objective) { this.objectiveText = quests.objective; this.objective.textContent = controls.fill(this.objectiveText); const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }
+    const goal = controls.fill(quests.objective);
+    if (this.objectiveText !== goal) { this.objectiveText = this.objective.textContent = goal; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }
     // Compass: place each letter by its angle from where the camera looks.
     const yaw = this.game.camera.yaw * 180 / Math.PI, place = (e: HTMLElement, angle: number, clampIt: boolean) => {
       let d = ((angle - yaw) % 360 + 540) % 360 - 180; const out = Math.abs(d) > 78; if (clampIt) d = Math.max(-78, Math.min(78, d));

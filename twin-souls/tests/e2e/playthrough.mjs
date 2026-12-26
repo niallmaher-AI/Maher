@@ -4,7 +4,8 @@
  * A third run gathers materials and builds a house. A fourth crosses a ravine and climbs a ledge.
  * A fifth plays the first part of Chapter Two.
  * A sixth tries the fighting, comfort and backup features.
- * Name a run (saved, defeated, side, features, building, crossing or mountain) to do only that one.
+ * A seventh plays with a pretend game controller.
+ * Name a run (saved, defeated, side, features, pad, building, crossing or mountain) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -314,7 +315,7 @@ async function sideStories(run, g, profile) {
 async function features() {
   const run = 'features', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot, page } = g;
   await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
-  const pull = await ev(async () => { const n = game.scene.particleSystems.length; await D.press('KeyF'); for (let i = 0; i < 24; i++) { await D.advance(1 / 30); D.render(); } const out = { text: document.querySelector('.thought.on')?.innerText, sparks: game.scene.particleSystems.length - n }; game.settings.marker = false; await D.advance(0.1); out.hidden = getComputedStyle(document.querySelector('.marker')).display === 'none'; game.settings.marker = true; return out; }); await shot('pull');
+  const pull = await ev(async () => { const n = game.scene.particleSystems.length; game.scene.useConstantAnimationDeltaTime = true; await D.press('KeyF'); for (let i = 0; i < 24; i++) { await D.advance(1 / 30); D.render(); } const out = { text: document.querySelector('.thought.on')?.innerText, sparks: game.scene.particleSystems.length - n }; game.settings.marker = false; await D.advance(0.1); out.hidden = getComputedStyle(document.querySelector('.marker')).display === 'none'; game.settings.marker = true; return out; }); await shot('pull'); await ev(() => { game.scene.useConstantAnimationDeltaTime = false; });
   check(run, 'pull', 'The swords show the way when asked, with or without the compass marker', /That way/.test(pull.text) && pull.sparks > 0 && pull.hidden, JSON.stringify(pull));
 
   await ev(() => D.press('Escape')); await ev(() => click('Settings')); await shot('settings'); await ev(() => click('Reading and comfort'));
@@ -322,6 +323,12 @@ async function features() {
   const big = await ev(() => { game.camera.bump(1); return { size: parseFloat(getComputedStyle(document.body).fontSize), font: getComputedStyle(document.querySelector('.menu h1')).fontFamily, shake: game.camera.shake }; });
   await ev(() => click('Back')); await ev(() => click('Back')); await ev(() => click('Resume')); await ev(() => D.advance(0.2)); await shot('large-hud');
   check(run, 'comfort', 'Text can be larger and plain, and the camera can be kept still', Math.abs(big.size / small - 1.4) < 0.01 && !/Cinzel/.test(big.font) && big.shake < 0.01, JSON.stringify({ small, ...big }));
+
+  // The yellow star turns with the camera, and waits at the edge when the way is behind.
+  const star = await ev(async () => { const m = document.querySelector('.marker'), at = async (turn) => { const t = game.quests.target, p = game.player; game.camera.yaw = Math.atan2(t[0] - p.x, t[2] - p.z) + turn; await D.advance(1 / 30); return parseFloat(m.style.left); }; return { ahead: await at(0), left: await at(0.6), behind: await at(2.5), colour: getComputedStyle(m, '::before').backgroundColor, name: m.title }; });
+  await ev(() => { game.settings.textSize = 1; game.settings.plainText = false; game.applySettings(); game.camera.yaw = 0; return D.advance(0.1); }); await shot('star');
+  check(run, 'star', 'A yellow star on the compass shows where the story goes next', Math.abs(star.ahead - 50) < 0.5 && star.left < 40 && star.behind < 5 && star.colour === 'rgb(255, 217, 46)', JSON.stringify(star));
+  await ev(() => { game.settings.textSize = 1.4; game.settings.plainText = true; game.applySettings(); });
 
   await ev(() => {
     /** Brings the lone soldier to Kael and waits for the player's turn. */
@@ -354,6 +361,61 @@ async function features() {
   const recap = await ev(() => document.querySelector('.menu.on.story')?.innerText ?? ''); const back = await ev(async () => { await click('Carry on'); await D.advance(0.3); return { mode: game.state.mode, gold: game.state.data.gold }; });
   check(run, 'backup', 'Progress can be saved to a file and brought back, and a wrong file is refused', /no button/.test(empty) && /Nothing was changed/.test(refused) && back.gold === gold && back.mode === 'explore', JSON.stringify({ empty, refused, back }));
   check(run, 'recap', 'After a day away, the game opens with the story so far', /came back to Harrowmere/.test(recap) && /Now/.test(recap), recap.replace(/\n+/g, ' | ').slice(0, 200));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+/** Plays with a pretend controller: menus, walking, a conversation page, a fight and building. No keys are pressed by the test. */
+async function pad() {
+  const run = 'pad', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  await ev(() => {
+    const pad = window.PAD = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [pad];
+    window.hit = async (i, wait = 0.3) => { pad.buttons[i] = { pressed: true, value: 1 }; await D.advance(1 / 30); pad.buttons[i] = { pressed: false, value: 0 }; await D.advance(1 / 30); await D.real(0); await D.advance(wait); };
+    window.focused = () => document.activeElement?.innerText?.trim() ?? '';
+    /** Moves down until the wanted entry is chosen, then presses A. */
+    window.pickPad = async (text) => { for (let i = 0; i < 30; i++) { if (focused().includes(text)) { await hit(0); return 'ok'; } await hit(13); } return `never reached ${text}`; };
+  });
+  const menu = await ev(async () => { const a = await pickPad('Settings'); const s = document.querySelector('.menu select'); for (let i = 0; i < 10 && document.activeElement !== s; i++) await hit(13); const was = s.value; await hit(15); const changed = s.value; await hit(14); await hit(1); return { a, was, changed, back: !!document.querySelector('.menu.title') }; });
+  await shot('menu');
+  const begun = await ev(async () => { const r = [await pickPad('New Game'), await pickPad('Normal')]; await D.advance(1); return { r, mode: game.state.mode, keys: document.querySelector('.keys').innerText.replace(/\s+/g, ' ') }; });
+  check(run, 'menus', 'Menus and settings work from the controller', menu && menu.a === 'ok' && menu.was !== menu.changed && menu.back && begun.mode === 'explore', JSON.stringify({ menu, begun }));
+
+  const walk = await ev(async () => {
+    const p = game.player, z0 = p.z, yaw0 = game.camera.yaw; PAD.axes[1] = -0.55; await D.advance(1); const slow = game.player.speed; PAD.axes[1] = -1; await D.advance(1); const fast = game.player.speed; const went = p.z - z0; PAD.axes[1] = 0.1; await D.advance(0.6); const rest = game.player.speed;
+    PAD.axes[2] = 1; await D.advance(0.5); PAD.axes[2] = 0; const turned = game.camera.yaw - yaw0; game.camera.yaw = 0;
+    PAD.buttons[0] = { pressed: true, value: 1 }; await D.advance(0.2); const jumped = !p.grounded; PAD.buttons[0] = { pressed: false, value: 0 }; await D.advance(1.2);
+    await hit(12); const bag = game.inventoryUI.isOpen, chosen = !!document.activeElement.closest('.inventory'); await hit(1); const closed = game.state.mode; await hit(8); const map = game.mapUI.isOpen; return { slow, fast, went, rest, turned, jumped, bag, chosen, closed, map };
+  }); await shot('map');
+  await ev(() => hit(8)); await shot('explore');
+  check(run, 'walk', 'The sticks walk at any speed and turn the camera, and the buttons jump and open the panels', walk.slow > 0.5 && walk.slow < walk.fast * 0.8 && walk.went > 1 && walk.rest < 0.1 && walk.turned > 0.5 && walk.jumped && walk.bag && walk.chosen && walk.closed === 'explore' && walk.map, JSON.stringify(walk));
+
+  // A fight from start to finish. The ring is answered with the A button.
+  const fight = await ev(async () => {
+    game.state.set('swords_stirred'); D.timing = 'none'; const q = game.story.patrols.find((x) => x.def.id === 'lone_soldier'), k = game.player; q.calm = 0; k.place(0, 0, -7); q.actors[0].place(0, 0, -2); let perfect = 0, turns = 0, lesson = false, label = '';
+    for (let i = 0; i < 6000 && !(turns && game.state.mode === 'explore'); i++) {
+      const r = game.combatUI.ring.remaining;
+      if (r !== null && game.combatUI.onPress) { label = document.querySelector('.ring-key').innerText; if (r <= 1 / 60 + 0.02) { PAD.buttons[0] = { pressed: true, value: 1 }; await D.advance(1 / 60, 1 / 60); PAD.buttons[0] = { pressed: false, value: 0 }; perfect++; } }
+      else if (document.querySelector('.paper-wrap.on')) { lesson = true; await D.real(130); await hit(0); }
+      else if (document.querySelector('.combat.on .actions:not(.waiting) button')) { await D.advance(0.4); if (document.activeElement.classList.contains('act')) { if (turns === 1) window.fightFocus = document.activeElement.innerText; turns++; await hit(0, 0); } }
+      else if (document.querySelector('.dialogue.on button')) { await D.real(130); await hit(0); }
+      await D.advance(1 / 60, 1 / 60);
+    }
+    return { mode: game.state.mode, turns, perfect, lesson, label, beaten: game.state.has('beat_lone_soldier') };
+  });
+  check(run, 'fight', 'A whole fight can be won with the controller', fight.beaten && fight.perfect > 1 && /^A:/.test(fight.label), JSON.stringify(fight));
+
+  // Several answers: the first press only chooses, the second answers.
+  const talk = await ev(async () => { const said = game.dialogueUI.show({ who: 'Test', text: 'Which?' }, [{ text: 'One' }, { text: 'Two' }]); game.state.mode = 'dialogue'; await D.real(130); await D.advance(0.4); await hit(0); const first = document.activeElement.innerText, open = game.dialogueUI.open; await hit(13); await hit(0); const answer = await Promise.race([said, D.real(500)]); game.dialogueUI.hide(); game.state.mode = 'explore'; await D.advance(0.2); return { first, open, answer: answer?.text }; });
+  check(run, 'talk', 'An answer is never given by the first press', /One/.test(talk.first) && talk.open && talk.answer === 'Two', JSON.stringify(talk));
+
+  const built = await ev(async () => { game.useAsBuildingSite(); game.inventory.add('timber', 40); game.player.place(-14, 0, -6); game.camera.yaw = 0; game.camera.pitch = 0.5; await D.advance(0.3); await hit(13); const on = game.build.active, before = game.build.tool; await hit(5); const next = game.build.tool; await hit(4); const page = game.build.page; await hit(6); const turned = game.build.page; await hit(6); let n = 0; for (let i = 0; i < 12 && !(n = game.build.plan.pieces.length); i++) { game.camera.yaw = i * 0.5; await D.advance(0.1); await hit(2, 0.05); } window.building = 1; return { on, before, next, page, turned, n }; }); await shot('building');
+  await ev(() => hit(1)); const done = await ev(() => game.build.active);
+  check(run, 'build', 'Building works from the controller', built.on && built.before !== built.next && built.page !== built.turned && built.n === 1 && !done, JSON.stringify({ ...built, done }));
+
+  const swap = await ev(async () => { const prompt = () => document.querySelector('.keys').innerText.replace(/\s+/g, ' '); PAD.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; await hit(9); const paused = game.state.mode; const sony = prompt(); await hit(1); return { paused, sony, after: game.state.mode }; });
+  await g.page.keyboard.press('KeyL'); const back = await ev(async () => { const now = document.querySelector('.keys').innerText.replace(/\s+/g, ' '); return { now, pad: document.documentElement.classList.contains('pad') }; });
+  check(run, 'labels', 'The screen shows the buttons of the controller in use, and keys again when a key is pressed', swap.paused === 'paused' && /Options/.test(swap.sony) && swap.after === 'explore' && /Esc/.test(back.now) && !back.pad, JSON.stringify({ swap, back }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
@@ -577,7 +639,7 @@ async function mountain() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated, side, features, building, crossing, mountain };
+const only = process.argv[2], runs = { saved, defeated, side, features, pad, building, crossing, mountain };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();
