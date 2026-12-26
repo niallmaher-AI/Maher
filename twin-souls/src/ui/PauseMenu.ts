@@ -3,12 +3,20 @@ import type { Game } from '../game/Game';
 import { MOUNTAIN_TITLE } from '../data/mountain';
 import { canCarryOver } from '../game/Chapters';
 import { SECRETS } from '../data/finds';
-import { DIFFICULTY, type Difficulty } from '../data/balance';
+import { DIFFICULTY, TIMING_HELP, type Difficulty, type TimingHelp } from '../data/balance';
+import { parseBackup } from '../game/SaveManager';
+import type { SaveData } from '../game/GameState';
+import { storySoFar } from '../story/Recap';
 import type { Quality } from '../world/Atmosphere';
 import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keycap } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty }
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty;
+  timingHelp: TimingHelp; /** Ticks that count in to each blow. */ timingSound: boolean;
+  textSize: number; /** An ordinary typeface instead of the medieval ones. */ plainText: boolean; /** Camera shake. */ shake: boolean; /** The objective on the compass. */ marker: boolean }
+export const TEXT_SIZES: [size: number, name: string][] = [[1, 'Normal'], [1.2, 'Large'], [1.4, 'Largest']];
+/** What the player wants to do after losing a fight. */
+export type AfterDefeat = 'again' | 'leave';
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -25,8 +33,34 @@ export class PauseMenu {
       ...(save ? [this.item(second ? 'Continue Chapter One' : 'Continue', () => g.continueGame(1))] : []),
       this.item('New Game', () => save ? this.confirm('Start again? Your saved game of Chapter One will be replaced.', () => this.chooseDifficulty(), () => this.main()) : this.chooseDifficulty()),
       this.item('Chapter Two', () => this.chapterTwo()),
-      this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())),
+      this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())), this.item('Back up my progress', () => this.backup()),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
+  }
+  /** Saves to a file, and back from one. */
+  private backup(message = ''): void {
+    const g = this.game, text = g.saves.backup(), file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
+    const describe = (s: SaveData) => `Chapter ${s.chapter === 1 ? 'One' : 'Two'}, level ${s.stats.level}, ${Math.max(1, Math.round(s.playSeconds / 60))} minutes`;
+    file.addEventListener('change', () => { void (async () => {
+      const chosen = file.files?.[0]; if (!chosen) return;
+      const saves = chosen.size < 4e6 ? parseBackup(await chosen.text()) : null;
+      if (!saves) { this.backup('That is not a Twin Souls backup, or it is damaged. Nothing was changed.'); return; }
+      const lost = saves.filter((s) => g.saves.load(s.chapter)), put = () => this.backup(g.saves.restore(saves) ? 'Your progress is back. Choose Continue on the main menu.' : 'This browser window will not allow saving.');
+      if (lost.length) this.confirm(`The file holds: ${saves.map(describe).join('; ')}. It will replace what this browser has now: ${lost.map((s) => describe(g.saves.load(s.chapter)!)).join('; ')}.`, put, () => this.backup(), 'Use the file'); else put();
+    })(); });
+    this.show('pause', el('h1', { text: 'Back up my progress' }), el('p', { class: 'sub', text: 'Your game is kept only in this browser. Clearing the browser\'s data deletes it, and Safari can delete it after seven days without a visit. A file is safe from both, and can be opened on another computer.' }),
+      this.item('Save to a file', () => {
+        const link = el('a'); link.href = URL.createObjectURL(new Blob([text!], { type: 'application/json' })); link.download = `twin-souls-${new Date().toISOString().slice(0, 10)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        this.backup('The file is in your downloads folder.');
+      }, !text), this.item('Load from a file', () => file.click(), !g.saves.available), file,
+      ...(message ? [el('p', { class: 'sub feedback', text: message })] : text ? [] : [el('p', { class: 'sub', text: 'There is no saved game yet.' })]), this.item('Back', () => this.main()));
+  }
+  /** What has happened, what was chosen and what comes next. */
+  storySoFar(leave: string, back: () => void): void {
+    const g = this.game, { events, choices } = storySoFar(g.state.data);
+    this.show('pause story', el('h1', { text: 'The story so far' }),
+      ...(events.length ? events : ['Kael, once a knight of the King, is walking back to the village he refused to burn.']).map((text) => el('p', { text })),
+      ...(choices.length ? [el('h2', { text: 'What you chose' }), el('ul', { class: 'deeds' }, ...choices.map((text) => el('li', { text })))] : []),
+      el('h2', { text: 'Now' }), el('p', { text: `${controls.fill(g.quests.objective)}.` }), this.item(leave, back));
   }
   /** Who climbs the mountain: the Kael who finished Chapter One, or a ready-made one. */
   private chapterTwo(): void {
@@ -49,11 +83,12 @@ export class PauseMenu {
     this.show('pause', el('h1', { text: 'Paused' }), this.item('Resume', () => g.resume()),
       this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
       this.item('Load last save', () => g.continueGame(), !g.saves.load(g.chapter)),
+      this.item('The story so far', () => this.storySoFar('Back', () => this.pause())),
       this.item('Settings', () => this.settings(() => this.pause())), this.item('Controls', () => this.controls(() => this.pause())),
       this.item('Return to main menu', () => { if (g.canSave) g.save(); g.toMenu(); }), ...(g.canSave ? [] : [el('p', { class: 'sub', text: 'You cannot save in the middle of a fight or conversation.' })]));
   }
   private note(text: string): void { this.root.firstElementChild!.append(el('p', { class: 'sub', text })); }
-  private confirm(text: string, yes: () => void, no: () => void): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item('Keep my game', no), this.item('Start again', yes)); }
+  private confirm(text: string, yes: () => void, no: () => void, go = 'Start again'): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item('Keep my game', no), this.item(go, yes)); }
 
   settings(back: () => void): void {
     const s = this.game.settings, apply = () => this.game.applySettings();
@@ -65,8 +100,20 @@ export class PauseMenu {
     const level = el('select'), about = el('p', { class: 'sub about', text: DIFFICULTY[s.difficulty].about });
     for (const id of Object.keys(DIFFICULTY) as Difficulty[]) { const o = el('option', { text: DIFFICULTY[id].name }); o.value = id; o.selected = s.difficulty === id; level.append(o); }
     level.addEventListener('change', () => { s.difficulty = level.value as Difficulty; about.textContent = DIFFICULTY[s.difficulty].about; apply(); });
+    const help = el('select'), helpAbout = el('p', { class: 'sub about', text: TIMING_HELP[s.timingHelp].about });
+    for (const id of Object.keys(TIMING_HELP) as TimingHelp[]) { const o = el('option', { text: TIMING_HELP[id].name }); o.value = id; o.selected = s.timingHelp === id; help.append(o); }
+    help.addEventListener('change', () => { s.timingHelp = help.value as TimingHelp; helpAbout.textContent = TIMING_HELP[s.timingHelp].about; apply(); });
     const status = el('p', { class: 'sub' });
-    this.show('pause', el('h1', { text: 'Settings' }), el('label', {}, el('span', { text: 'Difficulty' }), level), about, slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+    this.show('pause', el('h1', { text: 'Settings' }), this.item('Reading and comfort', () => this.comfort(() => this.settings(back))), el('label', {}, el('span', { text: 'Difficulty' }), level), about, el('label', {}, el('span', { text: 'Timing help' }), help), helpAbout, this.tick('Ticks that count in to each blow', s.timingSound, (v) => { s.timingSound = v; }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+  }
+  private tick(label: string, on: boolean, set: (on: boolean) => void): HTMLElement { const i = el('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => { set(i.checked); this.game.applySettings(); }); return el('label', {}, el('span', { text: label }), i); }
+  private comfort(back: () => void): void {
+    const s = this.game.settings, size = el('select');
+    for (const [v, name] of TEXT_SIZES) { const o = el('option', { text: name }); o.value = String(v); o.selected = s.textSize === v; size.append(o); }
+    size.addEventListener('change', () => { s.textSize = Number(size.value); this.game.applySettings(); });
+    this.show('pause', el('h1', { text: 'Reading and comfort' }), el('label', {}, el('span', { text: 'Text size' }), size), this.tick('Plain lettering', s.plainText, (v) => { s.plainText = v; }),
+      this.tick('Camera shake', s.shake, (v) => { s.shake = v; }), this.tick('Show the objective on the compass', s.marker, (v) => { s.marker = v; }),
+      el('p', { class: 'sub about', text: controls.fill('Without it, press {listen} and the swords will pull towards the objective.') }), this.item('Back', back));
   }
   /** Every action with its key. Choosing one waits for the next key or mouse button and gives it that job. */
   controls(back: () => void): void {
@@ -98,7 +145,16 @@ export class PauseMenu {
     this.show('pause wide', el('h1', { text: 'Controls' }), status, list, this.item('Restore the original controls', () => { stop(); controls.reset(); status.textContent = 'The original controls are back.'; }), this.item('Back', () => { stop(); back(); }));
   }
 
-  defeat(story: boolean): Promise<void> { return new Promise((r) => this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : `The dead of ${this.game.chapter === 2 ? 'this mountain' : 'Harrowmere'} do not rest here. Neither will he.` }), this.item(story ? 'Stand up and try again' : 'Stand up', () => { this.close(); r(); }))); }
+  /** Kael has lost a fight. A story fight has to be won, so it cannot be left. */
+  defeat(story: boolean): Promise<AfterDefeat> {
+    const g = this.game, s = g.settings, easier: Partial<Record<TimingHelp, [TimingHelp, string]>> = { off: ['wide', 'Fight again, with more time for each press'], wide: ['auto', 'Fight again, with the timing done for me'] }, next = easier[s.timingHelp];
+    return new Promise((r) => {
+      const choose = (answer: AfterDefeat) => () => { this.close(); r(answer); };
+      this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : `The dead of ${g.chapter === 2 ? 'this mountain' : 'Harrowmere'} do not rest here. Neither will he.` }),
+        this.item('Fight again', choose('again')), ...(next ? [this.item(next[1], () => { s.timingHelp = next[0]; g.applySettings(); choose('again')(); })] : []),
+        ...(story ? [] : [this.item('Step away', choose('leave'))]), el('p', { class: 'sub', text: 'Health and potions go back to what they were before the fight.' }));
+    });
+  }
   /** Shown where the unfinished chapter stops. */
   partEnd(): Promise<void> {
     const d = this.game.state.data, here = d.decisions.filter((x) => ['kerrow_book', 'wick'].includes(x.id));

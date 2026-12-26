@@ -8,6 +8,8 @@ import type { CombatManager } from './CombatManager';
 
 export interface EncounterRule {
   meter?: Meter;
+  /** False if heavy attacks must always land, because the fight is about surviving or using them. Otherwise Kael can break them. */
+  breakable?: false;
   /** One line of guidance shown above the actions. */
   status?(c: CombatManager): string;
   actions?(c: CombatManager): ActionView[];
@@ -41,7 +43,7 @@ export function lostVillagerRule(options: { startingGrip: number; hasKeepsake: b
     c.push({ t: 'meter', value: meter.value });
   };
   return {
-    meter,
+    meter, breakable: false,
     status: () => meter.value > 60 ? 'Corin is barely there. Break the curse\'s grip before his body fails.'
       : meter.value > 25 ? 'His blows are losing their aim. He is listening.' : 'His eyes are almost his own again.',
     actions: () => {
@@ -89,7 +91,7 @@ export function vigilRule(): EncounterRule {
   const meter: Meter = { label: 'Until dawn', value: 5, max: 5 };
   let healed = false; let shielded = false;
   return {
-    meter,
+    meter, breakable: false,
     status: () => meter.value > 0 ? 'It cannot be cut. Endure until dawn: shield against heavy blows, heal the rest.'
       : !healed ? 'Dawn is here, but Solara waits. Use Mending Light.' : 'Dawn is here, but Solara waits. Raise the Dawn Shield.',
     modifyDamage: () => 0,
@@ -102,6 +104,7 @@ export function vigilRule(): EncounterRule {
 /** TRIAL OF SHADOW. Ordinary steel barely marks the Shade. Dash through its heavy blow, then strike with Umbra. */
 export function wrathRule(): EncounterRule {
   return {
+    breakable: false,
     status: (c) => c.enemies[0].intent.heavy ? 'A killing blow is coming. Dash through it, then answer with Shadow Strike.'
       : 'Steel barely marks it. Only Shadow Strike cuts deep.',
     modifyDamage: (_c, _t, damage, kind) => kind === 'steel' ? damage * 0.35 : damage,
@@ -120,6 +123,7 @@ export function guardianRule(): EncounterRule {
     if (!wards.sun && !wards.moon) { exposed = 4; c.say('Both wards are down. The Guardian is exposed!'); }
   };
   return {
+    breakable: false,
     status: (c) => !wards.sun && !wards.moon ? `Exposed! Strike now. The wards return in ${exposed} ${exposed === 1 ? 'round' : 'rounds'}.`
       : wards.sun ? 'The Sun Ward burns. Only Umbra\'s Shadow Strike can break it.'
         : c.enemies[0].intent.heavy ? 'Judgement is coming. Let it fall on Solara\'s Dawn Shield to break the Moon Ward.'

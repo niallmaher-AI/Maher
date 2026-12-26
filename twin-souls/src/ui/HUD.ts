@@ -28,7 +28,7 @@ export class HUD {
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
-      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, el('kbd', { text: 'Esc' }), 'Pause')));
+      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, el('kbd', { text: 'Esc' }), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
     this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);
@@ -48,7 +48,7 @@ export class HUD {
       e.style.left = `${50 + d / 78 * 48}%`; e.style.opacity = !clampIt && out ? '0' : '1';
     };
     for (const s of this.strip.children) place(s as HTMLElement, Number((s as HTMLElement).dataset.a), false);
-    const target = quests.target, p = this.game.player;
+    const target = this.game.settings.marker ? quests.target : undefined, p = this.game.player;
     this.marker.style.display = target ? '' : 'none';
     if (target) place(this.marker, Math.atan2(target[0] - p.x, target[2] - p.z) * 180 / Math.PI, true);
     if (this.thoughtUntil && this.game.clock.now > this.thoughtUntil) { this.thought.classList.remove('on'); this.thoughtUntil = 0; }

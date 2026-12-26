@@ -69,8 +69,11 @@ export class CombatUI {
   intents(): void {
     const c = this.combat; if (!c) return;
     c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? 'Heavy attack: ' : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
-    this.status.textContent = c.rule.status?.(c) ?? '';
+    this.status.textContent = c.rule.status?.(c) ?? c.advice();
   }
+
+  /** A heavy attack has been stopped or weakened. */
+  interrupted(i: number, how: 'broken' | 'weakened'): void { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = how === 'broken' ? 'Staggered: it will lose its turn' : 'Weakened: its heavy attack will do half as much'; n.classList.remove('heavy'); this.status.textContent = ''; }
 
   /** Waits for the player to choose an action. */
   choose(): Promise<{ action: string; target: number }> {

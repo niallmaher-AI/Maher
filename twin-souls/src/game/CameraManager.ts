@@ -8,6 +8,8 @@ export class CameraManager {
   pitch = 0.2;
   sensitivity = 1;
   invertY = false;
+  /** Some people feel ill when the picture shakes, so Settings can stop it. */
+  shakes = true;
   private distance = 4.6;
   private readonly position = new Vector3();
   private readonly target = new Vector3();
@@ -28,7 +30,7 @@ export class CameraManager {
   frame(position: Vector3 | null, target?: Vector3): void {
     this.shot = position && target ? { position, target } : null;
   }
-  bump(amount: number): void { this.shake = Math.max(this.shake, amount); }
+  bump(amount: number): void { if (this.shakes) this.shake = Math.max(this.shake, amount); }
   /** Jump straight to the follow position, for example after loading a save. */
   snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; }
 
