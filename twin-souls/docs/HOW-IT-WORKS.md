@@ -73,6 +73,23 @@ A fight can start in a doorway, where the camera has nowhere to go. Before each 
 
 Saving Corin, surviving until dawn and breaking the Guardian's wards are not ordinary fights. Each is a small set of extra rules in `EncounterRules.ts` that plugs into the same combat system, so the basic system stays simple.
 
+### Films are drawn by the game
+
+When a boss dies, a short film plays. It is not a video file: the game moves its own camera around its own figures, so it always matches the place, Kael's cloak and the graphics quality, and adds nothing to the download.
+
+| File | What it does |
+|---|---|
+| `src/cinema/films.ts` | The films, as lists: which shot, caption and event happens at which second. Change a scene here |
+| `src/cinema/bossDeaths.ts` | Which boss has which film |
+| `src/cinema/Film.ts` | What a film is made of. Places are measured from the dying one's feet, so a film works anywhere with about six metres clear around it |
+| `src/cinema/Cinema.ts` | Plays a film: camera, black bars, captions, the skip key, and handing control back |
+| `src/cinema/FilmSet.ts` | What a film can do: poses, cracks, a soul leaving, a sword left standing |
+| `src/cinema/Breaking.ts` | Cuts a figure's own surface into pieces that fall as stone or lift off as ash |
+
+Two rules keep films safe. A film can be skipped, so it never holds something the player must know. And its `end` step always runs, so the world is the same whether it was watched or skipped. The rubble and the sword stay until another game is loaded; they are not saved.
+
+To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
+
 ### Chapter Two is another place in the same world
 
 The mountain stands a kilometre east of Harrowmere, in the same 3D space. The code asks one question, "is x greater than 500?", to know which place something is in. That is simpler than loading a second world, and the same collision, building and fights work in both. The mountain is built only when Chapter Two is first opened, so Chapter One starts as fast as before.

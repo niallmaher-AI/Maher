@@ -8,6 +8,7 @@ import { ITEMS } from '../data/items';
 import { KERROW_FIRE, RESIDENTS } from '../data/cairnhold';
 import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_TRIGGERS } from '../data/mountain';
 import { CORIN_ROUTE } from '../data/village';
+import { playBossDeath } from '../cinema/bossDeaths';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { giveSpear } from '../player/Extras';
@@ -107,7 +108,7 @@ export class StoryManager {
 
   /** Models keep breathing in every mode. */
   animate(dt: number): void {
-    const p = this.game.player, show = (a: Actor) => { const near = Math.abs(a.y - p.y) < 6 && a.distanceTo(p.x, p.z) < 70; a.model.setVisible(near); if (near) a.model.update(dt); };
+    const p = this.game.player, show = (a: Actor) => { const near = Math.abs(a.y - p.y) < 6 && a.distanceTo(p.x, p.z) < 70; a.model.setVisible(near && !this.game.cinema.hides(a)); if (near) a.model.update(dt); };
     this.people.forEach((x) => show(x.actor)); this.patrols.forEach((x) => x.actors.forEach(show)); if (this.corin) show(this.corin);
   }
 
@@ -327,7 +328,15 @@ export class StoryManager {
     await this.untilWon([enemy], [a], rule, () => { g.souls.lend(lend); g.stats.restore(); g.energy.fill(); }, ideal);
     g.souls.endLoan(); g.stats.restore(); g.rewards([enemy]);
     this.people.splice(this.people.findIndex((q) => q.actor === a), 1);
-    if (enemy === 'guardian') { a.model.clear(); a.model.guard = false; a.model.play('kneel'); this.people.push({ id: 'guardian', name: '', talk: '', actor: a }); await g.clock.wait(1); } else { g.world.atmosphere.burst(a.x, a.y + 1.2, a.z, enemy === 'echo_light' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); this.remove(a); }
+    if (enemy === 'guardian') await this.guardianDies(a); else { g.world.atmosphere.burst(a.x, a.y + 1.2, a.z, enemy === 'echo_light' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); this.remove(a); }
+  }
+
+  /** It gives its warning first, in a conversation, because the film that follows can be skipped. */
+  private async guardianDies(a: Actor): Promise<void> {
+    const g = this.game; this.people.push({ id: 'guardian', name: '', talk: '', actor: a });
+    a.model.clear(); a.model.guard = false; a.model.play('kneel'); await g.clock.wait(1); g.focusOn(a); await g.dialogue.run('trial_unity_yields');
+    await playBossDeath(g, 'guardian', a);
+    this.people.splice(this.people.findIndex((p) => p.actor === a), 1); this.remove(a);
   }
 
   private async lightSolved(): Promise<void> {

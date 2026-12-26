@@ -2,6 +2,9 @@
 import { TargetCamera, Vector3, type Scene } from '@babylonjs/core';
 import type { CollisionWorld } from '../world/CollisionWorld';
 
+/** How wide the camera sees while playing, in radians from top to bottom. */
+const LENS = 0.95;
+
 export class CameraManager {
   readonly camera: TargetCamera;
   yaw = 0;
@@ -20,7 +23,7 @@ export class CameraManager {
 
   constructor(scene: Scene, private readonly world: CollisionWorld) {
     this.camera = new TargetCamera('camera', Vector3.Zero(), scene);
-    this.camera.fov = 0.95; this.camera.minZ = 0.12; this.camera.maxZ = 520;
+    this.camera.fov = LENS; this.camera.minZ = 0.12; this.camera.maxZ = 520;
   }
 
   look(dx: number, dy: number): void {
@@ -30,6 +33,9 @@ export class CameraManager {
   frame(position: Vector3 | null, target?: Vector3): void {
     this.shot = position && target ? { position, target } : null;
   }
+  /** Hands the camera to a film (see cinema/Cinema.ts). It cuts there at once, and back when this is null. */
+  view(film: { position: Vector3; target: Vector3; lens: number } | null): void { this.film = film; this.camera.fov = film?.lens ?? LENS; }
+  private film: { position: Vector3; target: Vector3 } | null = null;
   bump(amount: number): void { if (this.shakes) this.shake = Math.max(this.shake, amount); }
   /** Jump straight to the follow position, for example after loading a save. */
   snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; }
@@ -56,6 +62,7 @@ export class CameraManager {
     const k = this.blend * this.blend * (3 - 2 * this.blend), mix = (a: number, b: number) => a + (b - a) * k;
     this.shake *= Math.exp(-dt * 7);
     const jolt = () => (Math.random() - 0.5) * this.shake;
+    if (this.film) { const { position: e, target: t } = this.film; this.camera.position.set(e.x + jolt(), e.y + jolt(), e.z + jolt()); this.camera.setTarget(t); return; }
     this.camera.position.set(mix(follow.x, this.position.x) + jolt(), mix(follow.y, this.position.y) + jolt(), mix(follow.z, this.position.z) + jolt());
     this.camera.setTarget(new Vector3(mix(px + sin * cp * 4, this.target.x), mix(py - sp * 4, this.target.y), mix(pz + cos * cp * 4, this.target.z)));
   }
