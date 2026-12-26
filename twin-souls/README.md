@@ -180,7 +180,7 @@ The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.
 ## Known limitations
 
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 37 MB: the people, the surfaces and the code are roughly a third each. The game shows a black screen for a moment while they load.
+- The download is about 37 MB. Nearly half of that is the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save, and Safari can delete it after seven days without a visit. **Back up my progress**, on the main menu, saves it to a file.
