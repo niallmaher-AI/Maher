@@ -8,6 +8,7 @@ import { RECAP } from '../../src/data/recap';
 import { Controls, padFamily } from '../../src/game/Controls';
 import { nextSpot, stick } from '../../src/game/Gamepad';
 import { GameState, newGame } from '../../src/game/GameState';
+import { Notes, notesFile, type Note, type NoteKind } from '../../src/game/Notes';
 import { parseBackup } from '../../src/game/SaveManager';
 import { pullText } from '../../src/game/SwordsPull';
 import { Inventory } from '../../src/inventory/Inventory';
@@ -95,4 +96,13 @@ describe('game controllers', () => {
     const c = new Controls(); c.usePad('playstation'); expect(c.label('jump')).toBe('Cross'); expect(c.keyLabel('jump')).toBe('Space'); expect(c.fill('{interact}')).toBe('Square');
     c.usePad(null); expect(c.label('jump')).toBe('Space');
   });
+});
+
+describe('a tester\'s notes', () => {
+  const note = (kind: NoteKind, text: string): Note => ({ kind, text, at: '2026-12-26T22:00:00.000Z', chapter: 1, place: 'near the well', spot: [1, 0, -2], doing: 'exploring', objective: 'Find a way down', level: 2, minutes: 9, difficulty: 'normal', graphics: 'high' });
+  it('makes one readable file, with bugs first', () => {
+    const file = notesFile([note('idea', 'More dogs'), note('bug', 'Fell through\nthe floor')], 'Test');
+    expect(file.indexOf('## Bug (1)')).toBeLessThan(file.indexOf('## Idea (1)')); expect(file).toContain('1. Fell through\n   the floor'); expect(file).toContain('near the well (1, 0, -2), exploring'); expect(file).not.toContain('Confusing');
+  });
+  it('still works when the browser keeps nothing', () => { const n = new Notes(); n.add(note('bug', '  x  ')); expect(n.all[0].text).toBe('x'); n.remove(n.all[0]); expect(n.all.length).toBe(0); });
 });

@@ -86,3 +86,5 @@ p { margin: 0; }
 /* While a controller is in use: no mouse pointer, no number keys, and a clear outline round the chosen button. */
 .pad, .pad * { cursor: none !important; } .pad .keys-only { display: none; } .pad-only { display: none !important; } .pad .pad-only { display: inline !important; }
 .pad button:focus, .pad select:focus, .pad input:focus { outline: 2px solid var(--gold); outline-offset: 2px; background: rgba(84, 62, 38, .92); }
+/* Tester's notes */
+textarea { font: inherit; color: inherit; width: 100%; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); padding: .5em .7em; resize: vertical; pointer-events: auto; } textarea:focus { outline: 2px solid var(--gold); } .notes li { margin-bottom: .5em; } .notes small { color: var(--dim); } .menu-box button.small { display: inline; width: auto; padding: 0 .5em; font-size: .8em; }
