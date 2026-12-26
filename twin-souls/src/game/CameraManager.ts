@@ -1,0 +1,60 @@
+/** The camera: following Kael while exploring, and framing conversations and fights. */
+import { TargetCamera, Vector3, type Scene } from '@babylonjs/core';
+import type { CollisionWorld } from '../world/CollisionWorld';
+
+export class CameraManager {
+  readonly camera: TargetCamera;
+  yaw = 0;
+  pitch = 0.2;
+  sensitivity = 1;
+  invertY = false;
+  private distance = 4.6;
+  private readonly position = new Vector3();
+  private readonly target = new Vector3();
+  /** Set during fights and conversations. The camera glides to it, and back when it is cleared. */
+  private shot: { position: Vector3; target: Vector3 } | null = null;
+  private blend = 0;
+  private shake = 0;
+
+  constructor(scene: Scene, private readonly world: CollisionWorld) {
+    this.camera = new TargetCamera('camera', Vector3.Zero(), scene);
+    this.camera.fov = 0.95; this.camera.minZ = 0.12; this.camera.maxZ = 520;
+  }
+
+  look(dx: number, dy: number): void {
+    this.yaw += dx * 0.0024 * this.sensitivity;
+    this.pitch = Math.max(-0.55, Math.min(1.15, this.pitch + dy * 0.002 * this.sensitivity * (this.invertY ? -1 : 1)));
+  }
+  frame(position: Vector3 | null, target?: Vector3): void {
+    this.shot = position && target ? { position, target } : null;
+  }
+  bump(amount: number): void { this.shake = Math.max(this.shake, amount); }
+  /** Jump straight to the follow position, for example after loading a save. */
+  snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; }
+
+  update(dt: number, x: number, y: number, z: number): void {
+    // Orbit point: slightly above and to the right of Kael's shoulder, so that he does not cover what is ahead.
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const hx = x, hy = y + 1.55, hz = z;
+    const shoulder = 0.42 * this.world.ray(hx, hy, hz, hx + cos * 0.75, hy, hz - sin * 0.75, true);
+    const px = hx + cos * shoulder, py = hy + 0.08, pz = hz - sin * shoulder;
+    const full = 4.6, bx = px - sin * cp * full, by = py + sp * full, bz = pz - cos * cp * full;
+    // Pull in if something is in the way. In quickly, so walls never cover the view; out slowly, so it does not pump.
+    let allowed = Math.max(0.6, this.world.ray(px, py, pz, bx, by, bz, true) * full - 0.28);
+    if (y > -0.5) { // Do not go below the ground outside.
+      for (let d = 0.6; d < allowed; d += 0.3) { const gx = px - sin * cp * d, gz = pz - cos * cp * d; if (py + sp * d < this.world.terrain(gx, gz) + 0.22) { allowed = Math.max(0.6, d - 0.3); break; } }
+    }
+    this.distance += (allowed - this.distance) * Math.min(1, dt * (allowed < this.distance ? 30 : 4));
+    const d = this.distance, follow = { x: px - sin * cp * d, y: py + sp * d, z: pz - cos * cp * d };
+
+    this.blend = Math.max(0, Math.min(1, this.blend + (this.shot ? dt : -dt) * 1.6));
+    if (this.shot) { // Remember the shot so that we can glide away from it after it is cleared.
+      this.position.copyFrom(this.shot.position); this.target.copyFrom(this.shot.target);
+    }
+    const k = this.blend * this.blend * (3 - 2 * this.blend), mix = (a: number, b: number) => a + (b - a) * k;
+    this.shake *= Math.exp(-dt * 7);
+    const jolt = () => (Math.random() - 0.5) * this.shake;
+    this.camera.position.set(mix(follow.x, this.position.x) + jolt(), mix(follow.y, this.position.y) + jolt(), mix(follow.z, this.position.z) + jolt());
+    this.camera.setTarget(new Vector3(mix(px + sin * cp * 4, this.target.x), mix(py - sp * 4, this.target.y), mix(pz + cos * cp * 4, this.target.z)));
+  }
+}

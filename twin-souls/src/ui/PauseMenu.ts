@@ -1,0 +1,51 @@
+/** Main menu, pause menu, settings, controls, and the defeat and chapter-end screens. */
+import type { Game } from '../game/Game';
+import type { Quality } from '../world/Atmosphere';
+import { el } from './dom';
+
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; quality: Quality }
+export const CONTROLS: [string, string][] = [['W A S D', 'Move'], ['Mouse', 'Look (click the game first, or hold a button and drag)'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['E', 'Interact, continue'], ['Q', 'Dash, once Umbra allows it'], ['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights'], ['Tab', 'Change target in a fight']];
+
+export class PauseMenu {
+  private readonly root = el('div', { class: 'menu' });
+  constructor(private readonly game: Game, layer: HTMLElement) { layer.append(this.root); }
+  get isOpen(): boolean { return this.root.classList.contains('on'); }
+  close(): void { this.root.className = 'menu'; this.root.replaceChildren(); }
+  private show(kind: string, ...children: HTMLElement[]): void { this.root.className = `menu on ${kind}`; this.root.replaceChildren(el('div', { class: 'menu-box' }, ...children)); (this.root.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true }); }
+  private item(text: string, action: () => void, disabled = false): HTMLElement { return el('button', { text, disabled, onclick: () => { this.game.audio.start(); this.game.audio.play('click'); action(); } }); }
+
+  main(): void {
+    const save = this.game.saves.load(), g = this.game;
+    this.show('title', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: 'Chapter One: What the Fire Uncovered' }),
+      ...(save ? [this.item('Continue', () => g.continueGame())] : []),
+      this.item('New Game', () => save ? this.confirm('Start again? Your saved game will be replaced.', () => g.startNew(), () => this.main()) : g.startNew()),
+      this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())),
+      ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
+  }
+  pause(): void {
+    const g = this.game;
+    this.show('pause', el('h1', { text: 'Paused' }), this.item('Resume', () => g.resume()),
+      this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
+      this.item('Load last save', () => g.continueGame(), !g.saves.load()),
+      this.item('Settings', () => this.settings(() => this.pause())), this.item('Controls', () => this.controls(() => this.pause())),
+      this.item('Return to main menu', () => { if (g.canSave) g.save(); g.toMenu(); }), ...(g.canSave ? [] : [el('p', { class: 'sub', text: 'You cannot save in the middle of a fight or conversation.' })]));
+  }
+  private note(text: string): void { this.root.firstElementChild!.append(el('p', { class: 'sub', text })); }
+  private confirm(text: string, yes: () => void, no: () => void): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item('Keep my game', no), this.item('Start again', yes)); }
+
+  settings(back: () => void): void {
+    const s = this.game.settings, apply = () => this.game.applySettings();
+    const slider = (label: string, min: number, max: number, value: number, set: (v: number) => void) => { const i = el('input'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = '0.05'; i.value = String(value); i.addEventListener('input', () => { set(Number(i.value)); apply(); }); return el('label', {}, el('span', { text: label }), i); };
+    const check = el('input'); check.type = 'checkbox'; check.checked = s.invertY; check.addEventListener('change', () => { s.invertY = check.checked; apply(); });
+    const q = el('select'); for (const [v, t] of [['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Quality; apply(); });
+    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), slider('Volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Back', back));
+  }
+  controls(back: () => void): void { this.show('pause', el('h1', { text: 'Controls' }), el('dl', { class: 'controls' }, ...CONTROLS.flatMap(([k, t]) => [el('dt', {}, el('kbd', { text: k })), el('dd', { text: t })])), this.item('Back', back)); }
+
+  defeat(story: boolean): Promise<void> { return new Promise((r) => this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : 'The dead of Harrowmere do not rest here. Neither will he.' }), this.item(story ? 'Stand up and try again' : 'Stand up', () => { this.close(); r(); }))); }
+  ending(): Promise<void> {
+    const d = this.game.state.data;
+    return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter One' }), el('p', { class: 'sub', text: 'What Harrowmere will remember' }), el('ul', { class: 'deeds' }, ...d.decisions.map((x) => el('li', { text: x.text }))),
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${d.discovered.length} places discovered.` }), this.item('Keep exploring', () => { this.close(); r(); })));
+  }
+}

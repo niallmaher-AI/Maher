@@ -1,0 +1,84 @@
+/**
+ * GameState holds everything that must survive a save, plus the current "mode".
+ *
+ * Two ideas keep the rest of the code simple:
+ *  1. Story progress is a set of named FLAGS ("door_open", "corin_saved"). The world, quests, dialogue and
+ *     map all read the same flags, so loading a save is just "restore the flags and redraw".
+ *  2. Only one MODE is active at a time. Movement only runs in 'explore', turns only in 'combat', and so on,
+ *     so the systems cannot fight each other for the player's input.
+ */
+import { STARTING_EQUIPMENT, STARTING_GOLD, STARTING_INVENTORY, type EquipSlot } from '../data/items';
+import { PLAYER, SPIRIT_ENERGY } from '../data/balance';
+
+export type GameMode = 'menu' | 'explore' | 'dialogue' | 'combat' | 'panel' | 'paused' | 'scripted';
+
+export type Attribute = 'might' | 'vigour' | 'spirit' | 'guard';
+export type FlagValue = boolean | number | string;
+
+/** A choice the player made, kept in words so that it can be shown back to them. */
+export interface Decision { id: string; text: string }
+
+export interface SaveData {
+  version: 1;
+  savedAt: number;
+  playSeconds: number;
+  player: { x: number; y: number; z: number; yaw: number };
+  stats: {
+    level: number; xp: number; attributePoints: number;
+    attributes: Record<Attribute, number>;
+    health: number; energy: number;
+  };
+  gold: number;
+  inventory: Record<string, number>;
+  equipment: Partial<Record<EquipSlot, string>>;
+  /** Unlocked ability ids. A future skill tree would add to this list. */
+  skills: string[];
+  flags: Record<string, FlagValue>;
+  decisions: Decision[];
+  discovered: string[];
+  /** Map squares Kael has walked near, as "level:x:z". */
+  explored: string[];
+}
+
+export const START_POSITION = { x: 0, y: 0, z: -78, yaw: 0 };
+
+export function newGame(): SaveData {
+  return {
+    version: 1, savedAt: 0, playSeconds: 0,
+    player: { ...START_POSITION },
+    stats: {
+      level: 1, xp: 0, attributePoints: 0,
+      attributes: { ...PLAYER.startingAttributes },
+      health: PLAYER.baseHealth + PLAYER.startingAttributes.vigour * PLAYER.healthPerVigour,
+      energy: SPIRIT_ENERGY.startingEnergy,
+    },
+    gold: STARTING_GOLD,
+    inventory: { ...STARTING_INVENTORY },
+    equipment: { ...STARTING_EQUIPMENT },
+    skills: [], flags: {}, decisions: [], discovered: [], explored: [],
+  };
+}
+
+export class GameState {
+  data: SaveData = newGame();
+  private _mode: GameMode = 'menu';
+  onModeChange: (mode: GameMode, previous: GameMode) => void = () => {};
+  /** Called whenever a flag changes, so that the world can react (doors open, barriers fall). */
+  onFlag: (flag: string, value: FlagValue) => void = () => {};
+
+  get mode(): GameMode { return this._mode; }
+  set mode(next: GameMode) {
+    if (next === this._mode) return;
+    const previous = this._mode;
+    this._mode = next;
+    this.onModeChange(next, previous);
+  }
+
+  has(flag: string): boolean { return !!this.data.flags[flag]; }
+  num(flag: string): number { return Number(this.data.flags[flag] ?? 0); }
+  set(flag: string, value: FlagValue = true): void {
+    if (this.data.flags[flag] === value) return;
+    this.data.flags[flag] = value;
+    this.onFlag(flag, value);
+  }
+}

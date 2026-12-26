@@ -1,0 +1,333 @@
+/**
+ * The director. It owns the people in the world, notices when Kael reaches something important, and runs the scenes that
+ * data alone cannot describe: the Lost Villager, Corin's walk to the tunnels, and the three stages of the trial.
+ */
+import { PATROLS, type PatrolDef } from '../data/enemies';
+import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
+import { ITEMS } from '../data/items';
+import type { Game } from '../game/Game';
+import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
+import { createCharacter, type LookId } from '../player/HumanoidModel';
+import type { Outcome } from '../combat/CombatTurn';
+import { Actor } from '../world/Actor';
+import { HALL_Y, TUNNEL_Y } from '../world/Underground';
+import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
+
+interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number }
+/** The way Corin leads Kael: down from the chapel road, across the square, into the tavern. */
+const CORIN_ROUTE: [number, number][] = [[-3, 19], [-11, 9.5], [-16.5, 4], [-20.5, 4], [-25.6, 2.6]];
+const OBELISK_SECONDS = 22;
+
+export class StoryManager {
+  /** People who can be talked to. */
+  private people: { id: string; actor: Actor; talk: string; name: string }[] = [];
+  corin: Actor | null = null;
+  private corinStep = 0;
+  patrols: Patrol[] = [];
+  private obeliskTimer = 0;
+  private corinTalked = false;
+  constructor(private readonly game: Game) {}
+
+  // --- Setting the scene from the story flags ------------------------------
+
+  private person(look: LookId, x: number, y: number, z: number, yaw: number): Actor {
+    const g = this.game, model = createCharacter(g.scene, g.world.materials, look);
+    g.world.atmosphere.castShadow(model.root.getChildMeshes());
+    return new Actor(model, x, y, z, yaw);
+  }
+  private remove(a: Actor): void { this.game.world.atmosphere.removeCasters(a.model.root.getChildMeshes()); a.model.dispose(); }
+
+  /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
+  reset(): void {
+    this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
+    this.people = []; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
+    const s = this.game.state, done = s.has('chapter_complete');
+    this.people.push({ id: 'maren', name: 'Maren', talk: 'maren', actor: this.person('maren', 42.3, 0.06, 19.2, Math.PI) });
+    const brannoc = this.person('brannoc', 11.1, 0.06, -42.7, -Math.PI / 2); if (!s.has('brannoc_helped')) brannoc.model.play('kneel');
+    this.people.push({ id: 'brannoc', name: 'Brannoc', talk: 'brannoc', actor: brannoc });
+    if (s.has('wren_freed')) this.addWren(done && s.has('corin_saved'));
+    if (!s.has('corin_resolved')) { this.corin = this.person('corin', 0, 0, 28.5, Math.PI); this.corin.model.play('kneel'); this.corin.model.drawWeapons(false); }
+    else if (s.has('corin_saved') && !s.has('corin_left')) this.addCompanion();
+    else if (done && s.has('corin_saved')) this.people.push({ id: 'corin', name: 'Corin', talk: 'corin_after', actor: this.person('corinSaved', 1.6, 0, 4.0, 2.6) });
+    for (const def of PATROLS) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
+      this.patrols.push({ def, next: 1, alert: false, calm: 0, actors: def.members.map((m, i) => this.person(({ forsaken_villager: 'forsakenVillager', forsaken_soldier: 'forsakenSoldier', kingsman: 'kingsman' } as Record<string, LookId>)[m], def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
+    }
+  }
+  /** Adds or removes people after a choice, without disturbing anyone else. */
+  refresh(): void {
+    const s = this.game.state;
+    if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
+    for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
+  }
+  private addWren(inSquare: boolean): void { this.people.push({ id: 'wren', name: 'Wren', talk: 'wren', actor: inSquare ? this.person('wren', 2.9, 0, 3.0, -2.2) : this.person('wren', -41, 0.06, -19.4, 0) }); }
+  private addCompanion(): void {
+    const p = this.game.player, open = this.game.state.has('hatch_open');
+    this.corin = this.person('corinSaved', p.x - Math.sin(p.yaw) * 1.3, p.y, p.z - Math.cos(p.yaw) * 1.3, p.yaw);
+    this.corinStep = 0; if (!open) while (this.corinStep < CORIN_ROUTE.length - 1 && p.x < CORIN_ROUTE[this.corinStep][0]) this.corinStep++;
+  }
+
+  // --- Every frame ---------------------------------------------------------
+
+  /** Models keep breathing in every mode. */
+  animate(dt: number): void {
+    const p = this.game.player, show = (a: Actor) => { const near = Math.abs(a.y - p.y) < 6 && a.distanceTo(p.x, p.z) < 70; a.model.setVisible(near); if (near) a.model.update(dt); };
+    this.people.forEach((x) => show(x.actor)); this.patrols.forEach((x) => x.actors.forEach(show)); if (this.corin) show(this.corin);
+  }
+
+  /** Only while exploring. */
+  update(dt: number): void {
+    this.people.forEach(({ actor, id }) => { if (id !== 'brannoc' && actor.distanceTo(this.game.player.x, this.game.player.z) < 4 && Math.abs(actor.y - this.game.player.y) < 2) actor.face(this.game.player.x, this.game.player.z, dt); });
+    this.moveCompanion(dt);
+    this.movePatrols(dt);
+    this.runTimer(dt);
+    if (this.game.state.mode === 'explore') this.checkTriggers();
+  }
+
+  private checkTriggers(): void {
+    const g = this.game, p = g.player;
+    for (const t of TRIGGERS) {
+      if (Math.abs(p.y - t.at[1]) > 2.5 || Math.hypot(p.x - t.at[0], p.z - t.at[2]) > t.radius || g.state.has(`seen_${t.id}`) || !g.consequences.allowed(t.if)) continue;
+      // Triggers that start a scene mark themselves done through the scene's own flag, so that a retry is possible.
+      if (!t.do?.some((e) => 'run' in e)) g.state.set(`seen_${t.id}`);
+      if (t.thought) g.hud.think(t.thought);
+      g.consequences.apply(t.do);
+      if (g.state.mode !== 'explore') return;
+    }
+  }
+
+  private moveCompanion(dt: number): void {
+    const c = this.corin, g = this.game, p = g.player, s = g.state;
+    if (!c || !s.has('corin_saved')) return;
+    if (!s.has('hatch_open')) {
+      // Leading: walk to the next point, but wait if Kael falls behind.
+      const [x, z] = CORIN_ROUTE[this.corinStep], last = this.corinStep === CORIN_ROUTE.length - 1;
+      if (c.distanceTo(p.x, p.z) > 11) { c.stand(); c.face(p.x, p.z, dt); return; }
+      if (c.walk(x, z, c.distanceTo(p.x, p.z) < 3 ? 3.6 : 3, dt, g.world.collision) < 0.5) { if (!last) this.corinStep++; else { c.stand(); c.face(p.x, p.z, dt); if (!this.corinTalked && c.distanceTo(p.x, p.z) < 4) { this.corinTalked = true; void g.playScene(async () => { await g.dialogue.run('corin_hatch'); }); } } }
+      return;
+    }
+    // Following.
+    const d = c.distanceTo(p.x, p.z);
+    if (d > 12 || Math.abs(c.y - p.y) > 4.5) { if (p.grounded) c.place(p.x - Math.sin(p.yaw) * 1.6, p.y, p.z - Math.cos(p.yaw) * 1.6); return; }
+    if (d > 2.4) c.walk(p.x, p.z, d > 5 ? 6.4 : 3.2, dt, g.world.collision); else c.stand();
+  }
+
+  private movePatrols(dt: number): void {
+    const g = this.game, p = g.player;
+    for (const patrol of this.patrols) {
+      const lead = patrol.actors[0]; patrol.calm -= dt;
+      const far = Math.abs(p.y - patrol.def.y) > 3, d = lead.distanceTo(p.x, p.z);
+      if (far || d > 80) { patrol.alert = false; continue; }
+      const sees = patrol.calm <= 0 && d < (patrol.alert ? 17 : 9) && g.world.collision.ray(lead.x, lead.y + 1.4, lead.z, p.x, p.y + 1.4, p.z) === 1;
+      if (sees && !patrol.alert) { patrol.alert = true; g.hud.think(patrol.def.bark); }
+      if (!sees && d > 14) patrol.alert = false;
+      patrol.actors.forEach((a, i) => {
+        if (patrol.alert) a.walk(p.x + (i ? 1.2 : 0), p.z, patrol.def.members[0] === 'kingsman' ? 3.9 : 2.9, dt, g.world.collision);
+        else { const [x, z] = patrol.def.route[patrol.next]; const left = a.walk(x + i * 1.1, z + i * 0.7, patrol.def.speed, dt, g.world.collision); if (i === 0 && left < 0.6) patrol.next = (patrol.next + 1) % patrol.def.route.length; }
+      });
+      if (patrol.alert && d < 2.8) { void this.fightPatrol(patrol); return; }
+    }
+  }
+
+  private async fightPatrol(patrol: Patrol): Promise<void> {
+    const g = this.game, { def } = patrol;
+    await g.playScene(async () => {
+      const before = { x: g.player.x, y: g.player.y, z: g.player.z };
+      const outcome = await g.fight({ enemies: def.members, actors: patrol.actors });
+      if (outcome === 'defeat') {
+        await g.menu.defeat(false);
+        g.revive(0.6); patrol.alert = false; patrol.calm = 9; patrol.next = 1;
+        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(def.route[0][0] + i, def.y, def.route[0][1]); });
+        g.player.place(before.x, before.y, before.z);
+        return;
+      }
+      g.rewards(def.members); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);
+      g.state.set(`beat_${def.id}`);
+      patrol.actors.forEach((a) => this.fadeAway(a)); this.patrols.splice(this.patrols.indexOf(patrol), 1);
+      g.save();
+    });
+  }
+  /** Leaves a body where it fell for a while, then removes it. */
+  private fadeAway(a: Actor): void { this.people.push({ id: 'body', name: '', talk: '', actor: a }); void this.game.clock.wait(14).then(() => { const i = this.people.findIndex((x) => x.actor === a); if (i >= 0) { this.people.splice(i, 1); this.remove(a); } }); }
+
+  // --- Things Kael can use --------------------------------------------------
+
+  /** The best thing within reach, preferring what is closest and in front. */
+  nearest(): { prompt: string; use: () => void } | null {
+    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void } | null = null;
+    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void) => {
+      const d = Math.hypot(x - p.x, z - p.z); if (d > radius || Math.abs(y - p.y) > 2) return;
+      const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6;
+      if (!best || score < best.score) best = { score, prompt, use };
+    };
+    for (const i of INTERACTIONS) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
+    for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
+    if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
+    return best;
+  }
+  available(i: InteractionDef): boolean { return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
+
+  async use(i: InteractionDef): Promise<void> {
+    const g = this.game;
+    if (!g.consequences.allowed(i.needs)) { g.hud.think(i.refuse ?? 'Not yet.'); return; }
+    g.kael.play('reach');
+    if (i.talk) { await g.playScene(() => g.dialogue.run(i.talk!)); return; }
+    if (!i.repeat) g.state.set(`used_${i.id}`);
+    if (i.read) { g.audio.play('page'); await g.playScene(async () => { const body = i.read!.body; await g.dialogueUI.read(i.read!.title, body.startsWith('@') ? ITEMS[body.slice(1)].body! : body); }); }
+    if (i.do?.some((e) => 'give' in e || 'gold' in e)) g.audio.play('pickup');
+    g.consequences.apply(i.do);
+    if (!i.repeat) g.save();
+  }
+
+  // --- Named actions used by the data files ----------------------------------
+
+  run(action: string): void {
+    const g = this.game, [kind, id] = action.split(/_(?=[^_]*$)/);
+    if (kind === 'rune') return this.touchRune(id);
+    if (kind === 'mirror') { g.audio.play('stone'); if (g.world.turnMirror(Number(id))) void this.lightSolved(); return; }
+    if (kind === 'obelisk') return this.breakObelisk(Number(id));
+    const actions: Record<string, () => void> = {
+      meet_corin: () => { void this.meetCorin(); },
+      corin_vents: () => { void g.playScene(() => g.dialogue.run('corin_vents')); },
+      corin_farewell: () => { void this.corinFarewell(); },
+      door_hurt: () => { g.stats.damage(Math.min(10, g.stats.health - 1)); g.hud.hurt(); g.audio.play('hurt'); g.camera.bump(0.2); },
+      fight_light: () => { void this.trialOfLight(); },
+      shadow_intro: () => { if (!g.state.has('shadow_told')) { g.state.set('shadow_told'); g.souls.lend(['umbra_dash']); void g.playScene(() => g.dialogue.run('trial_shadow_intro')); } else g.souls.lend(['umbra_dash']); },
+      fight_shadow: () => { void this.trialOfShadow(); },
+      fight_unity: () => { void this.trialOfUnity(); },
+      return_to_surface: () => { void this.ending(); },
+    };
+    if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
+    actions[action]();
+  }
+
+  // --- The Lost Villager ----------------------------------------------------
+
+  private async meetCorin(): Promise<void> {
+    const g = this.game, s = g.state, c = this.corin; if (!c) return;
+    await g.playScene(async () => {
+      // If Kael came to the chapel by another street, Corin has followed him.
+      if (c.distanceTo(g.player.x, g.player.z) > 9) c.place(g.player.x + 0.6, 0, g.player.z - 4.2);
+      g.save();
+      g.focusOn(c); await g.dialogue.run('corin_meet'); c.model.clear();
+      const trust = s.num('corin_trust');
+      const outcome = await this.untilWon(['corin'], [c], () => lostVillagerRule({ startingGrip: 100 - trust, hasKeepsake: g.inventory.has('wooden_horse') }));
+      g.rewards(['corin']);
+      s.set(outcome === 'saved' ? 'corin_saved' : 'corin_lost');
+      if (outcome === 'saved') {
+        c.model.play('kneel'); await g.clock.wait(1); g.focusOn(c); await g.dialogue.run('corin_saved');
+        const { x, y, z, yaw } = c; this.remove(c); this.corin = this.person('corinSaved', x, y, z, yaw); this.corinStep = 0;
+      } else { g.focusOn(c); await g.dialogue.run('corin_lost'); this.corin = null; this.fadeAway(c); }
+      s.set('corin_resolved'); g.save();
+    });
+  }
+  private async corinFarewell(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => { const c = this.corin; if (c) g.focusOn(c); await g.dialogue.run('corin_farewell'); if (c) { await g.fade(async () => { this.remove(c); this.corin = null; }); } g.save(); });
+  }
+
+  /** Story fights must be won to go on, so defeat offers another attempt with potions and health restored. */
+  private async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}): Promise<Outcome> {
+    const g = this.game, potions = g.inventory.count('potion'), at = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.yaw };
+    for (;;) {
+      prepare();
+      const outcome = await g.fight({ enemies, actors, rule: rule() });
+      if (outcome !== 'defeat') return outcome;
+      await g.menu.defeat(true);
+      const missing = potions - g.inventory.count('potion'); if (missing > 0) g.inventory.add('potion', missing);
+      g.revive(1); g.player.place(at.x, at.y, at.z, at.yaw); actors.forEach((a) => a.model.clear());
+    }
+  }
+
+  // --- The chapel altar -----------------------------------------------------
+
+  private touchRune(rune: string): void {
+    const g = this.game, s = g.state;
+    if (!s.has('swords_stirred')) { g.hud.think('Cold. The swords hum louder, but the stone does not answer.'); return; }
+    const order = ['sun', 'moon', 'blades'], touched = String(s.data.flags.altar_order ?? '').split(',').filter(Boolean);
+    if (touched.includes(rune)) return;
+    if (rune === order[touched.length]) {
+      touched.push(rune); s.set('altar_order', touched.join(',')); g.audio.play(rune === 'moon' ? 'shadow' : 'light');
+      const [x, z] = { sun: [-3.4, 53.2], moon: [3.4, 48.2], blades: [3.4, 53.2] }[rune]!; g.world.atmosphere.burst(x, 1.4, z, rune === 'moon' ? UMBRA_COLOUR : SOLARA_COLOUR, 45, true);
+      if (touched.length === 3) {
+        // Move Kael off the slab before it sinks.
+        if (Math.abs(g.player.x) < 1.6 && g.player.z > 46 && g.player.z < 57) g.player.place(2.2, 0.06, 50);
+        s.set('altar_open'); g.audio.play('stone'); g.camera.bump(0.25); g.hud.think('The altar is moving. There are stairs beneath it.'); g.save();
+      }
+    } else { s.set('altar_order', ''); g.audio.play('block'); g.hud.think(rune === 'crown' ? 'The light goes out of every stone at once. Not the crown. Never the crown.' : 'The stones go dark. That was not the order.'); }
+  }
+
+  // --- The Trial of Two Souls -----------------------------------------------
+
+  private async trialFight(look: LookId, x: number, z: number, enemy: string, intro: string, rule: () => EncounterRule, lend: string[]): Promise<void> {
+    const g = this.game, a = this.person(look, x, HALL_Y, z, Math.atan2(g.player.x - x, g.player.z - z));
+    this.people.push({ id: 'trial', name: '', talk: '', actor: a });
+    g.focusOn(a); await g.dialogue.run(intro);
+    await this.untilWon([enemy], [a], rule, () => { g.souls.lend(lend); g.stats.restore(); g.energy.fill(); });
+    g.souls.endLoan(); g.stats.restore(); g.rewards([enemy]);
+    this.people = this.people.filter((q) => q.actor !== a);
+    if (enemy === 'guardian') { a.model.clear(); a.model.guard = false; a.model.play('kneel'); this.people.push({ id: 'guardian', name: '', talk: '', actor: a }); await g.clock.wait(1); } else { g.world.atmosphere.burst(a.x, a.y + 1.2, a.z, enemy === 'echo_light' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); this.remove(a); }
+  }
+
+  private async lightSolved(): Promise<void> {
+    const g = this.game; g.state.set('light_solved'); g.audio.play('light'); g.hud.hurt('gold');
+    await this.trialOfLight();
+  }
+  private async trialOfLight(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => {
+      await g.clock.wait(1);
+      await g.fade(async () => g.player.place(20, HALL_Y, 68.4, 0));
+      await this.trialFight('shadeOfLight', 20, 72.4, 'echo_light', 'trial_light', vigilRule, ['solara_heal', 'solara_shield']);
+      g.state.set('trial_light'); await g.dialogue.run('trial_light_done'); g.save();
+    });
+  }
+
+  private breakObelisk(i: number): void {
+    const g = this.game, w = g.world; if (w.broken[i]) return;
+    g.kael.play('heavy'); g.audio.play('shatter'); g.camera.bump(0.12); w.setObelisk(i, true);
+    if (w.broken.every(Boolean)) { this.obeliskTimer = 0; g.hud.setTimer(null); g.state.set('shadow_solved'); void this.trialOfShadow(); }
+    else if (this.obeliskTimer <= 0) this.obeliskTimer = OBELISK_SECONDS;
+  }
+  private runTimer(dt: number): void {
+    const g = this.game;
+    if (this.obeliskTimer > 0) {
+      this.obeliskTimer -= dt; g.hud.setTimer(Math.max(0, this.obeliskTimer));
+      if (this.obeliskTimer <= 0) { [0, 1, 2].forEach((i) => g.world.setObelisk(i, false)); g.hud.setTimer(null); g.audio.play('shadow'); g.hud.think('The stones have mended themselves. Faster.'); }
+    }
+    // Falling into the chasm costs a little health and returns Kael to the edge.
+    const p = g.player, pit = g.world.under.pit;
+    if (p.y < HALL_Y - 5 && p.x > pit.minX - 1 && p.x < pit.maxX + 1) { g.stats.damage(Math.min(8, g.stats.health - 1)); g.hud.hurt('violet'); g.audio.play('hurt'); p.place(20, HALL_Y, 18, Math.PI); g.camera.snap(); }
+  }
+  private async trialOfShadow(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => {
+      await g.clock.wait(1);
+      await g.fade(async () => { g.player.place(17.6, HALL_Y, 20.4, Math.PI / 2); });
+      await this.trialFight('shadeOfWrath', 22, 20.4, 'shade_wrath', 'trial_shadow', wrathRule, ['umbra_strike', 'umbra_dash']);
+      g.state.set('trial_shadow'); await g.dialogue.run('trial_shadow_done'); g.save();
+    });
+  }
+  private async trialOfUnity(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => {
+      g.save();
+      await this.trialFight('guardian', 53.5, 42, 'guardian', 'trial_unity', guardianRule, ['solara_heal', 'solara_shield', 'umbra_strike', 'umbra_dash']);
+      // The plain swords were Solara and Umbra all along.
+      g.inventory.remove('steel_sword', 2); for (const id of ['umbra', 'solara']) { g.inventory.add(id); g.inventory.equip(id); }
+      g.souls.unlockBasics(); g.state.set('trial_unity'); g.audio.play('level');
+      await g.dialogue.run('trial_unity_done');
+      g.hud.notice('Unlocked: Mending Light and Dawn Shield', 'level'); g.hud.notice('Unlocked: Shadow Strike and Umbral Dash (Q)', 'level'); g.save();
+    });
+  }
+  private async ending(): Promise<void> {
+    const g = this.game, first = !g.state.has('chapter_complete');
+    await g.playScene(async () => {
+      g.audio.play('light');
+      await g.fade(async () => { g.player.place(0, 0, -4.5, 0); g.camera.yaw = 0; g.camera.snap(); if (first) { g.state.set('chapter_complete'); this.reset(); } });
+      if (first) { await g.dialogue.run('ending'); g.save(); await g.menu.ending(); }
+      g.save();
+    });
+  }
+  /** Used by the pitch vents: burned badly enough, Kael is dragged back to the start of the passage. */
+  collapse(): void { const g = this.game; g.revive(0.4); g.player.place(-29, TUNNEL_Y, 24.4, 0); g.hud.think('Too slow. I crawled back out. Watch the flame, then move.'); }
+}

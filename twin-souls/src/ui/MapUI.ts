@@ -1,0 +1,64 @@
+/** The map. Buildings and rooms are drawn from the same data that builds the world, and only where Kael has been. Opened with M. */
+import type { Game } from '../game/Game';
+import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
+import { ROOMS } from '../world/Underground';
+import { el } from './dom';
+
+const CELL = 8;
+export class MapUI {
+  private readonly canvas = el('canvas');
+  private readonly title = el('h1');
+  private readonly swap = el('button', { onclick: () => { this.level = this.level === 'surface' ? 'under' : 'surface'; this.draw(); } });
+  private readonly root: HTMLElement;
+  private level: 'surface' | 'under' = 'surface';
+
+  constructor(private readonly game: Game, layer: HTMLElement) {
+    this.canvas.width = 1200; this.canvas.height = 860; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Map of explored areas');
+    this.root = el('div', { class: 'panel map' }, el('div', { class: 'sheet' }, el('header', {}, this.title, this.swap, el('button', { class: 'close', text: 'Close (M)', onclick: () => game.togglePanel('map') })), this.canvas));
+    layer.append(this.root);
+  }
+  get isOpen(): boolean { return this.root.classList.contains('on'); }
+  open(): void { this.level = this.game.player.y < -3 ? 'under' : 'surface'; this.root.classList.add('on'); this.draw(); }
+  close(): void { this.root.classList.remove('on'); }
+
+  /** Remember the squares around Kael, and any named place he is standing in. */
+  explore(): void {
+    const p = this.game.player, data = this.game.state.data, level = p.y < -3 ? 'under' : 'surface', reach = level === 'surface' ? 2 : 1, cx = Math.floor(p.x / CELL), cz = Math.floor(p.z / CELL);
+    for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) { const k = `${level}:${cx + i}:${cz + j}`; if (Math.hypot(i, j) <= reach + 0.3 && !data.explored.includes(k)) data.explored.push(k); }
+    for (const place of PLACES) if (place.level === level && !data.discovered.includes(place.id) && Math.hypot(place.x - p.x, place.z - p.z) < place.radius) { data.discovered.push(place.id); this.game.hud.notice(`Discovered: ${place.name}`); }
+  }
+
+  private draw(): void {
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under';
+    this.title.textContent = under ? 'Beneath Harrowmere' : 'Harrowmere';
+    this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
+    const scale = under ? 9.6 : 4.55, ox = under ? 10 : 0, oz = under ? 36 : -2, X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
+    c.fillStyle = '#c9b48a'; c.fillRect(0, 0, W, H);
+    const seen = new Set(data.explored), known = (x: number, z: number) => seen.has(`${this.level}:${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`);
+    c.save(); c.beginPath();
+    for (const k of data.explored) { const [l, i, j] = k.split(':'); if (l === this.level) c.rect(X(+i * CELL) - 0.5, Y((+j + 1) * CELL) - 0.5, CELL * scale + 1, CELL * scale + 1); }
+    c.clip(); c.fillStyle = '#dccba3'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
+    if (!under) {
+      c.lineCap = 'round';
+      for (const [x1, z1, x2, z2, w] of ROADS) { c.strokeStyle = '#b79c6c'; c.lineWidth = w * scale; c.beginPath(); c.moveTo(X(x1), Y(z1)); c.lineTo(X(x2), Y(z2)); c.stroke(); }
+      c.fillStyle = '#b79c6c'; c.beginPath(); c.arc(X(0), Y(0), 12.5 * scale, 0, 7); c.fill(); c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
+      for (const h of ALL_BUILDINGS) { const s = h.faces % 180 !== 0, w = s ? h.depth : h.width, d = s ? h.width : h.depth; c.fillStyle = h.id === 'chapel' ? '#7d6a4d' : '#8d7650'; c.fillRect(X(h.x - w / 2), Y(h.z + d / 2), w * scale, d * scale); c.strokeRect(X(h.x - w / 2), Y(h.z + d / 2), w * scale, d * scale); }
+      c.setLineDash([3, 9]); c.beginPath(); c.arc(X(0), Y(0), VILLAGE_RADIUS * scale, 0, 7); c.stroke(); c.setLineDash([]);
+    } else for (const r of ROOMS) {
+      // A room appears once you have been close to its middle, so hidden rooms stay hidden.
+      if (r.x0 < -35 && !this.game.state.has('hoard_open')) continue;
+      c.fillStyle = r.style === 'ancient' ? '#9a8fa8' : '#a68e62'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
+    }
+    if (under) { c.fillStyle = '#b5a7bf'; for (const [x0, x1, z0, z1, ok] of [[-16, 6, 40, 44, this.game.state.has('door_open')], [-1.2, 1.2, 47, 57, true], [-30.2, -27.8, 0, 10, true]] as const) if (ok) { c.fillRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); c.strokeRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); } }
+    c.restore();
+    c.textAlign = 'center'; c.font = '600 21px "EB Garamond", serif';
+    const label = (text: string, x: number, z: number, colour = '#26190f') => { c.lineWidth = 5; c.strokeStyle = 'rgba(222,206,168,.9)'; c.strokeText(text, X(x), Y(z)); c.fillStyle = colour; c.fillText(text, X(x), Y(z)); };
+    for (const place of PLACES) if (place.level === this.level && data.discovered.includes(place.id)) { c.fillStyle = '#7a1f12'; c.beginPath(); c.arc(X(place.x), Y(place.z), 5, 0, 7); c.fill(); label(place.name, place.x, place.z + (under ? 1.4 : 2.6)); }
+    if (this.game.state.has('hatch_open')) { if (known(-29, 4) || !under) label('Tunnel entrance', -29, under ? 3 : -4, '#7a1f12'); }
+    if (this.game.state.has('altar_open')) label('Tunnel entrance', 0, under ? 51 : 43.5, '#7a1f12');
+    const t = this.game.quests.target; if (t && (t[1] < -3) === under) { c.strokeStyle = '#7a1f12'; c.lineWidth = 3; c.beginPath(); c.arc(X(t[0]), Y(t[2]), 13, 0, 7); c.stroke(); }
+    if ((p.y < -3) === under) { c.save(); c.translate(X(p.x), Y(p.z)); c.rotate(p.yaw); c.fillStyle = '#12304f'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -15); c.lineTo(10, 11); c.lineTo(0, 5); c.lineTo(-10, 11); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+    c.font = '700 26px "Cinzel", serif'; c.fillStyle = '#26190f'; c.fillText('N', W - 48, 62); c.beginPath(); c.moveTo(W - 48, 72); c.lineTo(W - 56, 98); c.lineTo(W - 40, 98); c.fill();
+  }
+}

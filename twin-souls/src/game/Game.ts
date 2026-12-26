@@ -1,0 +1,249 @@
+/**
+ * The Game object creates every system, connects them, and runs the loop: about sixty times a second it reads input,
+ * moves everything forward by a small slice of time, and asks Babylon.js to draw the result.
+ */
+import { Engine, Scene, Vector3, CreatePlane, type InstancedMesh, Mesh, Color3 } from '@babylonjs/core';
+import { AudioManager } from '../audio/AudioManager';
+import type { CombatPlayer } from '../combat/CombatManager';
+import { CombatStage, type FightOptions } from '../combat/CombatStage';
+import type { Outcome } from '../combat/CombatTurn';
+import { ENEMIES } from '../data/enemies';
+import { INTERACTIONS } from '../data/interactions';
+import { Inventory } from '../inventory/Inventory';
+import { SpiritEnergy } from '../magic/SpiritEnergy';
+import { TwinSouls } from '../magic/TwinSouls';
+import type { CharacterModel } from '../player/CharacterModel';
+import { createCharacter } from '../player/HumanoidModel';
+import { PlayerController } from '../player/PlayerController';
+import { PlayerStats } from '../player/PlayerStats';
+import { ConsequenceManager } from '../story/ConsequenceManager';
+import { DialogueManager } from '../story/DialogueManager';
+import { QuestManager } from '../story/QuestManager';
+import { StoryManager } from '../story/StoryManager';
+import { CombatUI } from '../ui/CombatUI';
+import { DialogueUI } from '../ui/DialogueUI';
+import { el } from '../ui/dom';
+import { HUD } from '../ui/HUD';
+import { InventoryUI } from '../ui/InventoryUI';
+import { MapUI } from '../ui/MapUI';
+import { PauseMenu, type Settings } from '../ui/PauseMenu';
+import type { Actor } from '../world/Actor';
+import { World } from '../world/World';
+import { CameraManager } from './CameraManager';
+import { Clock } from './Clock';
+import { GameState, newGame, type SaveData } from './GameState';
+import { InputManager } from './InputManager';
+import { SaveManager } from './SaveManager';
+
+const SETTINGS_KEY = 'twin-souls.settings';
+
+export class Game {
+  readonly engine: Engine;
+  readonly scene: Scene;
+  readonly clock = new Clock();
+  readonly state = new GameState();
+  readonly saves = new SaveManager();
+  readonly audio = new AudioManager();
+  readonly input: InputManager;
+  readonly inventory = new Inventory(this.state);
+  readonly stats = new PlayerStats(this.state, this.inventory);
+  readonly energy = new SpiritEnergy(this.state, this.inventory);
+  readonly souls = new TwinSouls(this.state);
+  readonly quests = new QuestManager(this.state, this.stats);
+  readonly consequences = new ConsequenceManager(this.state, this.inventory, this.stats);
+  readonly camera: CameraManager;
+  readonly world: World;
+  readonly kael: CharacterModel;
+  readonly player: PlayerController;
+  readonly story: StoryManager;
+  readonly stage: CombatStage;
+  readonly hud: HUD;
+  readonly combatUI: CombatUI;
+  readonly dialogueUI: DialogueUI;
+  readonly dialogue: DialogueManager;
+  readonly inventoryUI: InventoryUI;
+  readonly mapUI: MapUI;
+  readonly menu: PauseMenu;
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, quality: 'medium' };
+  readonly combatPlayer: CombatPlayer;
+  private readonly curtain = el('div', { class: 'fade' });
+  private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
+  private pausedFrom: 'explore' | 'dialogue' | 'combat' | 'scripted' | 'panel' = 'explore';
+  private autosaveIn = 30;
+  private burnCooldown = 0;
+  private edgeCooldown = 0;
+  private quality = '';
+
+  constructor(canvas: HTMLCanvasElement, layer: HTMLElement) {
+    this.engine = new Engine(canvas, false, { stencil: false, powerPreference: 'high-performance' });
+    this.scene = new Scene(this.engine); this.scene.skipPointerMovePicking = true; this.scene.autoClear = true;
+    this.input = new InputManager(canvas);
+    // The camera needs the collision world and the world needs the camera, so the camera asks for it later.
+    this.camera = new CameraManager(this.scene, { ray: (...a: Parameters<World['collision']['ray']>) => this.world.collision.ray(...a), terrain: (x: number, z: number) => this.world.collision.terrain(x, z) } as World['collision']);
+    this.world = new World(this.scene, this.camera.camera, this.state);
+    this.kael = createCharacter(this.scene, this.world.materials, 'kael');
+    this.world.atmosphere.castShadow(this.kael.root.getChildMeshes());
+    this.player = new PlayerController(this.input, this.world.collision, this.kael);
+    this.combatPlayer = { stats: this.stats, energy: this.energy, inventory: this.inventory, souls: this.souls };
+    this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
+    this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.menu = new PauseMenu(this, layer); layer.append(this.curtain);
+    this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this);
+    this.buildGlints();
+    this.connect();
+    this.loadSettings();
+    this.toMenu();
+  }
+
+  /** Who needs to hear about what. Keeping this in one place makes the flow of the game easy to follow. */
+  private connect(): void {
+    this.state.onFlag = (flag) => {
+      this.quests.flagSet(flag); this.world.sync(false);
+      if (['hatch_open', 'altar_open', 'door_open', 'hoard_open', 'read_prophecy', 'trial_light', 'trial_shadow'].includes(flag)) this.audio.play('stone');
+      if (flag === 'wren_freed' || flag === 'patrol_dismissed') this.refreshPeople = true;
+    };
+    this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else this.input.unlock(); };
+    this.consequences.onNotice = (text, kind) => this.hud.notice(text, kind);
+    this.consequences.onRun = (action) => this.story.run(action);
+    this.stats.onLevelUp = (level) => { this.audio.play('level'); this.hud.notice(`Level ${level}. You have attribute points to spend (I)`, 'level'); };
+    this.input.wantsLock = () => this.state.mode === 'explore';
+    this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
+    this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
+    this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think('The woods close up ahead. What I came for is behind me.'); } };
+    this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
+    window.addEventListener('resize', () => this.engine.resize());
+    window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
+    window.addEventListener('beforeunload', () => { if (this.canSave) this.save(); });
+  }
+  private refreshPeople = false;
+
+  private hotkeys(e: KeyboardEvent): void {
+    this.audio.start();
+    if (e.repeat) return;
+    const mode = this.state.mode;
+    if (e.code === 'Escape') {
+      if (mode === 'panel' && this.dialogueUI.open) this.dialogueUI.hide();
+      else if (this.inventoryUI.isOpen || this.mapUI.isOpen) this.closePanels();
+      else if (mode === 'paused') this.resume(); else if (mode !== 'menu') this.pause();
+    }
+    if (e.code === 'KeyI') this.togglePanel('inventory');
+    if (e.code === 'KeyM') this.togglePanel('map');
+  }
+
+  // --- Starting, pausing, saving --------------------------------------------
+
+  private begin(data: SaveData): void {
+    // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
+    this.clock.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
+    this.state.data = data;
+    this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
+    const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
+    this.world.sync(true); this.story.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
+  }
+  startNew(): void { this.saves.clear(); this.begin(newGame()); this.state.mode = 'explore'; }
+  continueGame(): void { const data = this.saves.load(); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded'); }
+  toMenu(): void { this.begin(newGame()); this.state.mode = 'menu'; this.menu.main(); }
+  get canSave(): boolean { return (this.state.mode === 'explore' || (this.state.mode === 'paused' && this.pausedFrom === 'explore')) && this.player.grounded; }
+
+  /** During scenes the position is still safe to store, because scenes save only at points that can be resumed. */
+  save(): boolean {
+    const p = this.player; this.state.data.player = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+    this.autosaveIn = 30; return this.saves.save(this.state.data);
+  }
+  pause(): void { const m = this.state.mode; if (m === 'menu' || m === 'paused' || this.menu.isOpen) return; this.pausedFrom = m; this.state.mode = 'paused'; this.menu.pause(); }
+  resume(): void { this.menu.close(); this.state.mode = this.pausedFrom; }
+
+  togglePanel(which: 'inventory' | 'map'): void {
+    const panel = which === 'inventory' ? this.inventoryUI : this.mapUI, wasOpen = panel.isOpen;
+    if (this.dialogueUI.open || (this.state.mode !== 'explore' && this.state.mode !== 'panel')) return;
+    this.closePanels(); if (!wasOpen) { this.state.mode = 'panel'; this.audio.play('page'); panel.open(); }
+  }
+  private closePanels(): void { this.inventoryUI.close(); this.mapUI.close(); if (this.state.mode === 'panel') this.state.mode = 'explore'; }
+  readFromInventory(title: string, body: string): void { this.audio.play('page'); void this.dialogueUI.read(title, body); }
+
+  // --- Tools for the story ---------------------------------------------------
+
+  /** Runs a scene. The player loses direct control until it finishes. */
+  async playScene(scene: () => Promise<void>): Promise<void> {
+    this.player.stop(); this.hud.setPrompt(null); this.state.mode = 'dialogue';
+    await scene();
+    this.camera.frame(null); this.state.mode = 'explore';
+    this.input.endFrame(); // The key that closed the conversation must not start another.
+  }
+  async fight(o: FightOptions): Promise<Outcome> {
+    const companion = this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
+    const outcome = await this.stage.run({ ...o, ally: companion }); this.state.mode = 'dialogue'; return outcome;
+  }
+  rewards(enemies: string[]): void {
+    const xp = enemies.reduce((n, e) => n + ENEMIES[e].xp, 0), gold = enemies.reduce((n, e) => n + ENEMIES[e].gold, 0);
+    this.consequences.apply([{ xp }, ...(gold ? [{ gold }] : [])]);
+  }
+  revive(fraction: number): void { this.state.data.stats.health = Math.max(this.stats.health, Math.round(this.stats.maxHealth * fraction)); this.kael.clear(); }
+  /** Frames Kael and someone else for a conversation. */
+  focusOn(a: Actor): void {
+    const p = this.player, dx = a.x - p.x, dz = a.z - p.z, d = Math.max(0.6, Math.hypot(dx, dz)), fx = dx / d, fz = dz / d, c = this.world.collision, h = a.model.height;
+    p.place(p.x, p.y, p.z, Math.atan2(dx, dz)); a.yaw = Math.atan2(-dx, -dz); a.show();
+    const from = new Vector3(p.x, p.y + 1.6, p.z), tries = [1, -1].map((s) => { const to = new Vector3(p.x - fx * 1.1 + fz * s * 0.95, p.y + 1.72, p.z - fz * 1.1 - fx * s * 0.95); return { to, k: c.ray(from.x, from.y, from.z, to.x, to.y, to.z, true) }; });
+    const best = tries[0].k >= tries[1].k ? tries[0] : tries[1];
+    this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * 0.66, a.z));
+  }
+  async fade(middle: () => Promise<void>): Promise<void> { this.curtain.classList.add('on'); await this.clock.wait(0.55); await middle(); await this.clock.wait(0.15); this.curtain.classList.remove('on'); await this.clock.wait(0.4); }
+
+  // --- Settings --------------------------------------------------------------
+
+  private loadSettings(): void { try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ } this.applySettings(); }
+  applySettings(): void {
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume;
+    if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
+  }
+
+  /** Small glimmers over things that are easy to miss. */
+  private buildGlints(): void {
+    const m = this.world.materials.drawn('glint', 64, (c, s) => { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.15, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }, { emissive: new Color3(1, 0.8, 0.5), additive: true });
+    const base = CreatePlane('glint', { size: 0.32 }, this.scene); base.material = m; base.isVisible = false;
+    for (const i of INTERACTIONS) if (i.glint) { const mesh = base.createInstance(`glint:${i.id}`); mesh.position.set(i.at[0], i.at[1] + 0.95, i.at[2]); mesh.billboardMode = Mesh.BILLBOARDMODE_ALL; mesh.isPickable = false; this.glints.push({ id: i.id, mesh }); }
+  }
+
+  // --- The loop --------------------------------------------------------------
+
+  start(): void {
+    this.engine.runRenderLoop(() => {
+      const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+      this.update(dt); this.scene.render();
+    });
+  }
+
+  update(dt: number): void {
+    const { state, player: p, input } = this, mode = state.mode;
+    if (mode === 'paused') { this.input.takeLook(); this.input.endFrame(); return; }
+    this.clock.advance(dt);
+    const look = input.takeLook();
+    if (mode === 'explore') {
+      state.data.playSeconds += dt;
+      this.camera.look(look.x, look.y);
+      p.update(dt, this.camera.yaw, this.souls.canUse('umbra_dash'));
+      this.energy.whileExploring(dt);
+      this.mapUI.explore();
+      this.story.update(dt);
+      if (state.mode === 'explore') {
+        const near = this.story.nearest(); this.hud.setPrompt(near?.prompt ?? null);
+        if (near && input.wasPressed('KeyE')) near.use();
+      }
+      this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
+      if (p.y < -60) p.place(0, 0, -4.5); // Safety net: never fall forever.
+    }
+    if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
+    if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
+    this.kael.update(dt); this.story.animate(dt);
+    const { burning } = this.world.update(dt, p.x, p.y, p.z);
+    this.burnCooldown -= dt;
+    if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
+    this.glints.forEach((g, i) => { const def = INTERACTIONS.find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
+    this.camera.update(dt, p.x, p.y, p.z);
+    this.audio.setPlace(p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
+    this.hud.update(); input.endFrame();
+  }
+}

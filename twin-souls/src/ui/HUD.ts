@@ -1,0 +1,65 @@
+/** What is on screen while exploring: health, Spirit Energy, objective, compass, prompts and messages. */
+import type { Game } from '../game/Game';
+import { bar, el } from './dom';
+
+export class HUD {
+  readonly root = el('div', { class: 'hud' });
+  private readonly health = bar('health', 'Health');
+  private readonly energy = bar('energy', 'Spirit Energy');
+  private readonly level = el('span', { class: 'level' });
+  private readonly xp = el('i');
+  private readonly objective = el('p');
+  private readonly prompt = el('div', { class: 'prompt' });
+  private readonly thought = el('div', { class: 'thought' });
+  private readonly notices = el('div', { class: 'notices' });
+  private readonly strip = el('div', { class: 'strip' });
+  private readonly marker = el('div', { class: 'marker', title: 'Objective' });
+  private readonly timer = el('div', { class: 'timer' });
+  private readonly flash = el('div', { class: 'flash' });
+  private thoughtUntil = 0;
+  private objectiveText = '';
+
+  constructor(private readonly game: Game, layer: HTMLElement) {
+    const compass = el('div', { class: 'compass' }, this.strip, this.marker);
+    for (const [name, a] of [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]] as const) { const s = el('span', { text: name, class: name.length > 1 ? 'minor' : '' }); s.dataset.a = String(a); this.strip.append(s); }
+    this.root.append(
+      el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
+      compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
+      this.prompt, el('div', { class: 'keys' }, ...[['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause']].map(([k, t]) => el('span', {}, el('kbd', { text: k }), t))));
+    layer.append(this.root, this.thought, this.notices, this.flash);
+  }
+
+  update(): void {
+    const { stats, energy, quests, state } = this.game, mode = state.mode;
+    this.root.classList.toggle('hidden', mode === 'menu' || mode === 'combat' || mode === 'dialogue');
+    this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
+    this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
+    if (this.objectiveText !== quests.objective) { this.objectiveText = quests.objective; this.objective.textContent = this.objectiveText; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }
+    // Compass: place each letter by its angle from where the camera looks.
+    const yaw = this.game.camera.yaw * 180 / Math.PI, place = (e: HTMLElement, angle: number, clampIt: boolean) => {
+      let d = ((angle - yaw) % 360 + 540) % 360 - 180; const out = Math.abs(d) > 78; if (clampIt) d = Math.max(-78, Math.min(78, d));
+      e.style.left = `${50 + d / 78 * 48}%`; e.style.opacity = !clampIt && out ? '0' : '1';
+    };
+    for (const s of this.strip.children) place(s as HTMLElement, Number((s as HTMLElement).dataset.a), false);
+    const target = quests.target, p = this.game.player;
+    this.marker.style.display = target ? '' : 'none';
+    if (target) place(this.marker, Math.atan2(target[0] - p.x, target[2] - p.z) * 180 / Math.PI, true);
+    if (this.thoughtUntil && this.game.clock.now > this.thoughtUntil) { this.thought.classList.remove('on'); this.thoughtUntil = 0; }
+  }
+
+  setPrompt(text: string | null): void {
+    if (this.prompt.dataset.text === (text ?? '')) return;
+    this.prompt.dataset.text = text ?? '';
+    this.prompt.replaceChildren(...(text ? [el('kbd', { text: 'E' }), el('span', { text })] : []));
+    this.prompt.classList.toggle('on', !!text);
+  }
+  think(text: string): void { this.thought.textContent = text; this.thought.classList.add('on'); this.thoughtUntil = this.game.clock.now + 3 + text.length * 0.055; }
+  notice(text: string, kind: 'item' | 'story' | 'level' = 'story'): void {
+    const n = el('div', { class: `notice ${kind}`, text }); this.notices.append(n);
+    while (this.notices.children.length > 5) this.notices.firstChild!.remove();
+    setTimeout(() => n.classList.add('gone'), 4200); setTimeout(() => n.remove(), 4800);
+  }
+  setTimer(seconds: number | null): void { this.timer.textContent = seconds === null ? '' : `${seconds.toFixed(1)}`; this.timer.classList.toggle('on', seconds !== null); }
+  hurt(kind: 'red' | 'gold' | 'violet' = 'red'): void { this.flash.className = 'flash'; void this.flash.offsetWidth; this.flash.className = `flash ${kind}`; }
+  clear(): void { this.notices.replaceChildren(); this.thought.classList.remove('on'); this.setPrompt(null); this.setTimer(null); }
+}

@@ -1,0 +1,214 @@
+/**
+ * The rules of turn-based combat. One call to act() plays Kael's action and then every enemy's reply,
+ * and returns what happened as a list of events. There is no 3D, UI or timing in this file.
+ */
+import { ABILITIES } from '../data/abilities';
+import { PLAYER } from '../data/balance';
+import { ENEMIES } from '../data/enemies';
+import { ITEMS } from '../data/items';
+import type { Inventory } from '../inventory/Inventory';
+import { SHIELD_BURN } from '../magic/Solara';
+import type { SpiritEnergy } from '../magic/SpiritEnergy';
+import type { TwinSouls } from '../magic/TwinSouls';
+import type { PlayerStats } from '../player/PlayerStats';
+import type { AbilityContext, ActionView, CombatEvent, Fighter, Outcome } from './CombatTurn';
+import { chooseMove } from './EnemyAI';
+import type { EncounterRule } from './EncounterRules';
+
+export interface CombatPlayer { stats: PlayerStats; energy: SpiritEnergy; inventory: Inventory; souls: TwinSouls }
+
+export class CombatManager {
+  readonly enemies: Fighter[];
+  outcome: Outcome = 'ongoing';
+  round = 1;
+
+  // Temporary effects on Kael. Each lasts until his next turn, except the strike bonus.
+  private defending = false;
+  private shield = 0;
+  private evading = false;
+  private strikeBonus = 0;
+
+  private events: CombatEvent[] = [];
+  private currentAction = '';
+
+  constructor(enemyIds: string[], readonly player: CombatPlayer, readonly rule: EncounterRule = {}, private readonly random: () => number = Math.random,
+    /** A companion fighting beside Kael. */ readonly ally?: { name: string; power: number }) {
+    this.enemies = enemyIds.map((id) => {
+      const def = ENEMIES[id];
+      if (!def) throw new Error(`Unknown enemy "${id}"`);
+      return { def, health: def.health, maxHealth: def.health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
+    });
+  }
+
+  alive(index: number): boolean { return !!this.enemies[index] && this.enemies[index].health > 0; }
+
+  /** Everything the player could choose this turn, including why something is unavailable. */
+  actions(): ActionView[] {
+    const { inventory, energy, souls, stats } = this.player;
+    const list: ActionView[] = [
+      { id: 'attack', label: 'Sword Attack', hint: `Strike with both blades for about ${stats.attack} damage. A hit builds Spirit Energy.`, cost: 0, group: 'steel', needsTarget: true },
+      { id: 'defend', label: 'Defend', hint: 'Take 65% less damage and build Spirit Energy. Best against a heavy attack.', cost: 0, group: 'steel', needsTarget: false },
+    ];
+    for (const a of souls.forCombat()) {
+      list.push({ id: a.id, label: a.name, hint: a.description, cost: a.cost, group: a.sword === 'umbra' ? 'umbra' : 'solara', needsTarget: a.needsTarget,
+        blocked: energy.canAfford(a.cost) ? undefined : 'Not enough Spirit Energy' });
+    }
+    list.push(...(this.rule.actions?.(this) ?? []));
+    const potions = inventory.count('potion');
+    list.push({ id: 'potion', label: `Healing Potion (${potions})`, hint: ITEMS.potion.description, cost: 0, group: 'item', needsTarget: false,
+      blocked: potions === 0 ? 'No potions left' : stats.health >= stats.maxHealth ? 'Already at full health' : undefined });
+    if (souls.awakened) {
+      const e = ABILITIES.eclipse;
+      list.push({ id: e.id, label: e.name, hint: e.description, cost: e.cost, group: 'locked', needsTarget: false, blocked: 'Locked until a later chapter' });
+    }
+    return list;
+  }
+
+  act(actionId: string, target = 0): CombatEvent[] {
+    if (this.outcome !== 'ongoing') return [];
+    const action = this.actions().find((a) => a.id === actionId);
+    if (!action || action.blocked) return [];
+    if (!this.alive(target)) target = this.enemies.findIndex((e) => e.health > 0);
+
+    this.events = [];
+    this.currentAction = actionId;
+    this.defending = false; this.shield = 0; this.evading = false;
+
+    this.playerTurn(action, target);
+    this.checkEnd();
+    if (this.outcome === 'ongoing') this.allyTurn();
+    if (this.outcome === 'ongoing') this.enemyTurns();
+    if (this.outcome === 'ongoing') {
+      this.rule.endOfRound?.(this);
+      this.checkEnd();
+    }
+    if (this.outcome === 'ongoing') {
+      this.round += 1;
+      if (this.player.energy.startOfTurn()) this.emitEnergy();
+      this.push({ t: 'intents' });
+    } else {
+      this.push({ t: 'end', outcome: this.outcome });
+    }
+    return this.events;
+  }
+
+  private playerTurn(action: ActionView, target: number): void {
+    const { stats, energy, inventory, souls } = this.player;
+    if (this.rule.perform?.(this, action.id, target)) return;
+
+    if (action.id === 'attack') {
+      this.push({ t: 'player', anim: 'attack', target });
+      const dealt = this.strike(target, stats.attack, 'steel');
+      if (dealt > 0) { energy.gain('hit'); this.emitEnergy(); }
+    } else if (action.id === 'defend') {
+      this.push({ t: 'player', anim: 'defend' });
+      this.say('Kael crosses his blades and waits.');
+      this.defending = true;
+    } else if (action.id === 'potion') {
+      inventory.remove('potion');
+      this.push({ t: 'player', anim: 'item' });
+      this.heal(ITEMS.potion.heal ?? 0);
+    } else {
+      const ability = ABILITIES[action.id];
+      energy.spend(ability.cost);
+      this.emitEnergy();
+      this.push({ t: 'player', anim: action.id === 'umbra_dash' ? 'dash' : ability.sword === 'umbra' ? 'umbra' : 'solara', target: ability.needsTarget ? target : undefined });
+      const context: AbilityContext = {
+        target, spiritPower: stats.spiritPower,
+        strike: (t, power, kind, ignore) => { this.strike(t, power, kind, ignore); },
+        heal: (amount) => this.heal(amount),
+        raiseShield: (reduction) => { this.shield = reduction; },
+        prepareDash: (bonus) => { this.evading = true; this.strikeBonus = bonus; },
+        say: (text) => this.say(text),
+      };
+      souls.perform(action.id, context);
+      this.rule.afterAbility?.(this, action.id);
+    }
+  }
+
+  private allyTurn(): void {
+    const target = this.enemies.findIndex((e) => e.health > 0);
+    if (!this.ally || target < 0) return;
+    this.say(`${this.ally.name} drives a shoulder into ${this.enemies[target].def.name}.`);
+    this.strike(target, this.ally.power, 'steel', false, true);
+    this.checkEnd();
+  }
+
+  private enemyTurns(): void {
+    this.enemies.forEach((enemy, index) => {
+      if (enemy.health <= 0 || this.outcome !== 'ongoing') return;
+      const move = enemy.intent;
+      this.push({ t: 'enemy', enemy: index, heavy: !!move.heavy });
+      this.say(`${enemy.def.name}: ${move.name}.`);
+      this.receive(index, move.power, !!move.heavy);
+      enemy.turnsTaken += 1;
+      enemy.intent = chooseMove(enemy.def, enemy.turnsTaken, move, this.random);
+      this.checkEnd();
+    });
+  }
+
+  /** An enemy attack lands on Kael (or does not). */
+  private receive(enemy: number, power: number, heavy: boolean): void {
+    const { stats, energy } = this.player;
+    if (this.evading) {
+      this.evading = false;
+      this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded' });
+      return;
+    }
+    let damage = Math.max(1, this.vary(power) - stats.armour);
+    let result: 'hit' | 'blocked' | 'shielded' = 'hit';
+    if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
+    else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }
+    damage = Math.max(1, Math.round(damage));
+    stats.damage(damage);
+    this.push({ t: 'playerHurt', amount: damage, health: stats.health, result });
+
+    if (result === 'blocked') {
+      energy.gain('block');
+      if (heavy) { energy.gain('counter'); this.say('A clean parry. The swords drink in the force of it.'); }
+      this.emitEnergy();
+      this.rule.afterBlock?.(this, enemy, heavy);
+    }
+    if (result === 'shielded') {
+      this.rule.afterShield?.(this, enemy, heavy);
+      this.strike(enemy, SHIELD_BURN + stats.spiritPower / 2, 'light', true);
+    }
+  }
+
+  /** Damage from Kael or an ally to an enemy. Returns the amount dealt. */
+  strike(target: number, power: number, kind: 'steel' | 'light' | 'shadow', ignoresArmour = false, fromAlly = false): number {
+    const enemy = this.enemies[target];
+    if (!enemy || enemy.health <= 0) return 0;
+    let damage = this.vary(power);
+    if (this.strikeBonus && !fromAlly && kind !== 'light') { damage *= 1 + this.strikeBonus; this.strikeBonus = 0; }
+    const weak = enemy.def.weakness === kind;
+    if (weak) damage *= 1.25;
+    if (!ignoresArmour) damage -= enemy.def.armour;
+    damage = this.rule.modifyDamage?.(this, target, Math.max(1, damage), kind) ?? Math.max(1, damage);
+    damage = Math.round(damage);
+    enemy.health = Math.max(0, enemy.health - damage);
+    this.push({ t: 'enemyHurt', enemy: target, amount: damage, health: enemy.health, kind, weak });
+    if (weak && !fromAlly) { this.player.energy.gain('weakness'); this.emitEnergy(); }
+    this.rule.afterStrike?.(this, target, kind, this.currentAction);
+    if (enemy.health <= 0) this.push({ t: 'enemyDown', enemy: target });
+    return damage;
+  }
+
+  heal(amount: number): void {
+    const healed = this.player.stats.heal(amount);
+    this.push({ t: 'playerHeal', amount: healed, health: this.player.stats.health });
+  }
+  say(text: string): void { this.push({ t: 'text', text }); }
+  push(event: CombatEvent): void { this.events.push(event); }
+  emitEnergy(): void { this.push({ t: 'energy', energy: this.player.energy.current }); }
+
+  private vary(power: number): number { return power * (0.9 + this.random() * 0.2); }
+
+  private checkEnd(): void {
+    if (this.outcome !== 'ongoing') return;
+    const special = this.rule.outcome?.(this);
+    if (this.player.stats.health <= 0) this.outcome = 'defeat';
+    else if (special) this.outcome = special;
+    else if (this.enemies.every((e) => e.health <= 0)) this.outcome = 'victory';
+  }
+}

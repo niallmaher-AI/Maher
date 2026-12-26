@@ -1,0 +1,99 @@
+/** The turn-based combat screen. It draws what CombatManager says and reports which action was chosen. */
+import type { CombatManager } from '../combat/CombatManager';
+import type { ActionView } from '../combat/CombatTurn';
+import { bar, el } from './dom';
+
+export class CombatUI {
+  private readonly root = el('div', { class: 'combat' });
+  private readonly foes = el('div', { class: 'foes' });
+  private readonly status = el('div', { class: 'status' });
+  private readonly log = el('div', { class: 'log' });
+  private readonly actions = el('div', { class: 'actions' });
+  private readonly hint = el('p', { class: 'hint' });
+  private readonly numbers = el('div', { class: 'numbers' });
+  private readonly health = bar('health', 'Health');
+  private readonly energy = bar('energy', 'Spirit Energy');
+  private readonly meter = bar('meter', '');
+  private foeBars: { root: HTMLElement; set: (v: number, m: number) => void }[] = [];
+  private target = 0;
+  private combat: CombatManager | null = null;
+  private keys: (() => void)[] = [];
+
+  /** False while the game is paused, so that number keys do nothing behind the menu. */
+  listening: () => boolean = () => true;
+  constructor(layer: HTMLElement) {
+    this.root.append(this.foes, this.status, this.numbers, el('div', { class: 'deck' }, el('div', { class: 'self' }, el('h2', { text: 'Kael' }), this.health.root, this.energy.root, this.log), el('div', { class: 'choose' }, this.actions, this.hint)));
+    layer.append(this.root);
+    window.addEventListener('keydown', (e) => {
+      if (!this.keys.length || e.repeat || !this.listening()) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= this.keys.length) this.keys[n - 1]();
+      if (e.code === 'Tab' && this.combat) { const c = this.combat; let t = this.target; do t = (t + 1) % c.enemies.length; while (!c.alive(t)); this.select(t); }
+    });
+  }
+
+  begin(combat: CombatManager): void {
+    this.combat = combat; this.target = 0; this.log.replaceChildren();
+    const { stats, energy } = combat.player;
+    this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
+    this.foeBars = combat.enemies.map((e, i) => {
+      const b = bar('foe-health', e.def.name);
+      const intent = el('div', { class: 'intent' });
+      const weak = e.def.weakness ? el('span', { class: `weak ${e.def.weakness}`, text: `Weak to ${e.def.weakness}` }) : el('span');
+      const card = el('button', { class: 'foe', title: e.def.lore, onclick: () => this.select(i) }, b.root, intent, el('div', { class: 'lore' }, weak, el('span', { text: e.def.lore })));
+      this.foes.append(card); b.set(e.health, e.maxHealth);
+      if (e.maxHealth > 900) b.root.querySelector('.num')!.textContent = 'Cannot be harmed';
+      return { root: card, set: (v, m) => { b.set(v, m); if (m > 900) b.root.querySelector('.num')!.textContent = 'Cannot be harmed'; card.classList.toggle('dead', v <= 0); } };
+    });
+    const m = combat.rule.meter;
+    if (m) { this.meter.root.querySelector('.bar-name')!.textContent = m.label; this.meter.set(m.value, m.max); this.foes.append(this.meter.root); }
+    this.select(0); this.intents(); this.root.classList.add('on');
+  }
+  end(): void { this.root.classList.remove('on'); this.foes.replaceChildren(); this.actions.replaceChildren(); this.numbers.replaceChildren(); this.status.textContent = ''; this.keys = []; this.combat = null; }
+
+  private select(i: number): void {
+    if (!this.combat?.alive(i)) return;
+    this.target = i; this.foeBars.forEach((f, k) => f.root.classList.toggle('selected', k === i && this.foeBars.length > 1));
+  }
+  get selected(): number { return this.target; }
+
+  intents(): void {
+    const c = this.combat; if (!c) return;
+    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? 'Heavy attack: ' : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
+    this.status.textContent = c.rule.status?.(c) ?? '';
+  }
+
+  /** Waits for the player to choose an action. */
+  choose(): Promise<{ action: string; target: number }> {
+    const c = this.combat!;
+    if (!c.alive(this.target)) this.select(c.enemies.findIndex((e) => e.health > 0));
+    return new Promise((resolve) => {
+      const list = c.actions();
+      const pick = (a: ActionView) => () => { if (a.blocked) { this.hint.textContent = `${a.label}: ${a.blocked}.`; return; } this.keys = []; this.actions.classList.add('waiting'); resolve({ action: a.id, target: this.target }); };
+      this.actions.classList.remove('waiting');
+      this.actions.replaceChildren(...list.map((a, i) => {
+        const b = el('button', { class: `act ${a.group}${a.blocked ? ' blocked' : ''}`, title: a.blocked ?? '', onclick: pick(a) }, el('kbd', { text: String(i + 1) }), el('span', { text: a.label }), ...(a.cost ? [el('em', { text: `${a.cost}` })] : []));
+        b.dataset.action = a.id;
+        const show = () => { this.hint.textContent = a.blocked ? `${a.hint} (${a.blocked}.)` : a.hint; }; b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
+        return b;
+      }));
+      this.hint.textContent = 'Your turn. Choose with the mouse or the number keys.';
+      this.keys = list.map(pick);
+    });
+  }
+
+  say(text: string): void { const p = el('p', { text }); this.log.append(p); while (this.log.children.length > 4) this.log.firstChild!.remove(); }
+  setPlayer(health: number, energy: number): void { const s = this.combat!.player; this.health.set(health, s.stats.maxHealth); this.energy.set(energy, s.energy.max); }
+  setHealth(v: number): void { this.health.set(v, this.combat!.player.stats.maxHealth); }
+  setEnergy(v: number): void { this.energy.set(v, this.combat!.player.energy.max); }
+  setFoe(i: number, v: number): void { this.foeBars[i].set(v, this.combat!.enemies[i].maxHealth); }
+  setMeter(v: number): void { this.meter.set(v, this.combat!.rule.meter!.max); }
+  setWards(wards: { sun: boolean; moon: boolean }): void {
+    let w = this.foes.querySelector('.wards'); if (!w) { w = el('div', { class: 'wards' }); this.foes.append(w); }
+    w.replaceChildren(el('span', { class: `sun ${wards.sun ? 'up' : ''}`, text: wards.sun ? 'Sun Ward' : 'Sun Ward broken' }), el('span', { class: `moon ${wards.moon ? 'up' : ''}`, text: wards.moon ? 'Moon Ward' : 'Moon Ward broken' }));
+  }
+  /** A number that floats up from a point on the screen (0 to 1 in each direction). */
+  float(x: number, y: number, text: string, kind: string): void {
+    const n = el('span', { class: `float ${kind}`, text }); n.style.left = `${x * 100}%`; n.style.top = `${y * 100}%`; this.numbers.append(n); setTimeout(() => n.remove(), 1500);
+  }
+}

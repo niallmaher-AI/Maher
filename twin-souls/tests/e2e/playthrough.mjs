@@ -1,0 +1,193 @@
+/**
+ * Plays the whole prototype in a real browser, twice, and reports on the acceptance tests in the brief.
+ * One run saves Corin, frees everyone and explores. The other cuts Corin down and has to find the altar stair.
+ *
+ *   npm run build && npm run test:e2e
+ *
+ * It needs Playwright (npm install --no-save playwright && npx playwright install chromium).
+ * Options: SHOTS=folder saves screenshots. URL=http://... tests a server that is already running.
+ */
+import { createRequire } from 'node:module';
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { preview } from 'vite';
+
+const { chromium } = await import('playwright').catch(() => createRequire(join(process.execPath, '../../lib/node_modules/x.js'))('playwright'));
+const root = fileURLToPath(new URL('../..', import.meta.url)), shots = process.env.SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const server = process.env.URL ? null : await preview({ root, preview: { port: 4179 }, logLevel: 'error' });
+const url = process.env.URL ?? 'http://localhost:4179/';
+const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
+const results = [], errors = [];
+const check = (run, id, name, ok, detail = '') => { results.push({ run, id, name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  [${run}] ${id}. ${name}${detail ? `  (${detail})` : ''}`); };
+
+async function open(run, profile) {
+  const context = await chromium.launchPersistentContext(profile, { args, viewport: { width: 1280, height: 720 } }), page = context.pages()[0] ?? await context.newPage();
+  page.on('pageerror', (e) => errors.push(`[${run}] ${e.stack?.slice(0, 500)}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)}`); });
+  await page.goto(`${url}?debug`); await page.waitForFunction(() => window.game?.engine, null, { timeout: 60000 });
+  await page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+  await page.evaluate(() => {
+    // How each kind of fight is played.
+    const can = (ids, id) => ids.includes(id);
+    window.P = {
+      plain: (c, ids) => c.player.stats.health < 40 && can(ids, 'potion') ? 'potion' : c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : can(ids, 'umbra_strike') ? 'umbra_strike' : can(ids, 'solara_whisper') ? 'solara_whisper' : 'attack',
+      merciful: (c, ids) => ['keepsake', 'umbra_whisper', 'solara_whisper', 'appeal'].find((id) => can(ids, id) && !(id === 'umbra_whisper' && c.enemies[0].health < 36)) ?? (c.player.stats.health < 35 && can(ids, 'potion') ? 'potion' : 'defend'),
+      ruthless: () => 'attack',
+      vigil: (c, ids) => c.enemies[0].intent.heavy && can(ids, 'solara_shield') ? 'solara_shield' : c.player.stats.health < 65 && can(ids, 'solara_heal') ? 'solara_heal' : 'defend',
+      wrath: (c, ids) => c.enemies[0].intent.heavy ? (can(ids, 'umbra_dash') ? 'umbra_dash' : 'defend') : can(ids, 'umbra_strike') ? 'umbra_strike' : 'attack',
+      unity: (c, ids) => {
+        const s = c.rule.status(c), heavy = c.enemies[0].intent.heavy;
+        if (heavy && !s.startsWith('Exposed') && can(ids, 'solara_shield')) return 'solara_shield';
+        if (c.player.stats.health < 45) return can(ids, 'solara_heal') ? 'solara_heal' : can(ids, 'potion') ? 'potion' : 'defend';
+        if (s.startsWith('The Sun') || s.startsWith('Exposed')) return can(ids, 'umbra_strike') ? 'umbra_strike' : s.startsWith('The Sun') ? 'defend' : 'attack';
+        return heavy || c.player.energy.current < 45 ? 'defend' : 'attack';
+      },
+    };
+    /** Goes somewhere on foot, dealing with any patrol met on the way. */
+    window.go = async (x, y, z, near) => { for (let i = 0; i < 8; i++) { const r = await D.walk(x, y, z, near); if (r === 'combat' || r === 'dialogue') { if (r === 'dialogue') await D.talk(); if (game.state.mode === 'combat') await settle('plain'); if (game.state.mode === 'explore') continue; } return r; } return 'gave up'; };
+    /** Finishes a fight, accepting another attempt if Kael falls. */
+    window.settle = async (policy) => { let last, falls = 0; for (let i = 0; i < 400; i++) { if (game.state.mode === 'combat') last = await D.fight(P[policy]); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } if (game.state.mode === 'explore') break; if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } return { ...last, falls }; };
+    window.act = async (id, answers) => { const i = D.find(id); const w = await go(...i.at, (i.radius ?? 2) * 0.58); return w === 'arrived' ? D.use(id, answers) : `${id}: ${w}`; };
+    window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; const w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
+    window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
+  });
+  const ev = (f, a) => page.evaluate(f, a);
+  const shot = async (name) => { if (!shots) return; await ev(async () => { await game.scene.whenReadyAsync(); D.render(); D.render(); }); await page.screenshot({ path: join(shots, `${run}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
+  return { context, page, ev, shot };
+}
+const all = (list) => list.every((r) => r === 'ok'), bad = (list) => list.filter((r) => r !== 'ok').join('; ');
+
+/** From the great door to the end of the chapter. Shared by both runs. */
+async function sanctuary(run, { ev, shot }) {
+  const door = await ev(() => act('great_door', ['Set Solara beneath the moon']));
+  await ev(() => D.advance(2)); await shot('door');
+  const down = await ev(() => act('altar'));
+  check(run, 14, 'Discover the ancient Sanctuary', door === 'ok' && down === 'ok' && await ev(() => game.state.has('read_prophecy')), bad([door, down])); await shot('hall');
+
+  await ev(() => go(20, -20, 66, 0.8));
+  const light = await ev(async () => {
+    const log = []; const m = [0, 1, 2]; // Try mirror positions the way a player would, until the seal is lit.
+    outer: for (let a = 0; a < 4; a++) { for (let b = 0; b < 4; b++) { for (let c = 0; c < 4; c++) { if (game.state.has('light_solved')) break outer; const r = await D.useMirror(2); if (r !== 'ok') { log.push(r); break outer; } } if (game.state.has('light_solved')) break outer; const r = await D.useMirror(1); if (r !== 'ok') { log.push(r); break outer; } } if (game.state.has('light_solved')) break outer; await D.useMirror(0); }
+    return log.join(';') || 'ok';
+  });
+  await shot('light'); await ev(async () => { for (let i = 0; i < 60 && game.state.mode !== 'combat'; i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } await D.advance(1.5); }); await shot('light-fight');
+  const f1 = await ev(() => settle('vigil'));
+  const one = await ev(() => game.state.has('trial_light')); console.log(`      Trial of Light: ${light}, ${JSON.stringify(f1)}`);
+
+  const dark = await ev(async () => {
+    const w = await go(20, -20, 21, 0.8); if (game.state.mode === 'dialogue') await D.talk(); if (w !== 'arrived') return w;
+    const hit = async (i) => { const o = D.find(`obelisk_${i}`); const w2 = await D.walk(...o.at, 1.6); if (w2 !== 'arrived') return `obelisk ${i}: ${w2}`; await D.press('KeyE'); return game.world.broken[i] || game.state.has('shadow_solved') ? 'ok' : `obelisk ${i} stands`; };
+    let r = await hit(0); if (r !== 'ok') return r; r = await hit(1); if (r !== 'ok') return r;
+    // Across the chasm: run at the edge, jump, and dash in the air.
+    r = await D.walk(20, -20, 17.2, 0.5); game.camera.yaw = Math.PI; D.key('keydown', 'KeyW'); D.key('keydown', 'ShiftLeft');
+    for (let n = 0; n < 200; n++) { const p = game.player; await D.advance(1 / 60, 1 / 60); if (p.z < 16.1 && p.grounded && p.z > 15) D.key('keydown', 'Space'); if (!p.grounded && p.z < 13.8) { D.tap('KeyQ'); } if (p.z < 9 && p.grounded) break; if (p.y < -24) break; }
+    for (const k of ['KeyW', 'ShiftLeft', 'Space']) D.key('keyup', k); await D.advance(0.3);
+    if (game.player.z > 9.4) return `did not cross the chasm: ${D.pos()}`;
+    return hit(2);
+  });
+  await shot('shadow'); await ev(async () => { for (let i = 0; i < 60 && game.state.mode !== 'combat'; i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } await D.advance(1.5); }); await shot('shadow-fight');
+  const f2 = await ev(() => settle('wrath')); console.log(`      Trial of Shadow: ${dark}, ${JSON.stringify(f2)}`);
+  const two = await ev(() => game.state.has('trial_shadow'));
+
+  const locked = await ev(() => game.souls.canUse('solara_heal'));
+  await ev(async () => { await D.walk(47, -20, 42); if (document.querySelector('.dialogue.on')) await D.talk(); await D.advance(1.5); }); await shot('guardian');
+  const f3 = await ev(() => settle('unity')); console.log(`      Trial of Unity: ${JSON.stringify(f3)}`);
+  const three = await ev(() => game.state.has('trial_unity')); await shot('after-trial');
+  check(run, 15, 'All three trial stages can be completed', one && two && three, `Light ${one}, Shadow ${two}, Unity ${three}`);
+  const skills = await ev(() => ({ skills: game.state.data.skills, right: game.inventory.has('solara') && game.inventory.has('umbra'), eclipse: game.souls.canUse('eclipse') }));
+  check(run, 16, 'Both swords unlock their basic abilities', !locked && skills.right && ['solara_heal', 'solara_shield', 'umbra_strike', 'umbra_dash'].every((s) => skills.skills.includes(s)), skills.skills.join(', '));
+  check(run, 17, 'The combined ultimate remains locked', !skills.eclipse && !skills.skills.includes('eclipse'));
+  const home = await ev(async () => { const r = await act('portal'); if (r !== 'ok' && game.state.mode === 'explore') return r; for (let i = 0; i < 40 && !document.querySelector('.menu.on.ending'); i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.2); } return document.querySelector('.menu.on.ending')?.innerText ?? 'no ending'; });
+  await shot('ending'); console.log(`      Ending: ${home.replace(/\n+/g, ' | ')}`);
+  await ev(() => click('Keep exploring')); return home.startsWith('End of Chapter');
+}
+
+async function saved() {
+  const run = 'saved', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot } = g;
+  check(run, 1, 'The application starts in the browser', await ev(() => !!document.querySelector('.menu.on.title'))); await ev(() => D.advance(0.5)); await shot('title');
+  const drawn = await ev(() => { D.render(); const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); D.render(); x.drawImage(document.querySelector('#game'), 0, 0, 32, 32); return new Set(x.getImageData(0, 0, 32, 32).data).size; });
+  check(run, 2, 'The 3D scene renders without errors', drawn > 20 && !errors.length, `${drawn} distinct colour values`);
+  await ev(() => click('New Game')); await ev(() => D.advance(1.5));
+
+  const move = await ev(async () => {
+    const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
+    D.key('keyup', 'KeyW'); D.key('keyup', 'ShiftLeft'); await D.advance(0.5); let top = p.y; const y = p.y; D.tap('Space'); for (let i = 0; i < 40; i++) { await D.advance(1 / 30); top = Math.max(top, p.y); } out.jump = top - y; out.landed = p.grounded;
+    const yaw = game.camera.yaw, canvas = document.querySelector('#game'); canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); window.dispatchEvent(new MouseEvent('mousemove', { movementX: 200 })); await D.advance(0.1); window.dispatchEvent(new MouseEvent('mouseup')); out.turn = Math.abs(game.camera.yaw - yaw); return out;
+  });
+  check(run, 3, 'Kael walks, runs, jumps and turns the camera', move.walk > 1.5 && move.run > move.walk * 1.4 && move.jump > 0.6 && move.landed && move.turn > 0.1, Object.entries(move).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(2) : v}`).join(', '));
+  const solid = await ev(async () => {
+    // Run at buildings, trees and fences from many directions for a while, and make sure Kael is never inside anything.
+    const c = game.world.collision, p = game.player; let worst = 0, sank = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const home = [p.x, p.y, p.z];
+    for (let n = 0; n < 60; n++) { let x, z; do { x = rnd() * 120 - 60; z = rnd() * 120 - 60; } while (c.push(x, z, c.terrain(x, z), 0.4).hit); p.place(x, c.terrain(x, z), z); game.camera.yaw = rnd() * 6.28; D.key('keydown', 'KeyW'); D.key('keydown', 'ShiftLeft'); for (let i = 0; i < 90; i++) p.update(1 / 30, game.camera.yaw, false); D.key('keyup', 'KeyW'); D.key('keyup', 'ShiftLeft'); const q = c.push(p.x, p.z, p.y, 0.3); worst = Math.max(worst, Math.hypot(q.x - p.x, q.z - p.z)); sank = Math.min(sank, p.y - c.terrain(p.x, p.z)); }
+    p.place(...home); return { worst, sank };
+  });
+  check(run, 4, 'Collision with buildings and ground is sensible', solid.worst < 0.12 && solid.sank > -0.3, `60 blind runs: deepest overlap ${solid.worst.toFixed(3)} m, lowest point ${solid.sank.toFixed(2)} m`);
+
+  const square = await ev(() => go(0, 0, -7)); await shot('square');
+  const finds = await ev(async () => { const r = []; for (const id of ['decree', 'statue', 'well', 'anvil', 'ledger']) r.push(await act(id)); return r; });
+  const people = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after']), await meet('brannoc', ['desert', 'healing potion', 'Whistle'])]); await ev(() => D.advance(0.3));
+  const wren = await ev(() => meet('wren', ['digging', 'way under', 'find him']));
+  const far = await ev(async () => { const r = []; for (const id of ['farm_chest', 'barn_sacks', 'camp', 'dispatch']) r.push(await act(id)); return r; });
+  check(run, 5, 'Kael can enter and explore Harrowmere', square === 'arrived' && await ev(() => game.state.data.discovered.length) > 5, `${await ev(() => game.state.data.discovered.join(', '))}`);
+  check(run, 6, 'Interactive objects show prompts and respond', all([...finds, ...people, wren, ...far]), bad([...finds, ...people, wren, ...far]) || `${finds.length + people.length + 1 + far.length} used`);
+  await ev(() => D.press('KeyI')); const bag = await ev(() => document.querySelector('.panel.on')?.innerText ?? ''); await shot('inventory'); await ev(() => D.press('KeyI'));
+  check(run, 7, 'The inventory shows the equipment', ['Steel Sword', 'Leather', 'Healing Potion', 'Food Ration', 'Rope', 'Basic Tools', 'gold'].every((t) => bag.includes(t)));
+  await ev(() => D.press('KeyM')); const map = await ev(() => ({ open: game.mapUI.isOpen, places: game.state.data.discovered, secret: game.state.data.discovered.some((d) => /tunnel|sanct|hall/i.test(d)) })); await shot('map'); await ev(() => D.press('KeyM'));
+  check(run, 8, 'The map shows discovered places and keeps secrets', map.open && map.places.length > 5 && !map.secret);
+
+  const at = await ev(async () => { const r = await D.walk(0, 0, 22); return r + game.state.mode; }); await shot('corin');
+  await ev(() => D.talk(['too late for you', 'Wren is alive'])); check(run, 9, 'The Lost Villager encounter starts', await ev(() => game.state.mode === 'combat'), at);
+  await ev(() => D.advance(1.5)); await shot('corin-fight');
+  check(run, 10, 'Combat switches to the turn-based screen', await ev(() => !!document.querySelector('.combat.on .actions button') && !!document.querySelector('.combat.on .foe')));
+  const before = await ev(() => game.energy.current), f = await ev(() => settle('merciful'));
+  check(run, 11, 'Attacks and available abilities can be used', f.used.some((u) => u.includes('whisper')), `${f.used.join(', ')} in ${f.turns} turns, energy started at ${Math.round(before)}`);
+  check(run, 12, 'Corin can be saved', await ev(() => game.state.has('corin_saved') && !game.state.has('corin_lost')), JSON.stringify(f)); await shot('corin-saved');
+
+  const hatch = await ev(async () => { for (let i = 0; i < 90 && !game.state.has('hatch_open'); i++) { const c = game.story.corin; if (Math.hypot(c.x - game.player.x, c.z - game.player.z) > 3) await go(c.x, c.y, c.z, 1.6); await D.advance(0.7); if (game.state.mode === 'dialogue') await D.talk(); } return game.state.has('hatch_open'); }); await shot('hatch');
+  const tunnels = await ev(async () => { const r = [await go(-29, -7, 12)]; await D.advance(0.2); r.push(await act('false_wall')); await D.advance(1.5); r.push(await act('hoard')); r.push(await act('store_crate')); return r; }); await shot('tunnels');
+  check(run, 13, "Reach the Smugglers' Tunnels through the tavern hatch", hatch && tunnels[0] === 'arrived' && all(tunnels.slice(1)), `Corin opened the hatch: ${hatch}. ${bad(tunnels.slice(1))}`);
+
+  // Saving and restarting the browser completely, in the middle of the game.
+  const was = await ev(async () => { const r = await go(-29, -7, 30); await D.press('Escape'); const s = await click('Save game'); return { r, s, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, text: document.querySelector('.menu.on').innerText }; }); await shot('pause');
+  check(run, 18, 'The game can be saved', was.s === 'ok' && was.text.includes('Game saved'), `pause menu: ${was.text.replace(/\n+/g, ', ')}`);
+  await g.context.close(); g = await open(run, profile);
+  const now = await g.ev(async () => { const c = await click('Continue'); return { c, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, corin: !!game.story.corin }; });
+  check(run, 19, 'Progress survives closing and restarting the browser', now.c === 'ok' && now.gold === was.gold && now.flags >= was.flags && Math.hypot(now.pos[0] - was.pos[0], now.pos[2] - was.pos[2]) < 0.5 && now.corin, `position ${now.pos}, gold ${now.gold}, ${now.flags} story flags`);
+
+  const end = await sanctuary(run, g);
+  const after = await g.ev(async () => { await D.advance(1); return [await meet('corin'), await meet('wren'), await meet('maren')]; }); await g.shot('after');
+  check(run, 20, 'No critical errors or broken interactions', end && all(after) && !errors.some((e) => e.startsWith(`[${run}]`)), bad(after) || `ending reached: ${end}`);
+  console.log(`      Decisions: ${await g.ev(() => game.state.data.decisions.map((d) => d.text).join(' '))}`);
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+async function defeated() {
+  const run = 'defeated', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  await ev(() => click('New Game')); await ev(() => D.advance(1));
+  await ev(async () => { await go(0, 0, -7); await D.walk(0, 0, 22); await D.talk(['Lie down']); }); await ev(() => settle('ruthless'));
+  check(run, 12, 'Corin can be defeated instead', await ev(() => game.state.has('corin_lost') && !game.state.has('corin_saved'))); await shot('lost');
+  const barred = await ev(async () => { const r = await act('hatch_above'); return r === 'ok' && !game.state.has('hatch_open'); });
+  const wren = await ev(async () => { const r = [await act('cellar', ['rafter'])]; await D.advance(0.3); r.push(await meet('wren', ['killed him'])); return r; });
+  const altar = await ev(async () => { const r = [await act('journal'), await act('rune_crown'), await act('rune_moon')]; const wrong = !game.state.has('altar_open'); for (const s of ['sun', 'moon', 'blades']) r.push(await act(`rune_${s}`)); await D.advance(4); return { r, wrong, open: game.state.has('altar_open') }; }); await shot('altar');
+  const down = await ev(() => go(0, -7, 60));
+  check(run, 13, "Reach the Smugglers' Tunnels through the chapel altar", barred && altar.wrong && altar.open && down === 'arrived' && all(wren), `tavern hatch barred: ${barred}, altar: ${bad(altar.r) || 'opened'}, stairs: ${down}, Wren: ${bad(wren) || 'spoken to'}`); await shot('crypt');
+  // The hatch can be unbarred from below, which joins the two routes.
+  const joined = await ev(async () => { const a = await go(-29, -7, 40); const b = await act('hatch_below'); await D.advance(2); const c = await go(-29, 0, -4); const d = await go(-29, -7, 40); return [a, b, c, d]; });
+  check(run, 13, 'The two routes join, and the pitch vents can be passed on foot', joined.join() === 'arrived,ok,arrived,arrived', joined.join(', '));
+  const end = await sanctuary(run, g);
+  check(run, 20, 'No critical errors or broken interactions', end && !errors.some((e) => e.startsWith(`[${run}]`)), `ending reached: ${end}`);
+  console.log(`      Decisions: ${await ev(() => game.state.data.decisions.map((d) => d.text).join(' '))}`);
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated };
+const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
+done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
+await server?.close?.(); server?.httpServer?.close();
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed} of ${results.length} checks passed. ${errors.length} errors.`); errors.forEach((e) => console.log(e));
+process.exit(failed || errors.length ? 1 : 0);

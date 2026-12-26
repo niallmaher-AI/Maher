@@ -1,0 +1,56 @@
+/**
+ * The vocabulary shared by the combat RULES (CombatManager) and the combat PRESENTATION (CombatStage, CombatUI).
+ * The rules produce a list of CombatEvents; the presentation plays them back one at a time. Because the rules never
+ * touch 3D code, whole fights can be simulated in a unit test.
+ */
+import type { EnemyDef, EnemyMove } from '../data/enemies';
+
+export type Outcome = 'ongoing' | 'victory' | 'defeat' | 'saved';
+
+export interface Fighter {
+  def: EnemyDef;
+  health: number;
+  maxHealth: number;
+  /** What it will do on its next turn. The player can see this. */
+  intent: EnemyMove;
+  turnsTaken: number;
+}
+
+export interface ActionView {
+  id: string;
+  label: string;
+  hint: string;
+  cost: number;
+  group: 'steel' | 'solara' | 'umbra' | 'item' | 'speak' | 'locked';
+  needsTarget: boolean;
+  /** Reason the action cannot be used right now, or undefined if it can. */
+  blocked?: string;
+}
+
+export type CombatEvent =
+  | { t: 'text'; text: string }
+  | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'dash' | 'defend' | 'item' | 'speak'; target?: number }
+  | { t: 'enemy'; enemy: number; heavy: boolean }
+  | { t: 'enemyHurt'; enemy: number; amount: number; health: number; kind: 'steel' | 'light' | 'shadow'; weak: boolean }
+  | { t: 'playerHurt'; amount: number; health: number; result: 'hit' | 'blocked' | 'shielded' | 'evaded' }
+  | { t: 'playerHeal'; amount: number; health: number }
+  | { t: 'energy'; energy: number }
+  | { t: 'meter'; value: number }
+  | { t: 'ward'; ward: 'sun' | 'moon'; up: boolean }
+  | { t: 'enemyDown'; enemy: number }
+  | { t: 'intents' }
+  | { t: 'end'; outcome: Outcome };
+
+/** A second bar shown in special fights, such as the curse's grip on Corin. */
+export interface Meter { label: string; value: number; max: number }
+
+/** What an ability can do to a fight. Implemented by CombatManager, used by Solara.ts and Umbra.ts. */
+export interface AbilityContext {
+  readonly target: number;
+  readonly spiritPower: number;
+  strike(target: number, power: number, kind: 'steel' | 'light' | 'shadow', ignoresArmour?: boolean): void;
+  heal(amount: number): void;
+  raiseShield(reduction: number): void;
+  prepareDash(bonus: number): void;
+  say(text: string): void;
+}

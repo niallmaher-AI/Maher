@@ -1,0 +1,120 @@
+/** The whole 3D world. It reads story flags and shows itself accordingly; it never decides the story. */
+import { Color3, TransformNode, type Scene } from '@babylonjs/core';
+import type { GameState } from '../game/GameState';
+import { Atmosphere } from './Atmosphere';
+import { CollisionWorld } from './CollisionWorld';
+import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
+import { buildTerrain } from './Terrain';
+import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
+import { buildVillage, type VillageParts } from './Village';
+import type { Camera, PBRMaterial } from '@babylonjs/core';
+
+/** Mirror angles 0 to 3 are 0, 45, 90 and 135 degrees. These are the ones that carry the light to the seal. */
+export const MIRROR_START = [0, 0, 2];
+const BEAM_HEIGHT = HALL_Y + 1.62;
+
+export class World {
+  readonly collision = new CollisionWorld();
+  readonly atmosphere: Atmosphere;
+  readonly materials: Materials;
+  private readonly surface: TransformNode;
+  private readonly below: TransformNode;
+  private readonly village: VillageParts;
+  readonly under: UndergroundParts;
+  private time = 0;
+  /** Current setting of each mirror. Reset when the chamber is re-entered from a save. */
+  mirrors = [...MIRROR_START];
+  /** Which obelisks are currently broken. */
+  readonly broken = [false, false, false];
+
+  constructor(scene: Scene, camera: Camera, private readonly state: GameState) {
+    this.materials = new Materials(scene);
+    this.atmosphere = new Atmosphere(scene, this.materials, camera);
+    this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
+    buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
+    this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
+    this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
+    this.sync(true);
+  }
+
+  private get movables() { return [...this.village.movables, ...this.under.movables]; }
+
+  /** Makes doors, barriers and glowing symbols match the story flags. */
+  sync(instantly: boolean): void {
+    const s = this.state;
+    for (const m of this.movables) m.set(s.has(m.flag), instantly);
+    const awake = s.has('swords_stirred'), open = s.has('altar_open'), touched = String(s.data.flags.altar_order ?? '').split(',');
+    const light = (glyph: Glyph, colour: Color3, on: number) => { (this.village.glyphs[glyph].material as PBRMaterial).emissiveColor = awake ? colour.scale(open || touched.includes(glyph) ? on : 0.35) : new Color3(0.07, 0.065, 0.06); };
+    light('sun', SOLARA_COLOUR, 1.9); light('moon', UMBRA_COLOUR, 3); light('blades', new Color3(0.85, 0.6, 1), 2); light('crown', new Color3(0.75, 0.1, 0.08), 1);
+    const door = s.has('door_open') ? 2.2 : 0.55;
+    (this.under.doorGlyphs.sun.material as PBRMaterial).emissiveColor = SOLARA_COLOUR.scale(door); (this.under.doorGlyphs.moon.material as PBRMaterial).emissiveColor = UMBRA_COLOUR.scale(door * 1.5);
+    this.under.portal.setEnabled(s.has('trial_unity'));
+    if (s.has('light_solved')) this.mirrors = [1, 3, 1]; else if (instantly) this.mirrors = [...MIRROR_START];
+    this.showMirrors();
+    this.under.obelisks.forEach((_o, i) => this.setObelisk(i, s.has('shadow_solved')));
+  }
+
+  // --- Trial of Light: the beam ---------------------------------------------
+
+  turnMirror(index: number): boolean {
+    this.mirrors[index] = (this.mirrors[index] + 1) % 4;
+    return this.showMirrors();
+  }
+
+  /** Follows the light from mirror to mirror. Returns true if it reaches the seal. */
+  private showMirrors(): boolean {
+    const { mirrors, beam, sunSeal } = this.under;
+    mirrors.forEach((m, i) => { m.node.rotation.y = -this.mirrors[i] * Math.PI / 4; });
+    let x = 15, z = 62.6, dx = 0, dz = 1, solved = false;
+    beam.forEach((b) => b.setEnabled(false));
+    for (let i = 0; i < beam.length; i++) {
+      // Find the nearest thing in this direction: a mirror, the seal, or the wall.
+      let distance = dx ? (dx > 0 ? 28 - x : x - 12) : (dz > 0 ? 76 - z : z - 60), hit = -1;
+      mirrors.forEach((m, k) => { const along = (m.x - x) * dx + (m.z - z) * dz, off = Math.abs((m.x - x) * dz - (m.z - z) * dx); if (along > 0.1 && off < 0.3 && along < distance) { distance = along; hit = k; } });
+      const seal = (20.62 - x) * dx + (66.5 - z) * dz, sealOff = Math.abs((20.62 - x) * dz - (66.5 - z) * dx);
+      if (seal > 0.1 && sealOff < 0.3 && seal < distance) { distance = seal; solved = dx === -1; hit = -1; }
+      const b = beam[i]; b.setEnabled(true); b.unfreezeWorldMatrix();
+      b.position.set(x + dx * distance / 2, BEAM_HEIGHT, z + dz * distance / 2); b.scaling.set(dx ? distance : 0.055, 0.055, dz ? distance : 0.055);
+      if (hit < 0) break;
+      x = mirrors[hit].x; z = mirrors[hit].z;
+      const angle = this.mirrors[hit];
+      if (angle === 1) [dx, dz] = [dz, dx];         // "/" sends north to east
+      else if (angle === 3) [dx, dz] = [-dz, -dx];  // "\" sends east to south
+      else break;                                   // Edge-on or face-on: the light stops here
+    }
+    sunSeal.emissiveColor = SOLARA_COLOUR.scale(solved ? 2.4 : 0.15);
+    return solved;
+  }
+
+  // --- Trial of Shadow: the obelisks ----------------------------------------
+
+  setObelisk(index: number, broken: boolean): void {
+    const o = this.under.obelisks[index];
+    this.broken[index] = broken;
+    o.whole.setEnabled(!broken); o.broken.setEnabled(broken); o.box.enabled = !broken;
+    if (broken && !this.state.has('shadow_solved')) this.atmosphere.burst(o.x, HALL_Y + 1.4, o.z, UMBRA_COLOUR, 60);
+  }
+
+  // --------------------------------------------------------------------------
+
+  /** Returns true while a pitch vent is burning at this position. */
+  update(dt: number, x: number, y: number, z: number): { burning: boolean } {
+    this.time += dt;
+    this.surface.setEnabled(y > -5.2);
+    this.below.setEnabled(y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11)));
+    for (const m of this.movables) m.update(dt);
+    let burning = false;
+    const off = this.state.has('vents_off');
+    for (const v of this.under.vents) {
+      const t = (this.time + v.phase) % 4.2, rise = off ? 0 : t < 1.7 ? Math.min(1, t * 5) * Math.min(1, (1.7 - t) * 5) : 0;
+      v.on = rise > 0.35;
+      // A small warning flicker just before the jet.
+      const size = off ? 0 : Math.max(rise * 2.6, t > 3.5 ? 0.35 : 0.12);
+      const f = v.flame.mesh; f.isVisible = size > 0; f.scaling.set(size * 0.75, size * (1 + Math.sin(this.time * 25) * 0.08), 1); f.position.y = v.y + size * 0.42;
+      if (v.flame.light) { v.flame.light.enabled = rise > 0.05 || !off; v.flame.light.intensity = 1 + rise * 10; }
+      if (v.on && Math.hypot(x - v.x, z - v.z) < 1.0 && Math.abs(y - v.y) < 1.5) burning = true;
+    }
+    this.atmosphere.update(dt, x, y, z);
+    return { burning };
+  }
+}

@@ -1,0 +1,94 @@
+/** Enemy statistics and moves. Combat code reads these; it contains no enemy-specific numbers. */
+
+export type DamageType = 'steel' | 'light' | 'shadow';
+
+export interface EnemyMove {
+  name: string;
+  power: number;
+  /** Heavy moves hit hard, and reward the player for defending. */
+  heavy?: boolean;
+  /** Shown to the player BEFORE the move happens, so that they can plan. */
+  telegraph: string;
+  /** Relative chance of being picked. Ignored when the enemy has a fixed `pattern`. */
+  weight?: number;
+}
+
+/** Which body the 3D code builds for this enemy (see player/HumanoidModel.ts). */
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  appearance: AppearanceId;
+  health: number;
+  armour: number;
+  weakness?: DamageType;
+  moves: EnemyMove[];
+  /** Fixed order of moves (indexes into `moves`), for scripted fights. Repeats. */
+  pattern?: number[];
+  xp: number;
+  gold: number;
+  lore: string;
+}
+
+const list: EnemyDef[] = [
+  { id: 'forsaken_villager', name: 'Forsaken Villager', appearance: 'forsakenVillager', health: 26, armour: 0, weakness: 'light', xp: 18, gold: 2,
+    lore: 'Still wearing an apron. Still, now and then, wiping its hands on it.',
+    moves: [
+      { name: 'Clutch', power: 9, weight: 3, telegraph: 'reaches out as if to greet you' },
+      { name: 'Wail', power: 15, heavy: true, weight: 1, telegraph: 'draws a long breath it does not need' },
+    ] },
+  { id: 'forsaken_soldier', name: 'Forsaken Soldier', appearance: 'forsakenSoldier', health: 34, armour: 2, weakness: 'light', xp: 26, gold: 6,
+    lore: 'Ninth Banner colours. Kael may have trained this one.',
+    moves: [
+      { name: 'Rusted cut', power: 11, weight: 3, telegraph: 'lifts its blade in a drill-yard guard' },
+      { name: 'Executioner\'s swing', power: 19, heavy: true, weight: 1, telegraph: 'raises its blade high in both hands' },
+    ] },
+  { id: 'kingsman', name: 'King\'s Soldier', appearance: 'kingsman', health: 32, armour: 2, weakness: 'shadow', xp: 24, gold: 9,
+    lore: 'Alive, frightened, and paid to be neither.',
+    moves: [
+      { name: 'Thrust', power: 11, weight: 3, telegraph: 'levels a sword at your chest' },
+      { name: 'Shield rush', power: 17, heavy: true, weight: 1, telegraph: 'drops a shoulder and digs in both feet' },
+    ] },
+
+  { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 66, armour: 0, weakness: 'light', xp: 60, gold: 0,
+    lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',
+    moves: [
+      { name: 'Grasping blow', power: 12, telegraph: 'staggers towards you, fists closed' },
+      { name: 'Cooper\'s hammer', power: 21, heavy: true, telegraph: 'lifts the hammer above his head' },
+    ], pattern: [0, 0, 1] },
+
+  { id: 'echo_light', name: 'Echo of the Last Dawn', appearance: 'shadeOfLight', health: 999, armour: 99, xp: 40, gold: 0,
+    lore: 'It cannot be cut. It is only asking whether you will still be standing at sunrise.',
+    moves: [
+      { name: 'Searing gaze', power: 24, telegraph: 'turns its burning face towards you' },
+      { name: 'Noonfall', power: 48, heavy: true, telegraph: 'gathers the light of the whole room above you' },
+    ], pattern: [0, 1, 0, 0, 1] },
+  { id: 'shade_wrath', name: 'Shade of Wrath', appearance: 'shadeOfWrath', health: 95, armour: 0, xp: 50, gold: 0,
+    lore: 'It stands the way you stand. It holds its swords the way you hold yours.',
+    moves: [
+      { name: 'Mirrored cut', power: 15, telegraph: 'copies your stance exactly' },
+      { name: 'Every blow you regret', power: 46, heavy: true, telegraph: 'crosses both blades behind its head' },
+    ], pattern: [0, 1] },
+  { id: 'guardian', name: 'The Guardian of Two Souls', appearance: 'guardian', health: 120, armour: 2, xp: 120, gold: 0,
+    lore: 'It has waited so long that its hands have worn grooves in its own sword.',
+    moves: [
+      { name: 'Stone sweep', power: 15, telegraph: 'drags its greatsword in a slow arc' },
+      { name: 'Judgement', power: 34, heavy: true, telegraph: 'raises its greatsword to the ceiling' },
+    ], pattern: [0, 1] },
+];
+
+export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(list.map((e) => [e.id, e]));
+
+/** Patrols that walk the world. `route` points are x, z in metres. Defeated patrols stay defeated (saved by id). */
+export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; loot?: [item: string, quantity: number][] }
+export const PATROLS: PatrolDef[] = [
+  { id: 'kings_patrol', level: 'surface', y: 0, members: ['kingsman', 'kingsman'], route: [[24, 12], [62, 12]], speed: 1.3,
+    bark: '"There! Two swords. That is him. That is the traitor!"', skipIf: 'patrol_dismissed', loot: [['potion', 1]] },
+  { id: 'field_forsaken', level: 'surface', y: 0, members: ['forsaken_villager', 'forsaken_villager'], route: [[-54, 9], [-30, 14], [-32, 21], [-54, 18]], speed: 0.8,
+    bark: '"Is it... is it harvest? Is it time to come in?"', loot: [['ration', 1]] },
+  { id: 'lone_soldier', level: 'surface', y: 0, members: ['forsaken_soldier'], route: [[14, 48], [24, 62], [14, 64]], speed: 0.8,
+    bark: '"Ninth Banner... form up... Sir Kael, we cannot find our feet..."' },
+  { id: 'tunnel_dead', level: 'under', y: -7, members: ['forsaken_soldier', 'forsaken_villager'], route: [[-32, 39], [-26, 45], [-32, 45]], speed: 0.8,
+    bark: '"It is behind the door. It has always been behind the door."', loot: [['potion', 1]] },
+];
