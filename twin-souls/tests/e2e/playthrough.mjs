@@ -134,9 +134,9 @@ async function saved() {
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
-    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'tick', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
+    for (const name of ['step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'tick', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
-      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
+      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.natureVolume = 0; audio.start(); audio.play(name);
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
       s.buffer = raw; a.type = b.type = 'highpass'; a.frequency.value = b.frequency.value = 250; s.connect(a).connect(b).connect(q.destination); s.start(); const d = (await q.startRendering()).getChannelData(0);
       let best = 0; for (let i = 0; i + 2400 < d.length; i += 2400) { let sum = 0; for (let k = 0; k < 2400; k++) sum += d[i + k] ** 2; best = Math.max(best, sum / 2400); }
@@ -145,21 +145,22 @@ async function saved() {
     window.AudioContext = Live; return list;
   });
   check(run, 'sound', 'Every sound can be heard on small speakers', loud.every((l) => l.level > -33 && l.peak < 1), loud.map((l) => `${l.name} ${l.level} dB`).join(', '));
-  // Render 20 seconds of each piece to memory and measure it. Then use the real switches in Settings.
+  // Render 20 seconds of the music and of the background sounds of each place to memory, and measure them. Then use the real switches in Settings.
   const music = await ev(async () => {
     const Live = window.AudioContext, out = {};
-    for (const mood of ['village', 'under', 'combat', 'off']) {
+    for (const [name, chapter, place, fighting] of [['village', 1, 'surface', false], ['tunnels', 1, 'tunnels', false], ['sanctuary', 1, 'sanctuary', false], ['fight1', 1, 'surface', true], ['mountain', 2, 'mountain', false], ['fight2', 2, 'mountain', true], ['off', 1, 'surface', false]]) for (const part of ['music', 'nature']) {
       const line = new OfflineAudioContext(1, 32000 * 20, 32000); window.AudioContext = function () { return line; };
-      const a = new game.audio.constructor(); a.volume = 0; a.musicOn = mood !== 'off'; a.start(); a.music.setMood(mood === 'off' ? 'village' : mood); a.music.tick(20);
-      const d = (await line.startRendering()).getChannelData(0); let sum = 0, peak = 0; for (const x of d) { sum += x * x; peak = Math.max(peak, Math.abs(x)); } out[mood] = { level: Math.round(10 * Math.log10(sum / d.length + 1e-12)), peak: +peak.toFixed(2) };
+      const a = new game.audio.constructor(); a.volume = 0; a.musicOn = part === 'music' && name !== 'off'; a.natureVolume = part === 'nature' && name !== 'off' ? 0.5 : 0; a.start(); a.setPlace(chapter, place, fighting); a.music.tick(20); a.nature.tick(20);
+      const d = (await line.startRendering()).getChannelData(0).subarray(32000 * 4); let sum = 0, peak = 0; for (const x of d) { sum += x * x; peak = Math.max(peak, Math.abs(x)); } (out[name] ??= {})[part] = { level: Math.round(10 * Math.log10(sum / d.length + 1e-12)), peak: +peak.toFixed(2) };
     }
     window.AudioContext = Live; return out;
   });
   await ev(() => click('Settings')); await shot('settings');
   const row = (name) => g.page.locator('.menu label', { hasText: name }).locator('input').first();
-  await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5');
+  await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); await row('Nature sounds volume').fill('0.3'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.natureVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5'); await row('Nature sounds volume').fill('0.5');
   await ev(() => click('Back'));
-  check(run, 'music', 'Music plays in each place, and can be switched off or turned down on its own', ['village', 'under', 'combat'].every((m) => music[m].level > -36 && music[m].level < -14 && music[m].peak < 0.95) && music.off.level < -90 && quiet.join() === 'false,0.2,0.7' && loudAgain, JSON.stringify(music));
+  const { off, ...places } = music;
+  check(run, 'music', 'Every place has its own music and background sounds, and each can be turned down on its own', Object.values(places).every((p) => p.music.level > -36 && p.music.level < -14 && p.music.peak < 0.95 && p.nature.level > -46 && p.nature.level < -20 && p.nature.peak < 0.95) && off.music.level < -90 && off.nature.level < -90 && quiet.join() === 'false,0.2,0.3,0.7' && loudAgain, JSON.stringify(music));
   await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {

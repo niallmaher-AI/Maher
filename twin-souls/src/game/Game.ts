@@ -86,7 +86,7 @@ export class Game {
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
@@ -245,7 +245,7 @@ export class Game {
     this.applySettings();
   }
   applySettings(): void {
-    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake;
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake;
     document.documentElement.style.setProperty('--text', String(s.textSize)); document.documentElement.classList.toggle('plain-text', s.plainText);
     if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
@@ -307,7 +307,7 @@ export class Game {
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
     this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter, this.chapter === 2 ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }
