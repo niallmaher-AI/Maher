@@ -56,7 +56,7 @@ async function open(run, profile) {
     window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
   });
   const ev = (f, a) => page.evaluate(f, a);
-  const shot = async (name) => { if (!shots) return; await ev(async () => { await game.scene.whenReadyAsync(); D.render(); D.render(); }); await page.screenshot({ path: join(shots, `${run}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
+  const shot = async (name) => { if (!shots) return; await ev(async () => { await Promise.race([game.scene.whenReadyAsync(), D.real(3000)]); D.render(); D.render(); }); await page.screenshot({ path: join(shots, `${run}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
   return { context, page, ev, shot };
 }
 const all = (list) => list.every((r) => r === 'ok'), bad = (list) => list.filter((r) => r !== 'ok').join('; ');

@@ -211,9 +211,19 @@ export class Game {
 
   start(): void {
     this.engine.runRenderLoop(() => {
-      const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
-      this.update(dt); this.scene.render();
+      const real = this.engine.getDeltaTime() / 1000, dt = Math.min(0.05, real);
+      this.update(dt); this.scene.render(); this.watchSpeed(real);
     });
+  }
+
+  /** If a computer cannot keep up, step the graphics down once or twice rather than let the game stutter. */
+  private slowFor = 0;
+  private watchSpeed(seconds: number): void {
+    if (this.state.mode !== 'explore' || this.settings.quality === 'low' || seconds > 0.5) return;
+    this.slowFor = Math.max(0, this.slowFor + (seconds > 1 / 28 ? seconds : -seconds * 2));
+    if (this.slowFor < 6) return;
+    this.slowFor = 0; this.settings.quality = this.settings.quality === 'high' ? 'medium' : 'low'; this.applySettings();
+    this.hud.notice(`Graphics lowered to ${this.settings.quality} for smoother play. Change this in Settings`);
   }
 
   update(dt: number): void {

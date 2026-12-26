@@ -22,7 +22,8 @@ requestAnimationFrame(() => setTimeout(async () => {
     const debug = new URLSearchParams(location.search).has('debug');
     if (debug) Object.assign(window, { game, interactions: INTERACTIONS });
     game.update(0.016);
-    if (!debug) await game.scene.whenReadyAsync();
+    // Wait for the shaders, but never for longer than a few seconds: anything late simply appears when it is ready.
+    if (!debug) await Promise.race([game.scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);
     game.start();
     loading.remove();
   } catch (error) {
