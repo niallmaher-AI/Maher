@@ -21,8 +21,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 42 fast tests of the rules, the collision and the story data |
-| `npm run test:e2e` | Plays the whole chapter twice in a real browser. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 62 fast tests of the rules, building, the collision and the story data |
+| `npm run test:e2e` | Plays the whole chapter twice in a real browser, and builds a house in a third run. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -35,11 +35,25 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Space | Jump |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| B | Start or finish building |
 | I / M / Esc | Inventory / map / pause |
 | Backspace / X | In a conversation: read earlier lines again / skip to the next choice or the end |
 | 1 to 9, Tab | Choose in fights and conversations / change target |
 
 Every key above can be changed in **Controls**, on the main menu or the pause menu, except Esc and the number keys. The right and middle mouse buttons can be used too.
+
+## Building
+
+1. **Gather.** Walk up to a heap of timber or stone near a ruined house, or to any tree in or near the village, and press E. A tree takes three blows.
+2. **Press B.** Choose a piece with 1 to 9. A see-through copy shows where it will go: gold means it fits, red means it does not, and the reason is shown.
+3. **Look where you want it and click,** or press E. T or the mouse wheel turns it.
+4. **Press 0 to take pieces down.** All the materials come back.
+
+Pieces snap to a grid of 2 metre squares and can be up to four storeys high. Upper floors and roofs need walls beneath them. Prices and gathering amounts are in `src/data/buildables.ts`.
+
+Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
+
+![A house built in Harrowmere](docs/images/building.jpg)
 
 ## What happens in the chapter
 
@@ -59,6 +73,7 @@ This section contains spoilers. The shortest route takes four steps.
 - The Lost Villager encounter with both outcomes, and later events that change because of it.
 - Three survivors, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
+- Building: nine kinds of piece, made from timber and stone gathered in the village, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished
@@ -73,6 +88,7 @@ This section contains spoilers. The shortest route takes four steps.
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren and Brannoc were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Saves** | One slot, kept in this browser only |
+| **What building is for** | In this chapter, only itself. Chapter Two is planned to use it first for reaching hidden places (bridges, ladders, ramps), then for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, enemies ignore buildings, and pieces stand only on the level ground of the village. Heaps and trees do not grow back |
 | **Shops, crafting, side quests, other regions** | Not started. Gold is collected but cannot be spent |
 | **Gamepad and touch** | Not supported |
 

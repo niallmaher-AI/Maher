@@ -1,5 +1,6 @@
 /** Inventory, equipment, character attributes and the record of decisions. Opened with the inventory key. */
 import type { Game } from '../game/Game';
+import { controls } from '../game/Controls';
 import type { Attribute } from '../game/GameState';
 import { ABILITIES } from '../data/abilities';
 import { ITEMS, type EquipSlot, type ItemDef } from '../data/items';
@@ -46,6 +47,6 @@ export class InventoryUI {
     }
     if (item.heal) buttons.push(el('button', { text: stats.health >= stats.maxHealth ? 'Already at full health' : 'Use', disabled: stats.health >= stats.maxHealth, onclick: () => { if (stats.consume(item.id) !== null) this.game.audio.play('heal'); this.draw(); } }));
     if (item.body) buttons.push(el('button', { text: 'Read', onclick: () => this.game.readFromInventory(item.name, item.body!) }));
-    return el('div', { class: 'details' }, el('h3', { text: item.name }), el('p', { text: item.description }), el('div', { class: 'row' }, ...buttons));
+    return el('div', { class: 'details' }, el('h3', { text: item.name }), el('p', { text: controls.fill(item.description) }), el('div', { class: 'row' }, ...buttons));
   }
 }

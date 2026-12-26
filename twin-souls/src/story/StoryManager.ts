@@ -5,6 +5,7 @@
 import { PATROLS, type PatrolDef } from '../data/enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
+import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { createCharacter, type LookId } from '../player/HumanoidModel';
@@ -14,8 +15,6 @@ import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 
 interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number }
-/** The way Corin leads Kael: down from the chapel road, across the square, into the tavern. */
-const CORIN_ROUTE: [number, number][] = [[-3, 19], [-11, 9.5], [-16.5, 4], [-20.5, 4], [-25.6, 2.6]];
 const OBELISK_SECONDS = 22;
 
 export class StoryManager {
@@ -67,6 +66,9 @@ export class StoryManager {
   }
 
   // --- Every frame ---------------------------------------------------------
+
+  /** Everyone who is somewhere in the world, so that nothing is built on top of them. */
+  actors(): Actor[] { return [...this.people.map((p) => p.actor), ...this.patrols.flatMap((p) => p.actors), ...(this.corin ? [this.corin] : [])]; }
 
   /** Models keep breathing in every mode. */
   animate(dt: number): void {

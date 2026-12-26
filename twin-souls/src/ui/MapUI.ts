@@ -1,5 +1,6 @@
 /** The map. Buildings and rooms are drawn from the same data that builds the world, and only where Kael has been. Opened with M. */
 import type { Game } from '../game/Game';
+import { PIECES } from '../data/buildables';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
@@ -44,6 +45,7 @@ export class MapUI {
       for (const [x1, z1, x2, z2, w] of ROADS) { c.strokeStyle = '#b79c6c'; c.lineWidth = w * scale; c.beginPath(); c.moveTo(X(x1), Y(z1)); c.lineTo(X(x2), Y(z2)); c.stroke(); }
       c.fillStyle = '#b79c6c'; c.beginPath(); c.arc(X(0), Y(0), 12.5 * scale, 0, 7); c.fill(); c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
       for (const h of ALL_BUILDINGS) { const s = h.faces % 180 !== 0, w = s ? h.depth : h.width, d = s ? h.width : h.depth; c.fillStyle = h.id === 'chapel' ? '#7d6a4d' : '#8d7650'; c.fillRect(X(h.x - w / 2), Y(h.z + d / 2), w * scale, d * scale); c.strokeRect(X(h.x - w / 2), Y(h.z + d / 2), w * scale, d * scale); }
+      c.fillStyle = '#a5622f'; for (const b of this.game.build.plan.pieces) if (PIECES[b.kind].fits === 'cell') c.fillRect(X(b.x - 1), Y(b.z + 1), 2 * scale, 2 * scale); else { const s = b.turn % 2 !== 0; c.fillRect(X(b.x - (s ? 0.2 : 1)), Y(b.z + (s ? 1 : 0.2)), (s ? 0.4 : 2) * scale, (s ? 2 : 0.4) * scale); }
       c.setLineDash([3, 9]); c.beginPath(); c.arc(X(0), Y(0), VILLAGE_RADIUS * scale, 0, 7); c.stroke(); c.setLineDash([]);
     } else for (const r of ROOMS) {
       // A room appears once you have been close to its middle, so hidden rooms stay hidden.

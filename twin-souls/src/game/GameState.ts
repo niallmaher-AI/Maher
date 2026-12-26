@@ -8,6 +8,7 @@
  *     so the systems cannot fight each other for the player's input.
  */
 import { STARTING_EQUIPMENT, STARTING_GOLD, STARTING_INVENTORY, type EquipSlot } from '../data/items';
+import type { SavedPiece } from '../building/BuildPlan';
 import { PLAYER, SPIRIT_ENERGY } from '../data/balance';
 
 export type GameMode = 'menu' | 'explore' | 'dialogue' | 'combat' | 'panel' | 'paused' | 'scripted';
@@ -38,6 +39,10 @@ export interface SaveData {
   discovered: string[];
   /** Map squares Kael has walked near, as "level:x:z". */
   explored: string[];
+  /** What Kael has built (see building/BuildPlan.ts). */
+  built: SavedPiece[];
+  /** Trees felled and heaps picked up. */
+  gathered: string[];
 }
 
 export const START_POSITION = { x: 0, y: 0, z: -78, yaw: 0 };
@@ -55,7 +60,7 @@ export function newGame(): SaveData {
     gold: STARTING_GOLD,
     inventory: { ...STARTING_INVENTORY },
     equipment: { ...STARTING_EQUIPMENT },
-    skills: [], flags: {}, decisions: [], discovered: [], explored: [],
+    skills: [], flags: {}, decisions: [], discovered: [], explored: [], built: [], gathered: [],
   };
 }
 

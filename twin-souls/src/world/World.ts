@@ -4,7 +4,7 @@ import type { GameState } from '../game/GameState';
 import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
-import { buildTerrain } from './Terrain';
+import { buildTerrain, type Vegetation } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
 import { buildVillage, type VillageParts } from './Village';
 import type { Camera, PBRMaterial } from '@babylonjs/core';
@@ -17,7 +17,9 @@ export class World {
   readonly collision = new CollisionWorld();
   readonly atmosphere: Atmosphere;
   readonly materials: Materials;
-  private readonly surface: TransformNode;
+  /** Everything above ground. Hidden while Kael is far below. */
+  readonly surface: TransformNode;
+  readonly vegetation: Vegetation;
   private readonly below: TransformNode;
   private readonly village: VillageParts;
   readonly under: UndergroundParts;
@@ -31,7 +33,7 @@ export class World {
     this.materials = new Materials(scene);
     this.atmosphere = new Atmosphere(scene, this.materials, camera);
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
-    buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
+    this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     this.sync(true);
@@ -114,6 +116,7 @@ export class World {
       if (v.flame.light) { v.flame.light.enabled = rise > 0.05 || !off; v.flame.light.intensity = 1 + rise * 10; }
       if (v.on && Math.hypot(x - v.x, z - v.z) < 1.0 && Math.abs(y - v.y) < 1.5) burning = true;
     }
+    this.vegetation.update(dt);
     this.atmosphere.update(dt, x, y, z);
     return { burning };
   }

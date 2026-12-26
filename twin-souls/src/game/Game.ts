@@ -4,6 +4,8 @@
  */
 import { Engine, Scene, Vector3, CreatePlane, type InstancedMesh, Mesh, Color3 } from '@babylonjs/core';
 import { AudioManager } from '../audio/AudioManager';
+import { BuildManager } from '../building/BuildManager';
+import { Gathering } from '../building/Gathering';
 import type { CombatPlayer } from '../combat/CombatManager';
 import { CombatStage, type FightOptions } from '../combat/CombatStage';
 import type { Outcome } from '../combat/CombatTurn';
@@ -20,6 +22,7 @@ import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
 import { QuestManager } from '../story/QuestManager';
 import { StoryManager } from '../story/StoryManager';
+import { BuildUI } from '../ui/BuildUI';
 import { CombatUI } from '../ui/CombatUI';
 import { DialogueUI } from '../ui/DialogueUI';
 import { el } from '../ui/dom';
@@ -58,6 +61,9 @@ export class Game {
   readonly player: PlayerController;
   readonly story: StoryManager;
   readonly stage: CombatStage;
+  readonly gathering: Gathering;
+  readonly build: BuildManager;
+  readonly buildUI: BuildUI;
   readonly hud: HUD;
   readonly combatUI: CombatUI;
   readonly dialogueUI: DialogueUI;
@@ -90,6 +96,7 @@ export class Game {
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.menu = new PauseMenu(this, layer); layer.append(this.curtain);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
     this.stage = new CombatStage(this); this.story = new StoryManager(this);
+    this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
     this.loadSettings();
@@ -103,7 +110,7 @@ export class Game {
       if (['hatch_open', 'altar_open', 'door_open', 'hoard_open', 'read_prophecy', 'trial_light', 'trial_shadow'].includes(flag)) this.audio.play('stone');
       if (flag === 'wren_freed' || flag === 'patrol_dismissed') this.refreshPeople = true;
     };
-    this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else this.input.unlock(); };
+    this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else { this.input.unlock(); this.build.close(); } };
     this.consequences.onNotice = (text, kind) => this.hud.notice(text, kind);
     this.consequences.onRun = (action) => this.story.run(action);
     this.stats.onLevelUp = (level) => { this.audio.play('level'); this.hud.notice(`Level ${level}. You have attribute points to spend ({inventory})`, 'level'); };
@@ -141,6 +148,7 @@ export class Game {
     this.state.data = data;
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
+    this.gathering.restore(); this.build.restore();
     this.world.sync(true); this.story.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
@@ -154,6 +162,8 @@ export class Game {
     const p = this.player; this.state.data.player = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
     this.autosaveIn = 30; return this.saves.save(this.state.data);
   }
+  /** After a small change worth keeping: save within a few seconds, so that many changes make one save. */
+  saveSoon(): void { this.autosaveIn = Math.min(this.autosaveIn, 3); }
   pause(): void { const m = this.state.mode; if (m === 'menu' || m === 'paused' || this.menu.isOpen) return; this.pausedFrom = m; this.state.mode = 'paused'; this.menu.pause(); }
   resume(): void { this.menu.close(); this.state.mode = this.pausedFrom; }
 
@@ -243,7 +253,8 @@ export class Game {
       this.mapUI.explore();
       this.story.update(dt);
       if (state.mode === 'explore') {
-        const near = this.story.nearest(); this.hud.setPrompt(near?.prompt ?? null);
+        this.build.update();
+        const near = this.build.active ? null : this.story.nearest() ?? this.gathering.nearest(); this.hud.setPrompt(near?.prompt ?? null);
         if (near && input.wasPressed('interact')) near.use();
       }
       this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
@@ -258,6 +269,6 @@ export class Game {
     this.glints.forEach((g, i) => { const def = INTERACTIONS.find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
     this.audio.setPlace(p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : 'surface', state.mode === 'combat');
-    this.hud.update(); input.endFrame();
+    this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

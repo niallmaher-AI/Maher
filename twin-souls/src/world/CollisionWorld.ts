@@ -51,6 +51,28 @@ export class CollisionWorld {
     return box;
   }
 
+  /** Takes boxes and floors away again, for things Kael builds and dismantles. */
+  remove(parts: (Box | Floor)[]): void {
+    const gone = new Set<Box | Floor>(parts), keep = <T extends Box | Floor>(list: T[]) => { for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1); };
+    keep(this.boxes); keep(this.floors); for (const cell of this.grid.values()) keep(cell);
+  }
+
+  /** Does any box that `counts` overlap this upright, unrotated area? Used to decide whether there is room to build. */
+  overlaps(a: { minX: number; maxX: number; minZ: number; maxZ: number; bottom: number; top: number }, counts: (b: Box) => boolean): boolean {
+    const cx = (a.minX + a.maxX) / 2, cz = (a.minZ + a.maxZ) / 2, hx = (a.maxX - a.minX) / 2, hz = (a.maxZ - a.minZ) / 2;
+    const seen = new Set<Box>();
+    for (let i = Math.floor(a.minX / CELL); i <= Math.floor(a.maxX / CELL); i++) for (let j = Math.floor(a.minZ / CELL); j <= Math.floor(a.maxZ / CELL); j++) for (const b of this.grid.get(`${i},${j}`) ?? []) {
+      if (seen.has(b)) continue;
+      seen.add(b); if (b.bottom >= a.top || b.top <= a.bottom || !counts(b)) continue;
+      // Two rectangles are apart if, looking along one side of either of them, there is a gap between their shadows.
+      const dx = b.x - cx, dz = b.z - cz, c = Math.abs(b.cos), s = Math.abs(b.sin);
+      if (Math.abs(dx) >= hx + b.halfX * c + b.halfZ * s || Math.abs(dz) >= hz + b.halfX * s + b.halfZ * c) continue;
+      if (Math.abs(dx * b.cos - dz * b.sin) >= b.halfX + hx * c + hz * s || Math.abs(dx * b.sin + dz * b.cos) >= b.halfZ + hx * s + hz * c) continue;
+      return true;
+    }
+    return false;
+  }
+
   addFloor(minX: number, maxX: number, minZ: number, maxZ: number, y0: number, y1 = y0, axis: 'x' | 'z' = 'z'): Floor {
     const floor: Floor = { minX, maxX, minZ, maxZ, y0, y1, axis, enabled: true };
     this.floors.push(floor);
@@ -125,14 +147,18 @@ export class CollisionWorld {
       for (const b of this.near(ax + (bx - ax) * s / steps, az + (bz - az) * s / steps)) {
         if (!b.enabled || seen.has(b) || (b.cameraOnly && !forCamera)) continue;
         seen.add(b);
-        const ox = ax - b.x, oz = az - b.z, vx = bx - ax, vz = bz - az;
-        const t = slab([ox * b.cos - oz * b.sin, ay, ox * b.sin + oz * b.cos], [vx * b.cos - vz * b.sin, by - ay, vx * b.sin + vz * b.cos],
-          [-b.halfX, b.bottom, -b.halfZ], [b.halfX, b.top, b.halfZ]);
+        const t = rayBox(b, ax, ay, az, bx, by, bz);
         if (t !== null && t < nearest) nearest = t;
       }
     }
     return nearest;
   }
+}
+
+/** How far along a line from a to b it enters a box, from 0 to 1, or null if it misses. */
+export function rayBox(b: Box, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
+  const ox = ax - b.x, oz = az - b.z, vx = bx - ax, vz = bz - az;
+  return slab([ox * b.cos - oz * b.sin, ay, ox * b.sin + oz * b.cos], [vx * b.cos - vz * b.sin, by - ay, vx * b.sin + vz * b.cos], [-b.halfX, b.bottom, -b.halfZ], [b.halfX, b.top, b.halfZ]);
 }
 
 /** Standard ray against box test: clip the line by each pair of parallel faces in turn. */

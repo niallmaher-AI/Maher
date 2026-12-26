@@ -42,6 +42,8 @@ export class MeshBatch {
   private readonly parts = new Map<MaterialKey, Buffers>();
   private frame = Matrix.Identity();
   private seed = 1;
+  /** Fixes the random variation of the next shapes, so that rebuilding a mesh does not change how each part looks. */
+  startAt(seed: number): void { this.seed = seed; }
 
   /** Everything added after this is placed relative to this point and turned by `rotation`. */
   setFrame(x: number, y: number, z: number, rotation = 0): void {

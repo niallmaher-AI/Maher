@@ -69,7 +69,7 @@ export class PauseMenu {
       button.addEventListener('click', () => { if (!button.classList.contains('waiting')) listen(a.id, button); });
       list.append(el('dt', { text: a.name }), el('dd', {}, button));
     }
-    for (const [k, t] of [['Mouse', 'Look (click the game first, or drag)'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights']]) list.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
+    for (const [k, t] of [['Mouse', 'Look (click the game first, or drag)'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights, or a piece to build'], ['Click', 'Building: place or take down (or use the Interact key)'], ['Wheel', 'Building: turn the piece']]) list.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
     this.show('pause wide', el('h1', { text: 'Controls' }), status, list, this.item('Restore the original controls', () => { stop(); controls.reset(); status.textContent = 'The original controls are back.'; }), this.item('Back', () => { stop(); back(); }));
   }
 
