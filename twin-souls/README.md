@@ -23,7 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 101 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm test` | Runs 135 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
@@ -37,6 +38,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Space | Jump. In a fight, time a hit or a block. Clicking works too |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| F | Listen to the swords: sparks drift towards the objective |
+| N | Write a note about a bug, an idea or something confusing |
 | B | Start or finish building |
 | T / G | While building: turn the piece / show the other page of pieces |
 | I / M / Esc | Inventory / map / pause |
@@ -44,6 +47,14 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | 1 to 9, Tab | Choose in fights and conversations / change target |
 
 Every key above can be changed in **Controls**, on the main menu or the pause menu, except Esc and the number keys. The right and middle mouse buttons can be used too.
+
+**A game controller** works as well. Connect it by cable or Bluetooth and press any button. The names on the screen change to match an Xbox, PlayStation or Nintendo controller. **Controls** lists what each button does. They cannot be changed yet.
+
+**The yellow star** on the compass and the map shows where the story goes next. When it waits at one end of the compass, turn that way. Settings, under Reading and comfort, can hide it.
+
+## Notes for testers
+
+Press **N** at any time, even in a fight or a conversation. Choose bug, idea or confusing, write what happened and keep the note. It also records the chapter, the place, the objective and what Kael was doing. **My notes**, in the pause menu, puts them all in one file to send. The end of each chapter offers the same.
 
 ## Fights: watch the ring
 
@@ -55,7 +66,13 @@ A white ring closes on a circle just before a blow lands. Press Space, or click,
 | **Good** | 1.25 times the damage | About two thirds of the damage |
 | **Missed, or not pressed** | Normal damage, a little Spirit Energy | Full damage. Defend still stops 65% of it, and gives a little energy |
 
-The first fight begins with three practice rings. **Story**, **Normal** and **Hard** change how exact the press must be and how hard enemies hit. Choose when a new game starts, and change it at any time in Settings.
+The first fight begins with three practice rings. **Story**, **Normal** and **Hard** change how exact the press must be, how hard enemies hit and how much they can take. Choose when a new game starts, and change it at any time in Settings.
+
+**Read what is coming.** Above each enemy is what it will do next. A heavy attack can be broken by striking that enemy with a sword's power, which costs it the turn. A perfect ordinary strike halves the blow. Story bosses follow their own rules, and say so.
+
+**Armour helps but never makes Kael safe.** It takes its number off each blow, up to half of it.
+
+**After losing**, fight again at once with the health and potions you had, or step away. **Settings > Timing help** gives more time for each press, or does the timing for you, on any difficulty.
 
 ## Building
 
@@ -155,17 +172,18 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
-| **Gamepad and touch** | Not supported |
+| **Controller** | Tested with a pretend one only, not yet with a real one. Notes need a keyboard |
+| **Touch screens** | Not supported |
 
 The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
 
 ## Known limitations
 
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 55 MB, mostly the people. The game shows a black screen for a moment while they load.
+- The download is about 37 MB: the people, the surfaces and the code are roughly a third each. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
-- Clearing the browser's site data deletes the save.
+- Clearing the browser's site data deletes the save, and Safari can delete it after seven days without a visit. **Back up my progress**, on the main menu, saves it to a file.
 - Tested in Chromium. Firefox and Safari have not been tested.
 
 ## Where to go next
