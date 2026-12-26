@@ -12,7 +12,7 @@ export const ACTIONS: { id: Action; name: string; code: string; label: string }[
   { id: 'right', name: 'Move right', code: 'KeyD', label: 'D' },
   { id: 'sprintToggle', name: 'Sprint on or off', code: 'KeyR', label: 'R' },
   { id: 'sprint', name: 'Sprint while held', code: 'Shift', label: 'Shift' },
-  { id: 'jump', name: 'Jump', code: 'Space', label: 'Space' },
+  { id: 'jump', name: 'Jump. In a fight: time a hit or block', code: 'Space', label: 'Space' },
   { id: 'interact', name: 'Interact, continue', code: 'KeyE', label: 'E' },
   { id: 'dash', name: 'Dash, once Umbra allows it', code: 'KeyQ', label: 'Q' },
   { id: 'inventory', name: 'Inventory', code: 'KeyI', label: 'I' },

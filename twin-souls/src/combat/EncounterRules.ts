@@ -2,6 +2,7 @@
  * Special rules for story fights. An ordinary fight uses an empty rule. A rule can add actions, change damage and
  * decide the outcome, so CombatManager itself never needs to know who Corin or the Guardian are.
  */
+import { TIMING } from '../data/balance';
 import type { ActionView, Meter, Outcome } from './CombatTurn';
 import type { CombatManager } from './CombatManager';
 
@@ -68,14 +69,14 @@ export function lostVillagerRule(options: { startingGrip: number; hasKeepsake: b
       }
       return false;
     },
-    // The swords bite at the curse more than at the man.
-    modifyDamage: (_c, _t, damage, kind) => kind === 'light' ? damage * 0.35 : kind === 'shadow' ? damage * 0.75 : damage,
+    // The swords bite at the curse more than at the man. Good timing with Umbra harms the curse, never Corin.
+    modifyDamage: (c, _t, damage, kind) => kind === 'light' ? damage * 0.35 : kind === 'shadow' ? damage * 0.75 / TIMING.strike[c.strikeGrade] : damage,
     afterStrike: (c, _target, _kind, action) => {
       if (action === 'attack') { c.say('Pain is something the curse can use. Its grip tightens.'); loosen(c, -8); }
     },
     afterAbility: (c, action) => {
       if (action === 'solara_whisper') loosen(c, 24);
-      if (action === 'umbra_whisper') loosen(c, 34);
+      if (action === 'umbra_whisper') loosen(c, { ordinary: 34, good: 38, perfect: 42 }[c.strikeGrade]);
     },
     afterBlock: (c) => { c.say('Kael holds him off without striking back.'); loosen(c, 5); },
     endOfRound: (c) => loosen(c, -5),

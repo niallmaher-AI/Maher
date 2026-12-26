@@ -3,6 +3,7 @@ import { Color3, TransformNode, type Scene } from '@babylonjs/core';
 import type { GameState } from '../game/GameState';
 import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
+import { buildFinds } from './Finds';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
 import { buildTerrain } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
@@ -34,6 +35,7 @@ export class World {
     buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
+    buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
     this.sync(true);
   }
 

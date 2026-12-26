@@ -30,11 +30,13 @@ export interface Look {
 const DEAD: Rgb = [0.34, 0.36, 0.32];
 const EMBER_EYES: Rgb = [1, 0.32, 0.06];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper', Look> = {
   kael: { skin: [0.62, 0.41, 0.29], hair: [0.05, 0.03, 0.02], beard: true, longHair: true, torso: [0.23, 0.13, 0.075], torsoMaterial: 'leather', sleeves: [0.13, 0.12, 0.11],
     legs: [0.09, 0.08, 0.075], boots: [0.11, 0.065, 0.04], skirt: 0.34, leatherwork: true, cloak: [0.075, 0.09, 0.085], weapon: 'twin' },
   maren: { scale: 0.93, skin: [0.6, 0.42, 0.32], hair: [0.42, 0.4, 0.38], longHair: true, torso: [0.2, 0.13, 0.1], sleeves: [0.26, 0.22, 0.17], legs: [0.12, 0.1, 0.09], boots: [0.08, 0.05, 0.04], skirt: 0.78, hood: [0.17, 0.09, 0.07] },
   wren: { scale: 0.88, bulk: 0.88, skin: [0.66, 0.45, 0.34], hair: [0.24, 0.1, 0.04], longHair: true, torso: [0.17, 0.21, 0.14], sleeves: [0.3, 0.27, 0.21], legs: [0.13, 0.11, 0.09], boots: [0.09, 0.06, 0.04], skirt: 0.4 },
+  tam: { scale: 0.72, bulk: 0.95, skin: [0.64, 0.44, 0.33], hair: [0.3, 0.17, 0.07], torso: [0.24, 0.17, 0.08], sleeves: [0.3, 0.27, 0.2], legs: [0.12, 0.11, 0.1], boots: [0.08, 0.055, 0.04], skirt: 0.28 },
+  hesper: { scale: 0.9, hunch: 0.16, skin: [0.58, 0.4, 0.31], hair: [0.6, 0.58, 0.55], longHair: true, torso: [0.15, 0.17, 0.2], sleeves: [0.22, 0.21, 0.19], legs: [0.11, 0.1, 0.09], boots: [0.08, 0.05, 0.04], skirt: 0.8, cloak: [0.16, 0.14, 0.11], hood: [0.3, 0.28, 0.24] },
   brannoc: { skin: [0.6, 0.4, 0.3], hair: [0.14, 0.09, 0.05], beard: true, torso: [0.2, 0.2, 0.2], torsoMaterial: 'metal', mail: true, sleeves: [0.17, 0.17, 0.17], legs: [0.1, 0.09, 0.09], boots: [0.07, 0.05, 0.04], skirt: 0.32, tabard: [0.17, 0.02, 0.025], weapon: 'none' },
   corinSaved: { bulk: 1.12, skin: [0.52, 0.4, 0.32], hair: [0.2, 0.17, 0.14], beard: true, torso: [0.24, 0.2, 0.15], sleeves: [0.24, 0.2, 0.15], legs: [0.1, 0.09, 0.08], boots: [0.07, 0.05, 0.04], skirt: 0.3, apron: [0.17, 0.11, 0.07], weapon: 'hammer' },
   corin: { bulk: 1.12, hunch: 0.3, skin: DEAD, hair: [0.14, 0.13, 0.12], beard: true, torso: [0.15, 0.13, 0.1], sleeves: [0.15, 0.13, 0.1], legs: [0.07, 0.06, 0.06], boots: [0.05, 0.04, 0.03], skirt: 0.3, apron: [0.11, 0.07, 0.05], weapon: 'hammer', eyes: EMBER_EYES },

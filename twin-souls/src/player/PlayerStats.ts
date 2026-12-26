@@ -25,7 +25,7 @@ export class PlayerStats {
 
   get maxHealth(): number {
     return PLAYER.baseHealth + this.s.attributes.vigour * PLAYER.healthPerVigour
-      + (this.s.level - 1) * PLAYER.healthPerLevel + this.inventory.bonus('maxHealth');
+      + (this.s.level - 1) * PLAYER.healthPerLevel + this.inventory.bonus('maxHealth') + (this.state.has('shrine_blessed') ? 10 : 0);
   }
   get attack(): number {
     return PLAYER.baseAttack + this.s.attributes.might * PLAYER.attackPerMight + this.inventory.bonus('attack')

@@ -25,14 +25,14 @@ export class InventoryUI {
     const attributes = el('div', { class: 'attrs' }, ...(Object.keys(ATTRIBUTE_INFO) as Attribute[]).map((a) => el('div', {}, el('span', { text: ATTRIBUTE_INFO[a].name }), el('b', { text: String(stats.attributes[a]) }), el('small', { text: ATTRIBUTE_INFO[a].effect }),
       ...(stats.attributePoints ? [el('button', { text: '+', aria: `Raise ${ATTRIBUTE_INFO[a].name}`, onclick: () => { stats.spendPoint(a); this.game.audio.play('click'); this.draw(); } })] : []))));
     const abilities = el('ul', { class: 'skills' }, ...Object.values(ABILITIES).filter((a) => a.tier !== 'whisper').map((a) => { const has = souls.isUnlocked(a.id); return el('li', { class: `${has ? a.sword : 'locked'}`, title: a.description }, el('span', { text: a.name }), el('em', { text: has ? `${a.cost} energy` : 'Locked' })); }));
-    const decisions = state.data.decisions;
+    const decisions = state.data.decisions, side = this.game.quests.sideStories();
     this.root.replaceChildren(el('div', { class: 'sheet' },
       el('header', {}, el('h1', { text: 'Inventory' }), el('span', { class: 'gold', text: `${inventory.gold} gold` }), el('button', { class: 'close', onclick: () => this.game.togglePanel('inventory') }, keycap('inventory'), 'Close')),
       el('section', { class: 'bag' }, el('h2', { text: 'Carried' }), list, this.details(ITEMS[this.selected])),
       el('section', {}, el('h2', { text: 'Equipped' }), equip, el('h2', { text: `Kael, level ${stats.level}` }),
         el('p', { class: 'line', text: `Health ${stats.health} / ${stats.maxHealth}. Spirit Energy ${Math.round(energy.current)} / ${energy.max}. Attack ${stats.attack}. Armour ${stats.armour}. Experience ${stats.xp} / ${stats.xpNeeded}.` }),
         ...(stats.attributePoints ? [el('p', { class: 'points', text: `${stats.attributePoints} attribute ${stats.attributePoints === 1 ? 'point' : 'points'} to spend` })] : []), attributes),
-      el('section', {}, el('h2', { text: 'The Twin Souls' }), abilities, el('h2', { text: 'What you have done' }), decisions.length ? el('ul', { class: 'deeds' }, ...decisions.map((d) => el('li', { text: d.text }))) : el('p', { class: 'line', text: 'Nothing yet that anyone will remember.' }))));
+      el('section', {}, el('h2', { text: 'The Twin Souls' }), abilities, ...(side.length ? [el('h2', { text: 'Side stories' }), el('ul', { class: 'deeds side' }, ...side.map((q) => el('li', { class: q.done ? 'done' : '' }, el('b', { text: q.title }), q.text)))] : []), el('h2', { text: 'What you have done' }), decisions.length ? el('ul', { class: 'deeds' }, ...decisions.map((d) => el('li', { text: d.text }))) : el('p', { class: 'line', text: 'Nothing yet that anyone will remember.' }))));
   }
 
   private details(item: ItemDef | undefined): HTMLElement {

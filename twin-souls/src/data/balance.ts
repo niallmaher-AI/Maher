@@ -1,9 +1,35 @@
 /** Tuning numbers for the whole game, kept in one place so balance changes never touch logic. */
 
 /**
- * SPIRIT ENERGY: PROVISIONAL DESIGN.
- * How energy is replenished has not been finally decided. All of the current rules are the numbers
- * below, read only by magic/SpiritEnergy.ts. Set a value to 0 to switch that source off.
+ * TIMING. When a blow is about to land, a ring closes on a target. Pressing the key as they meet makes Kael's own hits
+ * stronger and softens the enemy's. The better the moment, the higher the grade.
+ */
+export type Grade = 'ordinary' | 'good' | 'perfect';
+export const TIMING = {
+  /** Kael's damage is multiplied by this. */
+  strike: { ordinary: 1, good: 1.25, perfect: 1.5 } as Record<Grade, number>,
+  /** This share of an enemy's blow still gets through. It combines with Defend and the Dawn Shield. */
+  guard: { ordinary: 1, good: 0.65, perfect: 0.35 } as Record<Grade, number>,
+  /** Seconds between the ring appearing and the blow landing. Heavy blows take longer. */
+  lead: 0.95,
+  heavyLead: 1.25,
+  /** Enemies vary their speed by up to this many seconds, so that the rhythm cannot simply be learned. */
+  vary: 0.18,
+};
+
+/** DIFFICULTY. `perfect` and `good` are seconds allowed either side of the exact moment. */
+export type Difficulty = 'story' | 'normal' | 'hard';
+export interface DifficultyDef { name: string; about: string; perfect: number; good: number; /** Multiplies the damage enemies do. */ enemyDamage: number }
+export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
+  story: { name: 'Story', about: 'Plenty of time to press the key, and gentler enemies. You can finish without good timing.', perfect: 0.14, good: 0.3, enemyDamage: 0.7 },
+  normal: { name: 'Normal', about: 'Fair timing. Fights reward attention and forgive a few mistakes.', perfect: 0.08, good: 0.18, enemyDamage: 1 },
+  hard: { name: 'Hard', about: 'A narrow moment and heavier blows. You will need to block well.', perfect: 0.045, good: 0.105, enemyDamage: 1.3 },
+};
+
+/**
+ * SPIRIT ENERGY rewards good timing (Niall's decision, 26 December 2026). Well-timed hits and blocks give the most, and
+ * ordinary ones still give a little. Every number is here and is read only by magic/SpiritEnergy.ts. Set a value to 0 to
+ * switch that source off.
  */
 export const SPIRIT_ENERGY = {
   baseMax: 100,
@@ -14,11 +40,11 @@ export const SPIRIT_ENERGY = {
   exploringPerSecond: 0.8,
   exploreCap: 0.6,
   gains: {
-    hit: 10,       // landing an ordinary attack
-    block: 14,     // defending against any attack
-    counter: 10,   // extra, for defending against a HEAVY attack
-    weakness: 12,  // damaging an enemy with something it is weak to
-  },
+    hit: { ordinary: 4, good: 10, perfect: 16 },       // landing an ordinary attack
+    block: { ordinary: 5, good: 10, perfect: 16 },     // blocking an attack
+    counter: { ordinary: 3, good: 6, perfect: 10 },    // extra, for blocking a HEAVY attack
+    weakness: { ordinary: 12, good: 12, perfect: 12 }, // damaging an enemy with something it is weak to
+  } satisfies Record<string, Record<Grade, number>>,
 };
 export type EnergySource = keyof typeof SPIRIT_ENERGY.gains;
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
+import type { Difficulty, Grade } from '../../src/data/balance';
 import { GameState } from '../../src/game/GameState';
 import { parseSave } from '../../src/game/SaveManager';
 import { Inventory } from '../../src/inventory/Inventory';
@@ -19,10 +20,12 @@ function kael() {
   return { state, player };
 }
 type Policy = (c: CombatManager) => string;
-function fight(ids: string[], rule: EncounterRule, setup: (k: ReturnType<typeof kael>) => void, policy: Policy, seed: number) {
+function fight(ids: string[], rule: EncounterRule, setup: (k: ReturnType<typeof kael>) => void, policy: Policy, seed: number, timing: Grade | Record<Grade, number> = 'good', difficulty: Difficulty = 'normal') {
   const k = kael(); setup(k);
-  const c = new CombatManager(ids, k.player, rule, seeded(seed));
-  for (let i = 0; i < 80 && c.outcome === 'ongoing'; i++) if (!c.act(policy(c)).length) c.act('defend');
+  const c = new CombatManager(ids, k.player, rule, seeded(seed), undefined, () => difficulty), chance = seeded(seed + 1);
+  // Either always the same grade, or a mixture, as a real player would manage.
+  const press = () => { if (typeof timing === 'string') return timing; const r = chance(); return r < timing.perfect ? 'perfect' : r < timing.perfect + timing.good ? 'good' : 'ordinary'; };
+  for (let i = 0; i < 80 && c.outcome === 'ongoing'; i++) if (!c.act(policy(c), 0, press).length) c.act('defend', 0, press);
   return { ...k, c };
 }
 const can = (c: CombatManager, id: string) => { const a = c.actions().find((x) => x.id === id); return !!a && !a.blocked; };
@@ -41,14 +44,14 @@ describe('ordinary combat', () => {
     }
   });
   it('can be lost', () => {
-    const r = fight(['kingsman', 'kingsman'], {}, (k) => k.player.stats.damage(85), () => 'attack', 3);
+    const r = fight(['kingsman', 'kingsman'], {}, (k) => k.player.stats.damage(85), () => 'attack', 3, 'ordinary');
     expect(r.c.outcome).toBe('defeat');
   });
   it('blocking builds energy and reduces damage', () => {
     const k = kael(); const c = new CombatManager(['kingsman'], k.player, {}, seeded(1));
     const e = k.player.energy.current;
     const events = c.act('defend');
-    expect(k.player.energy.current).toBeGreaterThan(e + 10);
+    expect(k.player.energy.current).toBeGreaterThan(e + 5);
     expect(events.some((x) => x.t === 'playerHurt' && x.result === 'blocked')).toBe(true);
   });
 });

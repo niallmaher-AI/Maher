@@ -54,7 +54,17 @@ The game is always in one **mode**: menu, exploring, dialogue, combat, panel or 
 
 `CombatManager.ts` takes an action and returns a list of events: *Kael attacked, the enemy lost 16 health, the enemy hit back*. `CombatStage.ts` then plays that list with models, camera and sound.
 
+Timing needs one more step, because the damage depends on a key press that has not happened yet. So the rules hand over the events one at a time. When they reach a timed blow they stop and wait for an answer: *ordinary*, *good* or *perfect*. In TypeScript, a function that can stop and wait like this is called a **generator**. The stage shows the closing ring, `gradePress()` in `Timing.ts` turns the moment of the press into a grade, and the rules carry on. In the tests, the answer comes straight away, with no ring and no picture.
+
 This is the most useful separation in the project. Because the rules can run without a picture, the tests play hundreds of fights in under a second. That is how the balance was set: a sensible player nearly always wins, and one who only presses Attack loses the trials.
+
+### A fight looks for open ground
+
+A fight can start in a doorway, where the camera has nowhere to go. Before each one, `Staging.ts` tries several hundred arrangements near Kael. Each is given a **cost**: a little for every step he has to move, more if the camera is squeezed, more if an enemy is hidden behind his back. The cheapest one wins. This idea, scoring many options and taking the best, is useful all over game development.
+
+### Village life is separate from the story
+
+`VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
 
 ### Special fights are add-on rules
 
@@ -84,13 +94,16 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | An ability's cost, strength or wording | `src/data/abilities.ts` |
 | Enemies, patrol routes and loot | `src/data/enemies.ts` |
 | What people say | `src/data/dialogue.ts` |
+| How exact a key press must be, and the difficulty settings | `TIMING` and `DIFFICULTY` in `src/data/balance.ts` |
 | Things to find, and thoughts on entering a place | `src/data/interactions.ts` |
+| Hidden places and side stories | `src/data/finds.ts`, `src/data/sideDialogue.ts` and `SIDE_STORIES` in `src/data/quests.ts` |
+| Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Colours, armour and hair of a character | `src/player/Appearance.ts` |
 
-**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, change `hit: 10` to `hit: 30` and save. The game reloads. Fight a patrol and notice how much more often you can use the swords. Then change it back.
+**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
 
 ## Looking inside while it runs
 
@@ -98,4 +111,4 @@ Open http://localhost:5173/?debug, press F12 and choose Console. Try `game.state
 
 ## Automated tests
 
-`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays the chapter twice, once saving Corin and once not. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check, and turned to face whatever he is about to use.
+`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it three times: saving Corin, cutting him down, and doing the side stories. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.

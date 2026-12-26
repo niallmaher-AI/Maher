@@ -1,10 +1,12 @@
 /** Main menu, pause menu, settings, controls, and the defeat and chapter-end screens. */
 import type { Game } from '../game/Game';
+import { SECRETS } from '../data/finds';
+import { DIFFICULTY, type Difficulty } from '../data/balance';
 import type { Quality } from '../world/Atmosphere';
 import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keycap } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality }
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; difficulty: Difficulty }
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -18,9 +20,16 @@ export class PauseMenu {
     const save = this.game.saves.load(), g = this.game;
     this.show('title', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: 'Chapter One: What the Fire Uncovered' }),
       ...(save ? [this.item('Continue', () => g.continueGame())] : []),
-      this.item('New Game', () => save ? this.confirm('Start again? Your saved game will be replaced.', () => g.startNew(), () => this.main()) : g.startNew()),
+      this.item('New Game', () => save ? this.confirm('Start again? Your saved game will be replaced.', () => this.chooseDifficulty(), () => this.main()) : this.chooseDifficulty()),
       this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
+  }
+  private chooseDifficulty(): void {
+    const g = this.game;
+    this.show('pause', el('h1', { text: 'Choose a difficulty' }), el('p', { class: 'sub', text: 'You can change this at any time in Settings.' }),
+      ...(Object.keys(DIFFICULTY) as Difficulty[]).flatMap((id) => [this.item(DIFFICULTY[id].name, () => { g.settings.difficulty = id; g.applySettings(); g.startNew(); }), el('p', { class: 'sub about', text: DIFFICULTY[id].about })]),
+      this.item('Back', () => this.main()));
+    ([...this.root.querySelectorAll('button')].find((b) => b.textContent === DIFFICULTY.normal.name))?.focus({ preventScroll: true });
   }
   pause(): void {
     const g = this.game;
@@ -40,8 +49,11 @@ export class PauseMenu {
     const music = el('input'); music.type = 'checkbox'; music.checked = s.music; music.addEventListener('change', () => { s.music = music.checked; apply(); });
     const run = el('input'); run.type = 'checkbox'; run.checked = s.sprint; run.addEventListener('change', () => { s.sprint = run.checked; apply(); });
     const q = el('select'); for (const [v, t] of [['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Quality; apply(); });
+    const level = el('select'), about = el('p', { class: 'sub about', text: DIFFICULTY[s.difficulty].about });
+    for (const id of Object.keys(DIFFICULTY) as Difficulty[]) { const o = el('option', { text: DIFFICULTY[id].name }); o.value = id; o.selected = s.difficulty === id; level.append(o); }
+    level.addEventListener('change', () => { s.difficulty = level.value as Difficulty; about.textContent = DIFFICULTY[s.difficulty].about; apply(); });
     const status = el('p', { class: 'sub' });
-    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+    this.show('pause', el('h1', { text: 'Settings' }), el('label', {}, el('span', { text: 'Difficulty' }), level), about, slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
   }
   /** Every action with its key. Choosing one waits for the next key or mouse button and gives it that job. */
   controls(back: () => void): void {
@@ -77,6 +89,6 @@ export class PauseMenu {
   ending(): Promise<void> {
     const d = this.game.state.data;
     return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter One' }), el('p', { class: 'sub', text: 'What Harrowmere will remember' }), el('ul', { class: 'deeds' }, ...d.decisions.map((x) => el('li', { text: x.text }))),
-      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${d.discovered.length} places discovered.` }), this.item('Keep exploring', () => { this.close(); r(); })));
+      el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${d.discovered.length} places discovered. ${SECRETS.filter((id) => d.flags[`used_${id}`]).length} of ${SECRETS.length} secrets found.` }), this.item('Keep exploring', () => { this.close(); r(); })));
   }
 }

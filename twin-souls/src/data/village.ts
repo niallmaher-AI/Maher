@@ -62,6 +62,8 @@ export const PLACES: PlaceDef[] = [
   { id: 'barn', name: 'Tithe Barn', x: -42, z: 32, level: 'surface', radius: 10 },
   { id: 'stones', name: 'Standing Stones', x: STANDING_STONES.x, z: STANDING_STONES.z, level: 'surface', radius: 9 },
   { id: 'camp', name: 'Foresters\' Camp', x: HUNTERS_CAMP.x, z: HUNTERS_CAMP.z, level: 'surface', radius: 9 },
+  { id: 'mill', name: 'The Mill Race', x: 61, z: -14, level: 'surface', radius: 5 },
+  { id: 'shrine', name: 'Shepherds\' Shrine', x: -65, z: 13, level: 'surface', radius: 5 },
   { id: 'storage', name: 'Smugglers\' Store', x: -29, z: 20, level: 'under', radius: 7 },
   { id: 'hoard', name: 'Jory\'s Hoard', x: -39, z: 20, level: 'under', radius: 3 },
   { id: 'junction', name: 'The Old Crossing', x: -29, z: 42, level: 'under', radius: 7 },

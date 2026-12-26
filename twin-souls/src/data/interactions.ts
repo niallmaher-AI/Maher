@@ -1,5 +1,6 @@
 /** Things in the world that Kael can use with E. Positions are x, y, z in metres. */
 import type { Condition, Effect } from '../story/Script';
+import { FINDS, SIDE_TRIGGERS } from './finds';
 
 export interface InteractionDef {
   id: string;
@@ -19,6 +20,8 @@ export interface InteractionDef {
   repeat?: boolean;
   /** Shows a faint glimmer so that small finds are not missed. */
   glint?: boolean;
+  /** Hidden on purpose: no glimmer, and the dog can sniff it out. */
+  secret?: boolean;
 }
 
 const U = -7, H = -20;
@@ -68,6 +71,8 @@ export const INTERACTIONS: InteractionDef[] = [
   { id: 'light_retry', at: [20, H, 70.6], radius: 2.4, prompt: 'Face the Echo', if: [{ flag: 'light_solved' }, { notFlag: 'trial_light' }], repeat: true, do: [{ run: 'fight_light' }] },
   ...[[14.6, 21], [25.4, 18], [20, 6.2]].map(([x, z], i): InteractionDef => ({ id: `obelisk_${i}`, at: [x, H, z], radius: 2.2, prompt: 'Shatter the obelisk', if: [{ flag: 'trial_light' }, { notFlag: 'shadow_solved' }], repeat: true, do: [{ run: `obelisk_${i}` }] })),
   { id: 'shadow_retry', at: [20, H, 19.6], radius: 2.4, prompt: 'Face the Shade', if: [{ flag: 'shadow_solved' }, { notFlag: 'trial_shadow' }], repeat: true, do: [{ run: 'fight_shadow' }] },
+
+  ...FINDS,
 ];
 
 /** Places that trigger something when Kael walks into them. */
@@ -88,4 +93,5 @@ export const TRIGGERS: TriggerDef[] = [
   { id: 'light_chamber', at: [20, H, 61.5], radius: 2.6, if: [{ notFlag: 'light_solved' }], thought: 'Mirrors, a flame, and a seal in the shape of a sun. The light has to be carried there.' },
   { id: 'shadow_chamber', at: [20, H, 22.6], radius: 2.6, if: [{ flag: 'trial_light' }, { notFlag: 'shadow_solved' }], do: [{ run: 'shadow_intro' }] },
   { id: 'unity', at: [45.5, H, 42], radius: 3.4, if: [{ flag: 'trial_shadow' }, { notFlag: 'trial_unity' }], do: [{ run: 'fight_unity' }] },
+  ...SIDE_TRIGGERS,
 ];

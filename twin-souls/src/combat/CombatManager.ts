@@ -1,9 +1,13 @@
 /**
- * The rules of turn-based combat. One call to act() plays Kael's action and then every enemy's reply,
- * and returns what happened as a list of events. There is no 3D, UI or timing in this file.
+ * The rules of turn-based combat. turn() plays Kael's action and then every enemy's reply, one event at a time. There is
+ * no 3D or UI in this file.
+ *
+ * turn() is a GENERATOR: a function that can stop half way, hand something out with `yield`, and carry on when it gets an
+ * answer. When a blow is about to land it hands out a `timed` event and waits to be told how well the player timed the
+ * key. The rules never ask where the answer came from, so a test can answer at once and the game can wait for a person.
  */
 import { ABILITIES } from '../data/abilities';
-import { PLAYER } from '../data/balance';
+import { DIFFICULTY, PLAYER, TIMING, type Difficulty, type Grade } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { Inventory } from '../inventory/Inventory';
@@ -30,9 +34,12 @@ export class CombatManager {
 
   private events: CombatEvent[] = [];
   private currentAction = '';
+  /** How well Kael's current blow was timed. */
+  strikeGrade: Grade = 'ordinary';
 
   constructor(enemyIds: string[], readonly player: CombatPlayer, readonly rule: EncounterRule = {}, private readonly random: () => number = Math.random,
-    /** A companion fighting beside Kael. */ readonly ally?: { name: string; power: number }) {
+    /** A companion fighting beside Kael. */ readonly ally?: { name: string; power: number },
+    /** Asked for each blow, so that a change in Settings counts at once. */ private readonly difficulty: () => Difficulty = () => 'normal') {
     this.enemies = enemyIds.map((id) => {
       const def = ENEMIES[id];
       if (!def) throw new Error(`Unknown enemy "${id}"`);
@@ -46,8 +53,8 @@ export class CombatManager {
   actions(): ActionView[] {
     const { inventory, energy, souls, stats } = this.player;
     const list: ActionView[] = [
-      { id: 'attack', label: 'Sword Attack', hint: `Strike with both blades for about ${stats.attack} damage. A hit builds Spirit Energy.`, cost: 0, group: 'steel', needsTarget: true },
-      { id: 'defend', label: 'Defend', hint: 'Take 65% less damage and build Spirit Energy. Best against a heavy attack.', cost: 0, group: 'steel', needsTarget: false },
+      { id: 'attack', label: 'Sword Attack', hint: `Strike for about ${stats.attack} damage. Time the key ({jump}) for up to half as much again, and more Spirit Energy.`, cost: 0, group: 'steel', needsTarget: true },
+      { id: 'defend', label: 'Defend', hint: 'Take 65% less damage and build Spirit Energy. Time the key ({jump}) as each blow lands to block even more.', cost: 0, group: 'steel', needsTarget: false },
     ];
     for (const a of souls.forCombat()) {
       list.push({ id: a.id, label: a.name, hint: a.description, cost: a.cost, group: a.sword === 'umbra' ? 'umbra' : 'solara', needsTarget: a.needsTarget,
@@ -64,20 +71,35 @@ export class CombatManager {
     return list;
   }
 
-  act(actionId: string, target = 0): CombatEvent[] {
-    if (this.outcome !== 'ongoing') return [];
+  /** Plays a whole turn at once, answering every timed blow with `timing`. For tests, which have no player to wait for. */
+  act(actionId: string, target = 0, timing: Grade | ((e: CombatEvent) => Grade) = 'ordinary'): CombatEvent[] {
+    const list: CombatEvent[] = [], turn = this.turn(actionId, target);
+    for (let step = turn.next(); !step.done;) {
+      const e = step.value; list.push(e);
+      step = turn.next('timed' in e && e.timed ? typeof timing === 'string' ? timing : timing(e) : undefined);
+    }
+    return list;
+  }
+
+  /** Hands out everything that has happened since the last time. */
+  private *flush(): Generator<CombatEvent, void, Grade | undefined> { const list = this.events; this.events = []; for (const e of list) yield e; }
+  /** Hands out a blow that is about to land, and returns how well the player timed the key. */
+  private *ask(event: CombatEvent): Generator<CombatEvent, Grade, Grade | undefined> { yield* this.flush(); return (yield event) ?? 'ordinary'; }
+
+  *turn(actionId: string, target = 0): Generator<CombatEvent, void, Grade | undefined> {
+    if (this.outcome !== 'ongoing') return;
     const action = this.actions().find((a) => a.id === actionId);
-    if (!action || action.blocked) return [];
+    if (!action || action.blocked) return;
     if (!this.alive(target)) target = this.enemies.findIndex((e) => e.health > 0);
 
     this.events = [];
     this.currentAction = actionId;
-    this.defending = false; this.shield = 0; this.evading = false;
+    this.defending = false; this.shield = 0; this.evading = false; this.strikeGrade = 'ordinary';
 
-    this.playerTurn(action, target);
+    yield* this.playerTurn(action, target);
     this.checkEnd();
     if (this.outcome === 'ongoing') this.allyTurn();
-    if (this.outcome === 'ongoing') this.enemyTurns();
+    if (this.outcome === 'ongoing') yield* this.enemyTurns();
     if (this.outcome === 'ongoing') {
       this.rule.endOfRound?.(this);
       this.checkEnd();
@@ -89,17 +111,17 @@ export class CombatManager {
     } else {
       this.push({ t: 'end', outcome: this.outcome });
     }
-    return this.events;
+    yield* this.flush();
   }
 
-  private playerTurn(action: ActionView, target: number): void {
+  private *playerTurn(action: ActionView, target: number): Generator<CombatEvent, void, Grade | undefined> {
     const { stats, energy, inventory, souls } = this.player;
     if (this.rule.perform?.(this, action.id, target)) return;
 
     if (action.id === 'attack') {
-      this.push({ t: 'player', anim: 'attack', target });
+      this.strikeGrade = yield* this.ask({ t: 'player', anim: 'attack', target, timed: true });
       const dealt = this.strike(target, stats.attack, 'steel');
-      if (dealt > 0) { energy.gain('hit'); this.emitEnergy(); }
+      if (dealt > 0) { energy.gain('hit', this.strikeGrade); this.emitEnergy(); }
     } else if (action.id === 'defend') {
       this.push({ t: 'player', anim: 'defend' });
       this.say('Kael crosses his blades and waits.');
@@ -112,7 +134,10 @@ export class CombatManager {
       const ability = ABILITIES[action.id];
       energy.spend(ability.cost);
       this.emitEnergy();
-      this.push({ t: 'player', anim: action.id === 'umbra_dash' ? 'dash' : ability.sword === 'umbra' ? 'umbra' : 'solara', target: ability.needsTarget ? target : undefined });
+      const anim = action.id === 'umbra_dash' ? 'dash' as const : ability.sword === 'umbra' ? 'umbra' as const : 'solara' as const;
+      // Only a blow with a sword can be timed. Light and footwork are not swung at anyone.
+      if (anim === 'umbra') this.strikeGrade = yield* this.ask({ t: 'player', anim, target, timed: true });
+      else this.push({ t: 'player', anim, target: ability.needsTarget ? target : undefined });
       const context: AbilityContext = {
         target, spiritPower: stats.spiritPower,
         strike: (t, power, kind, ignore) => { this.strike(t, power, kind, ignore); },
@@ -134,41 +159,43 @@ export class CombatManager {
     this.checkEnd();
   }
 
-  private enemyTurns(): void {
-    this.enemies.forEach((enemy, index) => {
-      if (enemy.health <= 0 || this.outcome !== 'ongoing') return;
+  private *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {
+    for (const [index, enemy] of this.enemies.entries()) {
+      if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent;
-      this.push({ t: 'enemy', enemy: index, heavy: !!move.heavy });
       this.say(`${enemy.def.name}: ${move.name}.`);
-      this.receive(index, move.power, !!move.heavy);
+      // Someone who is about to step into shadow has nothing to block.
+      const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading });
+      this.receive(index, move.power, !!move.heavy, grade);
       enemy.turnsTaken += 1;
       enemy.intent = chooseMove(enemy.def, enemy.turnsTaken, move, this.random);
       this.checkEnd();
-    });
+    }
   }
 
   /** An enemy attack lands on Kael (or does not). */
-  private receive(enemy: number, power: number, heavy: boolean): void {
+  private receive(enemy: number, power: number, heavy: boolean, grade: Grade): void {
     const { stats, energy } = this.player;
     if (this.evading) {
       this.evading = false;
-      this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded' });
+      this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded', grade });
       return;
     }
-    let damage = Math.max(1, this.vary(power) - stats.armour);
+    let damage = Math.max(1, this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage - stats.armour);
     let result: 'hit' | 'blocked' | 'shielded' = 'hit';
     if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
     else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }
-    damage = Math.max(1, Math.round(damage));
+    else if (grade !== 'ordinary') result = 'blocked'; // The right moment is a block, even without choosing Defend.
+    damage = Math.max(1, Math.round(damage * TIMING.guard[grade]));
     stats.damage(damage);
-    this.push({ t: 'playerHurt', amount: damage, health: stats.health, result });
+    this.push({ t: 'playerHurt', amount: damage, health: stats.health, result, grade });
 
-    if (result === 'blocked') {
-      energy.gain('block');
-      if (heavy) { energy.gain('counter'); this.say('A clean parry. The swords drink in the force of it.'); }
+    if (result === 'blocked' || (result === 'shielded' && grade !== 'ordinary')) {
+      energy.gain('block', grade);
+      if (heavy) { energy.gain('counter', grade); if (grade !== 'ordinary') this.say('A clean parry. The swords drink in the force of it.'); }
       this.emitEnergy();
-      this.rule.afterBlock?.(this, enemy, heavy);
     }
+    if (this.defending) this.rule.afterBlock?.(this, enemy, heavy);
     if (result === 'shielded') {
       this.rule.afterShield?.(this, enemy, heavy);
       this.strike(enemy, SHIELD_BURN + stats.spiritPower / 2, 'light', true);
@@ -180,6 +207,7 @@ export class CombatManager {
     const enemy = this.enemies[target];
     if (!enemy || enemy.health <= 0) return 0;
     let damage = this.vary(power);
+    if (!fromAlly && kind !== 'light') damage *= TIMING.strike[this.strikeGrade];
     if (this.strikeBonus && !fromAlly && kind !== 'light') { damage *= 1 + this.strikeBonus; this.strikeBonus = 0; }
     const weak = enemy.def.weakness === kind;
     if (weak) damage *= 1.25;

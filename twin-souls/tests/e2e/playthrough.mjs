@@ -8,7 +8,7 @@
  * Options: SHOTS=folder saves screenshots. URL=http://... tests a server that is already running.
  */
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +52,7 @@ async function open(run, profile) {
     /** Finishes a fight, accepting another attempt if Kael falls. */
     window.settle = async (policy) => { let last, falls = 0; for (let i = 0; i < 400; i++) { if (game.state.mode === 'combat') last = await D.fight(P[policy]); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } if (game.state.mode === 'explore') break; if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } return { ...last, falls }; };
     window.act = async (id, answers) => { const i = D.find(id); const w = await go(...i.at, (i.radius ?? 2) * 0.58); return w === 'arrived' ? D.use(id, answers) : `${id}: ${w}`; };
-    window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; const w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
+    window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; let w; for (let i = 0; i < 4; i++) { w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (q.actor.distanceTo(game.player.x, game.player.z) < 1.9) break; } /* People move about. */ if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
     window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
   });
   const ev = (f, a) => page.evaluate(f, a);
@@ -117,7 +117,7 @@ async function saved() {
   const c1 = await bind('sprintToggle', () => g.page.keyboard.press('f')), c2 = await bind('jump', () => g.page.mouse.click(5, 5, { button: 'right' }));
   await bind('map', () => g.page.keyboard.press('e')); const swapped = await status(); await bind('dash', () => g.page.keyboard.press('5')); const refused = await status(); await shot('controls-waiting'); await g.page.keyboard.press('Escape');
   const stillMenu = await ev(() => game.state.mode === 'menu');
-  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => D.advance(1));
+  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   const used = await ev(async () => { const p = game.player, out = {}; await D.press('KeyF'); out.sprint = game.settings.sprint; await D.press('KeyR'); out.oldKeyDead = game.settings.sprint; await D.press('KeyF'); out.hud = document.querySelector('.hud .keys').innerText; return out; });
   await g.page.mouse.move(640, 300); await g.page.mouse.down({ button: 'right' }); await ev(() => D.advance(0.2)); const jumped = await ev(() => game.player.y > 0.2); await g.page.mouse.up({ button: 'right' }); await ev(() => D.advance(1));
   await ev(() => D.press('KeyE')); const mapOpen = await ev(() => game.mapUI.isOpen); await ev(() => D.press('KeyE'));
@@ -127,7 +127,7 @@ async function saved() {
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
-    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter']) {
+    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
       const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
@@ -153,7 +153,7 @@ async function saved() {
   await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5');
   await ev(() => click('Back'));
   check(run, 'music', 'Music plays in each place, and can be switched off or turned down on its own', ['village', 'under', 'combat'].every((m) => music[m].level > -36 && music[m].level < -14 && music[m].peak < 0.95) && music.off.level < -90 && quiet.join() === 'false,0.2,0.7' && loudAgain, JSON.stringify(music));
-  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => D.advance(1.5));
+  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
     const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
@@ -218,7 +218,7 @@ async function saved() {
 
 async function defeated() {
   const run = 'defeated', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => D.advance(1));
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(async () => { await go(0, 0, -7); await D.walk(0, 0, 22); await D.talk(['Lie down']); }); await ev(() => settle('ruthless'));
   check(run, 12, 'Corin can be defeated instead', await ev(() => game.state.has('corin_lost') && !game.state.has('corin_saved'))); await shot('lost');
   const barred = await ev(async () => { const r = await act('hatch_above'); return r === 'ok' && !game.state.has('hatch_open'); });
@@ -235,7 +235,77 @@ async function defeated() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated };
+/** The side stories, the hidden places, the animals, the difficulty settings, the timing and the ambush below. */
+async function side() {
+  const run = 'side', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile);
+  // A save made by the first version of the game, standing in the room where the ambush now is.
+  await g.ev((save) => localStorage.setItem('twin-souls.save.v1', save), readFileSync(join(root, 'tests/e2e/old-save.json'), 'utf8').trim()); await g.context.close();
+  const n = await open(run, profile), old = await n.ev(async () => {
+    const c = await click('Continue'); await D.advance(1);
+    const out = { c, gold: game.state.data.gold, quiet: game.state.mode === 'explore', difficulty: game.settings.difficulty };
+    await D.walk(-29, -7, 34); await D.walk(-29, -7, 43); out.ambush = game.state.mode; await D.press('Escape'); return out;
+  });
+  check(run, 'old save', 'A save from the first version still works', old.c === 'ok' && old.gold === 33 && old.quiet && old.difficulty === 'normal' && old.ambush === 'combat', JSON.stringify(old));
+  await n.context.close(); const h = await open(run, profile); return sideStories(run, h, profile);
+}
+async function sideStories(run, g, profile) {
+  const { ev, shot } = g;
+  await ev(() => click('New Game')); await ev(() => click('Start again')); await shot('difficulty'); await ev(() => click('Story')); await ev(() => D.advance(1));
+  const chosen = await ev(() => game.settings.difficulty);
+  await ev(() => D.press('Escape')); await ev(() => click('Settings')); await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('hard'); const changed = await ev(() => game.settings.difficulty);
+  await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('normal'); await ev(() => click('Back')); await ev(() => click('Resume'));
+  check(run, 'difficulty', 'Difficulty is chosen at the start and can be changed later', chosen === 'story' && changed === 'hard' && await ev(() => game.state.mode === 'explore' && game.settings.difficulty === 'normal'), `${chosen}, then ${changed}`);
+
+  // The same blow, pressed at three different moments.
+  const timing = await ev(async () => {
+    const out = {}; await go(0, 0, -7); const p = game.story.patrols.find((q) => q.def.id === 'lone_soldier');
+    p.actors[0].place(game.player.x, 0, game.player.z + 5); for (let i = 0; i < 300 && !game.stage.current; i++) await D.advance(1 / 30);
+    const ready = async () => { for (let i = 0; i < 900 && !document.querySelector('.combat.on .actions:not(.waiting) button'); i++) { const b = document.querySelector('.paper-wrap.on button'); if (b) { out.lesson = b.closest('.paper-wrap').innerText.includes('Space'); await D.real(130); b.click(); await D.real(0); } await D.advance(1 / 30); } };
+    for (const kind of ['none', 'good', 'perfect']) {
+      D.timing = kind; await ready(); const c = game.stage.current; c.enemies[0].health = 34; game.state.data.stats.health = 90;
+      game.state.data.stats.energy = 20; const e0 = game.energy.current; document.querySelector('.combat [data-action="attack"]').click(); await D.real(0);
+      for (let i = 0; i < 200 && c.enemies[0].health === 34; i++) await D.advance(1 / 30); out[kind] = { damage: 34 - c.enemies[0].health, energy: Math.round(game.energy.current - e0) };
+    }
+    D.timing = 'good'; await settle('plain'); return out;
+  });
+  check(run, 'timing', 'Better timing does more damage and earns more Spirit Energy', timing.lesson && timing.none.damage < timing.perfect.damage && timing.none.energy > 0 && timing.none.energy < timing.good.energy && timing.good.energy < timing.perfect.energy, JSON.stringify(timing));
+
+  const list = async (ids) => ev(async (names) => { const r = []; for (const id of names) r.push(await act(id)); return r; }, ids);
+  // Tam, Maren, the dog and the strongbox.
+  const locked = await ev(async () => { await go(26.6, 0, -3.4, 1.2); await D.press('KeyE'); return !game.inventory.has('hauberk'); });
+  const first = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after'])]);
+  const tokens = await list(['token_bobbin', 'token_whistle', 'token_band']); await shot('band');
+  const tam = await ev(async () => { const r = []; r.push(await meet('tam', ['smithy', 'healer on the east'])); await D.advance(1); return r; }); await shot('tam');
+  const names = await ev(async () => { const r = [await meet('maren', ['bobbin'])]; r.push(await act('graves_named')); return r; }); await shot('graves');
+  const dog = await ev(async () => { if (!game.inventory.has('ration')) game.inventory.add('ration', 1); const d = game.life.dog; const w = await go(d.x, d.y, d.z, 1.4); game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(d.x - game.player.x, d.z - game.player.z)); await D.advance(0.1); return [w, document.querySelector('.prompt.on')?.innerText]; }); await shot('dog');
+  await ev(async () => { await D.press('KeyE'); await D.advance(0.5); }); const box = await list(['strongbox']); await shot('strongbox');
+  const follow = await ev(async () => { await go(30, 0, 12); const p = game.player, near = game.life.dog.distanceTo(p.x, p.z); await go(47, 0, 1); let sat = false; for (let i = 0; i < 40 && !sat; i++) { await D.advance(0.2); sat = game.life.dog.resting; } return { near: +near.toFixed(1), sat }; }); await shot('sniff');
+  check(run, 'dog', 'The smith\'s dog can be won over, follows Kael and finds secrets', dog[0] === 'arrived' && /food/.test(dog[1] ?? '') && follow.near < 9 && follow.sat, JSON.stringify([dog, follow]));
+
+  const secrets = [];
+  const ewe = [...await list(['secret_tree', 'secret_mill']), ...await list(['bee_letter'])]; await shot('mill');
+  const cut = await ev(async () => { const r = await act('ewe'); await D.advance(2); return [r]; }); await shot('ewe');
+  const letter = await ev(async () => { const r = [await meet('brannoc', ['desert', 'healing potion', 'letter'])]; if (!game.state.has('letter_given')) r.push(await meet('brannoc', ['letter'])); return r; });
+  for (const id of ['yard', 'hearth', 'box', 'shrine']) { await ev(() => { for (const x of ['ration', 'tools']) if (!game.inventory.has(x)) game.inventory.add(x, 1); }); secrets.push(...await list([`secret_${id}`])); await shot(id); }
+  const hesper = await ev(async () => { const r = [await meet('hesper', ['last see', 'song'])]; if (!game.state.has('ewe_thanked')) r.push(await meet('hesper')); return r; }); await shot('hesper');
+  const quests = await ev(() => game.quests.sideStories()); await ev(() => D.press('KeyI')); await shot('stories'); await ev(() => D.press('KeyI'));
+  const chores = [...first, ...tokens, ...tam, ...names, ...box, ...ewe, ...cut, ...letter, ...hesper];
+  check(run, 'side stories', 'All five side stories can be finished on foot', locked && all(chores) && quests.length === 5 && quests.every((q) => q.done), bad(chores) || quests.map((q) => q.title).join(', '));
+
+  // Down below: Kael must be well inside the room before the two of them jump.
+  const ambush = await ev(async () => {
+    game.state.set('hatch_open'); game.world.sync(true); const p = game.player; p.place(-29, -7, 30, 0); await D.advance(0.3); await go(-29, -7, 36.5, 0.6); await D.advance(1); const calm = game.state.mode === 'explore';
+    await D.walk(-29, -7, 43); const foes = game.story.patrols.find((q) => q.def.id === 'tunnel_dead').actors, inside = p.z - 36; let top = -7; for (let i = 0; i < 90; i++) { await D.advance(1 / 30); top = Math.max(top, ...foes.map((a) => a.y)); }
+    const cam = game.camera.camera.position; return { calm, mode: game.state.mode, inside: +inside.toFixed(1), stand: +(p.z - 36).toFixed(1), camera: +(cam.z - 36).toFixed(1), leap: +(top + 7).toFixed(1) };
+  }); await shot('ambush'); await ev(() => settle('plain'));
+  check(run, 'ambush', 'Kael is well inside the crossing before the enemies leap out', ambush.calm && ambush.mode === 'combat' && ambush.inside > 3.5 && ambush.stand > 3.5 && ambush.camera > 1 && ambush.leap > 1, JSON.stringify(ambush));
+  secrets.push(...await list(['secret_niche'])); await shot('niche'); secrets.push(...await list(['secret_roll'])); await shot('roll');
+  check(run, 'secrets', 'All eight hidden places can be reached and used', all(secrets) && ewe.every((r) => r === 'ok'), bad([...secrets, ...ewe]));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated, side };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();
