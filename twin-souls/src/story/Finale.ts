@@ -35,10 +35,10 @@ export class Finale {
   /** Called whenever the chapter is set up, after the ward has been filled. */
   populate(): void {
     this.extras = []; const s = this.game.state;
-    if (!s.has('m_choice')) this.stand('thrale', 'thrale', THRALE_AT).model.drawWeapons(false);
+    if (!s.has('m_choice')) this.stand('thrale', 'thrale', THRALE_AT);
     if (!s.has('watch_called')) for (const at of WATCH) this.stand('watch', 'garrison', at);
   }
-  private stand(id: string, look: LookId, at: Spot): Actor { const actor = this.story.person(look, ...at); this.story.people.push({ id, name: '', talk: '', actor }); return actor; }
+  private stand(id: string, look: LookId, at: Spot): Actor { const actor = this.story.person(look, ...at); this.story.people.push({ id, name: '', talk: '', actor }); if (look === 'thrale') actor.model.drawWeapons(false); return actor; }
   private extra(look: LookId, x: number, y: number, z: number, yaw: number): Actor { const a = this.stand('extra', look, [x, y, z, yaw]); this.extras.push(a); return a; }
   private dismiss(id: string): void { for (const p of this.story.people.filter((q) => q.id === id)) this.story.drop(p.actor); if (id === 'extra') this.extras = []; }
 
