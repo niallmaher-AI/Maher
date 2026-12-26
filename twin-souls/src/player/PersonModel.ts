@@ -66,7 +66,7 @@ class PersonModel implements CharacterModel {
     const base = this.climbing ? climb(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
     const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = this.climbing || !!active && !!this.action?.def.lying;
     if (this.action && !active) this.action = null;
-    const follow = 1 - Math.exp(-dt * (active ? 26 : 16)), s = this.shown, j = this.figure.joints;
+    const follow = 1 - Math.exp(-dt * (active ? this.action?.def.pace ?? 26 : 16)), s = this.shown, j = this.figure.joints;
     const chase = (key: string, wanted: number) => (s[key] = (s[key] ?? wanted) + (wanted - (s[key] ?? wanted)) * follow);
     for (const joint of POSE_JOINTS) { const a = active?.[joint] ?? base[joint] ?? [0, 0, 0]; chase(`${joint}x`, a[0]); chase(`${joint}y`, a[1]); chase(`${joint}z`, a[2]); }
     const set = (node: string, joint: string, share = 1) => j[node].rotation.set(s[`${joint}x`] * share, s[`${joint}y`] * share, s[`${joint}z`] * share);

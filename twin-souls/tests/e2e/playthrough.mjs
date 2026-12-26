@@ -99,8 +99,13 @@ async function sanctuary(run, { ev, shot }) {
 
   const locked = await ev(() => game.souls.canUse('solara_heal'));
   await ev(async () => { await D.walk(47, -20, 42); if (document.querySelector('.dialogue.on')) await D.talk(); await D.advance(1.5); }); await shot('guardian');
+  // One run watches the Guardian's death to the end, and the other skips it. Both must leave the same world behind.
+  await ev((skip) => { window.film = { seen: 0, captions: 0, paused: false }; const play = game.cinema.update.bind(game.cinema); let last = null, t = 0;
+    game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (!film.seen) { film.seen = 1; film.hud = getComputedStyle(document.querySelector('.hud')).visibility; } t = now.time; film.time = t; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== last) { last = c; film.captions++; } if (skip && t > 2) D.tap('KeyX'); }; }, run === 'defeated');
   const f3 = await ev(() => settle('unity')); console.log(`      Trial of Unity: ${JSON.stringify(f3)}`);
   const three = await ev(() => game.state.has('trial_unity')); await shot('after-trial');
+  const film = await ev(() => ({ ...window.film, playing: game.cinema.playing, bars: getComputedStyle(document.querySelector('.cinema')).visibility, lens: game.camera.camera.fov, guardian: game.story.people.some((p) => p.id === 'guardian'), sword: !!game.scene.getTransformNodeByName('standing-sword'), rubble: game.scene.meshes.filter((m) => m.name === 'remains' && m.isEnabled()).length, mode: game.state.mode, lamps: game.world.atmosphere.sources.length }));
+  check(run, 'film', run === 'defeated' ? 'The Guardian\'s death scene can be skipped' : 'The Guardian\'s death scene plays to the end', film.seen && (run === 'defeated' ? film.time < 3 : film.time > 18 && film.captions === 2) && !film.playing && film.bars === 'hidden' && film.lens === 0.95 && !film.guardian && film.sword && film.rubble === 1 && film.mode === 'explore', JSON.stringify(film));
   check(run, 15, 'All three trial stages can be completed', one && two && three, `Light ${one}, Shadow ${two}, Unity ${three}`);
   const skills = await ev(() => ({ skills: game.state.data.skills, right: game.inventory.has('solara') && game.inventory.has('umbra'), eclipse: game.souls.canUse('eclipse') }));
   check(run, 16, 'Both swords unlock their basic abilities', !locked && skills.right && ['solara_heal', 'solara_shield', 'umbra_strike', 'umbra_dash'].every((s) => skills.skills.includes(s)), skills.skills.join(', '));
@@ -131,7 +136,7 @@ async function saved() {
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
-    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
+    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings', 'crumble']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
       const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();

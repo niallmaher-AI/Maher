@@ -7,7 +7,7 @@
  */
 import type { TransformNode } from '@babylonjs/core';
 
-export type ActionName = 'attack' | 'heavy' | 'cast' | 'dash' | 'defend' | 'hurt' | 'drink' | 'speak' | 'fall' | 'kneel' | 'jump' | 'reach';
+export type ActionName = 'attack' | 'heavy' | 'cast' | 'dash' | 'defend' | 'hurt' | 'drink' | 'speak' | 'fall' | 'kneel' | 'jump' | 'reach' | 'stagger' | 'gaze';
 
 export interface CharacterModel {
   /** Move and turn this to place the character. Its origin is on the ground between the feet, facing +z. */

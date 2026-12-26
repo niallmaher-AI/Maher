@@ -19,7 +19,7 @@ export const ACTIONS: { id: Action; name: string; code: string; label: string; /
   { id: 'map', name: 'Map', code: 'KeyM', label: 'M' },
   { id: 'target', name: 'Change target in a fight', code: 'Tab', label: 'Tab' },
   { id: 'talkBack', name: 'Conversation: read the last line again', code: 'Backspace', label: 'Backspace' },
-  { id: 'talkSkip', name: 'Conversation: skip to the next choice', code: 'KeyX', label: 'X' },
+  { id: 'talkSkip', name: 'Conversation or scene: skip', code: 'KeyX', label: 'X' },
   { id: 'build', name: 'Start or finish building', code: 'KeyB', label: 'B', late: true },
   { id: 'buildTurn', name: 'Building: turn the piece', code: 'KeyT', label: 'T', late: true },
   { id: 'buildPage', name: 'Building: show other pieces', code: 'KeyG', label: 'G', late: true },
