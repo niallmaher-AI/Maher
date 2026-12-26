@@ -1,5 +1,6 @@
 /** Finding materials: felling trees, and picking up timber and stone lying near the ruined houses. */
 import { Mesh, type InstancedMesh } from '@babylonjs/core';
+import { BUILD_AREAS } from '../data/buildAreas';
 import { GATHERING, type MaterialId } from '../data/buildables';
 import { INTERACTIONS } from '../data/interactions';
 import { LIFE_CLEAR } from '../data/life';
@@ -10,7 +11,7 @@ import { randomFrom } from '../world/Noise';
 import type { Tree } from '../world/Terrain';
 import type { Area } from './BuildPlan';
 
-interface Pile { id: string; x: number; z: number; material: MaterialId; mesh: InstancedMesh }
+interface Pile { id: string; x: number; y: number; z: number; material: MaterialId; mesh: InstancedMesh }
 
 export class Gathering {
   readonly piles: Pile[] = [];
@@ -19,18 +20,22 @@ export class Gathering {
   private rest = 0;
   constructor(private readonly game: Game) { this.scatter(); }
 
-  /** Two heaps near every house, always in the same places. */
+  /** Two heaps near every house, always in the same places, and those that each building area lists for itself. */
   private scatter(): void {
     const { scene, world } = this.game, random = randomFrom(2024), shape = (name: string, draw: (b: MeshBatch) => void) => { const b = new MeshBatch(); draw(b); const m = Mesh.MergeMeshes(b.build(name, scene, world.materials, null, false), true, true, undefined, false, true)!; m.isVisible = false; m.isPickable = false; m.receiveShadows = true; return m; };
     const timber = shape('timber-pile', (b) => { for (const [x, y, z, r] of [[-0.22, 0.02, 0, 0.05], [0.04, 0.02, 0.05, -0.04], [0.28, 0.02, -0.05, 0.1], [-0.08, 0.18, 0, -0.1], [0.17, 0.18, 0.03, 0.12], [0.03, 0.34, 0, 0.3]]) b.box('wood', x, y, z, 0.2, 0.15, 1.5, { ry: r, tint: 1.05, rough: 0.012 }); });
     const stone = shape('stone-pile', (b) => { for (const [x, y, z, r] of [[-0.3, 0, 0, 0.2], [0.18, 0, 0.16, -0.3], [0.1, 0, -0.3, 0.9], [-0.2, 0, 0.42, 1.2], [-0.08, 0.24, 0, 0.5], [0.42, 0, -0.1, 0.1]]) b.box('masonry', x, y, z, 0.42, 0.24, 0.3, { ry: r, tint: 1.15, rough: 0.02, tile: 1.1 }); });
+    const put = (id: string, x: number, z: number, material: MaterialId) => {
+      const y = world.collision.groundAt(x, z, world.collision.terrain(x, z), 1), mesh = (material === 'timber' ? timber : stone).createInstance(`pile:${id}`); mesh.position.set(x, y, z); mesh.rotation.y = random() * 6; mesh.isPickable = false;
+      if (y < 1) mesh.parent = world.surface; this.piles.push({ id, x, y, z, material, mesh });
+    };
     const spoken = [...INTERACTIONS.filter((i) => i.at[1] > -1).map((i) => [i.at[0], i.at[2]]), ...KEEP_CLEAR, ...LIFE_CLEAR, ...CORIN_ROUTE];
     for (const h of HOUSES) for (const material of ['timber', 'stone'] as const) for (let tries = 0; tries < 30; tries++) {
       const a = random() * 6.283, r = Math.max(h.width, h.depth) / 2 + 1 + random() * 2.5, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
       if (world.collision.push(x, z, 0, 0.85).hit || Math.abs(world.collision.terrain(x, z)) > 0.05 || spoken.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.4) || this.piles.some((p) => Math.hypot(p.x - x, p.z - z) < 2)) continue;
-      const mesh = (material === 'timber' ? timber : stone).createInstance(`pile:${h.id}`); mesh.position.set(x, 0, z); mesh.rotation.y = random() * 6; mesh.parent = world.surface; mesh.isPickable = false;
-      this.piles.push({ id: `${material}:${h.id}`, x, z, material, mesh }); break;
+      put(`${material}:${h.id}`, x, z, material); break;
     }
+    for (const a of BUILD_AREAS) for (const p of a.piles) put(p.id, p.x, p.z, p.material);
   }
 
   private get done(): string[] { return this.game.state.data.gathered; }
@@ -42,13 +47,13 @@ export class Gathering {
     for (const t of this.game.world.vegetation.trees) this.game.world.vegetation.setFelled(t, done.has(t.id));
   }
   /** Is there a heap here that has not been picked up? */
-  covers(a: Area): boolean { return this.piles.some((p) => p.mesh.isEnabled(false) && p.x > a.minX - 0.5 && p.x < a.maxX + 0.5 && p.z > a.minZ - 0.5 && p.z < a.maxZ + 0.5); }
+  covers(a: Area): boolean { return this.piles.some((p) => a.bottom < p.y + 0.8 && a.top > p.y - 0.5 && p.mesh.isEnabled(false) && p.x > a.minX - 0.5 && p.x < a.maxX + 0.5 && p.z > a.minZ - 0.5 && p.z < a.maxZ + 0.5); }
 
   /** The nearest thing to gather, in the same form as the story's own prompts. */
   nearest(): { prompt: string; use: () => void } | null {
-    const g = this.game, p = g.player; if (p.y < -1 || g.clock.now < this.rest) return null;
+    const g = this.game, p = g.player; if (g.clock.now < this.rest) return null;
     let best = 1.9, found: { prompt: string; use: () => void } | null = null;
-    for (const q of this.piles) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && p.y < 1 && q.mesh.isEnabled(false)) { best = d; found = { prompt: `Gather ${q.material}`, use: () => this.pickUp(q) }; } }
+    for (const q of this.piles) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && Math.abs(p.y - q.y) < 1 && q.mesh.isEnabled(false)) { best = d; found = { prompt: `Gather ${q.material}`, use: () => this.pickUp(q) }; } }
     for (const t of g.world.vegetation.trees) { if (Math.abs(t.x - p.x) > 2 || Math.abs(t.z - p.z) > 2 || INTERACTIONS.some((i) => Math.hypot(i.at[0] - t.x, i.at[2] - t.z) < 0.6)) continue; /* The hollow tree is a hiding place, not timber. */ const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < best && Math.abs(g.world.collision.terrain(t.x, t.z) - p.y) < 1.5 && !g.world.vegetation.isFelled(t)) { best = d; found = { prompt: 'Cut the tree', use: () => this.chop(t) }; } }
     return found;
   }

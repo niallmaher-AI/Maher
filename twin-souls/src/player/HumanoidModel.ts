@@ -51,6 +51,7 @@ class HumanoidModel implements CharacterModel {
   readonly root: TransformNode;
   readonly height: number;
   speed = 0;
+  climbing = false;
   guard = false;
   private readonly joints = {} as Record<Joint, TransformNode>;
   private readonly body: TransformNode;
@@ -270,6 +271,10 @@ class HumanoidModel implements CharacterModel {
     const run = Math.min(1, Math.max(0, (this.speed - 3) / 4)), walk = Math.min(1, this.speed / 1.6);
     // Longer strides at higher speed keep the feet from sliding.
     this.stride += dt * this.speed * (2.9 - run * 1.25);
+    if (this.climbing) { // Opposite hand and foot reach up together.
+      const s = Math.sin(this.stride * 0.8);
+      return { chest: [0.06, s * 0.08, 0], head: [-0.25, 0, 0], armL: [-2.2 - s * 0.45, 0, -0.1], armR: [-2.2 + s * 0.45, 0, 0.1], elbowL: [-0.5 + s * 0.35, 0, 0], elbowR: [-0.5 - s * 0.35, 0, 0], legL: [-0.6 + s * 0.45, 0, -0.06], legR: [-0.6 - s * 0.45, 0, 0.06], kneeL: [0.95 - s * 0.55, 0, 0], kneeR: [0.95 + s * 0.55, 0, 0] };
+    }
     if (walk < 0.05) {
       if (this.guard) return { ...GUARD, chest: [GUARD.chest![0] + breathe + hunch, -0.1, 0] };
       return { chest: [hunch + breathe, 0, 0], head: [-hunch * 0.6 - breathe, Math.sin(this.time * 0.4) * 0.12, hunch * Math.sin(this.time * 0.9) * 0.6], armL: [-hunch * 0.7 + breathe, 0, -0.09], armR: [-hunch * 0.7 + breathe, 0, 0.09], elbowL: [-0.18, 0, 0], elbowR: [-0.18, 0, 0], legL: [0, 0, -0.04], legR: [0, 0, 0.04] };

@@ -26,12 +26,16 @@ export interface Floor {
 /** A rectangle where the terrain has been cut away. */
 export interface Hole { minX: number; maxX: number; minZ: number; maxZ: number; enabled: boolean }
 
+/** Something to climb. dx, dz point from the climber into the wall behind it, and x, z is the foot of that wall. */
+export interface Ladder { x: number; z: number; dx: number; dz: number; bottom: number; top: number }
+
 const CELL = 6;
 
 export class CollisionWorld {
   readonly boxes: Box[] = [];
   readonly floors: Floor[] = [];
   readonly holes: Hole[] = [];
+  readonly ladders: Ladder[] = [];
   /** Grid of nearby boxes, so that we test about ten boxes per step instead of two thousand. */
   private readonly grid = new Map<string, Box[]>();
   terrain: (x: number, z: number) => number = () => 0;
@@ -52,9 +56,9 @@ export class CollisionWorld {
   }
 
   /** Takes boxes and floors away again, for things Kael builds and dismantles. */
-  remove(parts: (Box | Floor)[]): void {
-    const gone = new Set<Box | Floor>(parts), keep = <T extends Box | Floor>(list: T[]) => { for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1); };
-    keep(this.boxes); keep(this.floors); for (const cell of this.grid.values()) keep(cell);
+  remove(parts: (Box | Floor | Ladder)[]): void {
+    const gone = new Set<Box | Floor | Ladder>(parts), keep = <T extends Box | Floor | Ladder>(list: T[]) => { for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1); };
+    keep(this.boxes); keep(this.floors); keep(this.ladders); for (const cell of this.grid.values()) keep(cell);
   }
 
   /** Does any box that `counts` overlap this upright, unrotated area? Used to decide whether there is room to build. */
@@ -86,20 +90,26 @@ export class CollisionWorld {
 
   private near(x: number, z: number): Box[] { return this.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []; }
 
-  /** Highest surface that someone standing at height y could be standing on (allowing one small step up). */
-  groundAt(x: number, z: number, y: number, step = 0.45): number {
+  addLadder(ladder: Ladder): Ladder { this.ladders.push(ladder); return ladder; }
+  /** The ladder within arm's reach of someone at this point, if there is one. */
+  ladderAt(x: number, z: number, y: number): Ladder | null {
+    return this.ladders.find((l) => { const px = l.x - x, pz = l.z - z, ahead = px * l.dx + pz * l.dz, aside = Math.abs(px * l.dz - pz * l.dx); return ahead > 0 && ahead < 0.95 && aside < 0.55 && y > l.bottom - 0.3 && y < l.top; }) ?? null;
+  }
+
+  /** Highest surface that someone standing at height y could be standing on (allowing one small step up). `skip` leaves some out. */
+  groundAt(x: number, z: number, y: number, step = 0.45, skip?: (part: Box | Floor) => boolean): number {
     let best = -Infinity;
     const reach = y + step + 0.001;
     const inHole = this.holes.some((h) => h.enabled && x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ);
     if (!inHole) { const t = this.terrain(x, z); if (t <= reach) best = t; }
     for (const f of this.floors) {
-      if (!f.enabled || x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) continue;
+      if (!f.enabled || x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ || skip?.(f)) continue;
       const k = f.axis === 'x' ? (x - f.minX) / (f.maxX - f.minX) : (z - f.minZ) / (f.maxZ - f.minZ);
       const h = f.y0 + (f.y1 - f.y0) * k;
       if (h <= reach && h > best) best = h;
     }
     for (const b of this.near(x, z)) {
-      if (!b.enabled || b.cameraOnly || b.top > reach || b.top <= best) continue;
+      if (!b.enabled || b.cameraOnly || b.top > reach || b.top <= best || skip?.(b)) continue;
       const dx = x - b.x, dz = z - b.z;
       if (Math.abs(dx * b.cos - dz * b.sin) < b.halfX && Math.abs(dx * b.sin + dz * b.cos) < b.halfZ) best = b.top;
     }

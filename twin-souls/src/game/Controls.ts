@@ -2,7 +2,7 @@
  * Which key does what. The rest of the game asks about an ACTION ("is sprint held?") and never about a key, so the player
  * can change any key without another file knowing. Choices are kept in the browser, separately from the saved game.
  */
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip' | 'build' | 'buildTurn';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip' | 'build' | 'buildTurn' | 'buildPage';
 interface Binding { code: string; label: string }
 
 export const ACTIONS: { id: Action; name: string; code: string; label: string; /** Added after players could already change keys. */ late?: true }[] = [
@@ -22,6 +22,7 @@ export const ACTIONS: { id: Action; name: string; code: string; label: string; /
   { id: 'talkSkip', name: 'Conversation: skip to the next choice', code: 'KeyX', label: 'X' },
   { id: 'build', name: 'Start or finish building', code: 'KeyB', label: 'B', late: true },
   { id: 'buildTurn', name: 'Building: turn the piece', code: 'KeyT', label: 'T', late: true },
+  { id: 'buildPage', name: 'Building: show other pieces', code: 'KeyG', label: 'G', late: true },
 ];
 /** The arrow keys also move Kael, unless the player gives them another job. */
 const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };

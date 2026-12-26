@@ -1,7 +1,8 @@
 /**
  * Plays the whole prototype in a real browser, twice, and reports on the acceptance tests in the brief.
  * One run saves Corin, frees everyone and explores. The other cuts Corin down and has to find the altar stair.
- * A third run gathers materials and builds a house. Name a run (saved, defeated or building) to do only that one.
+ * A third run gathers materials and builds a house. A fourth crosses a ravine and climbs a ledge.
+ * Name a run (saved, defeated, side, building or crossing) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -307,21 +308,91 @@ async function sideStories(run, g, profile) {
 }
 
 /** Gathers materials, builds a two-storey house by aiming the camera, walks through it, and takes some of it down. */
+/** Gives the page a way to build as a player does. Shared by the runs that build. */
+function builderHands() {
+  const pages = [['floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'], ['bridge', 'ramp', 'ladder', 'stairs', 'floor', 'fence']];
+  /** Stands somewhere, looks at the place where a piece should go, and presses the keys. Returns 'ok' or what went wrong. */
+  window.put = async (kind, x, z, level, turn, from, base = 0) => {
+    const b = game.build, p = game.player, c = game.camera, name = `${kind} ${x},${z},${level * 2.5 + base}`;
+    if (from) p.place(from[0], from[1], from[2]);
+    if (!b.active) await D.press('KeyB'); if (!pages[b.page].includes(kind)) await D.press('KeyG'); await D.press(`Digit${pages[b.page].indexOf(kind) + 1}`);
+    const def = { floor: [0.06, 0], stairs: [1.1, 1], fence: [0.55, 0], campfire: [0.2, 0], bridge: [0.06, 0], ramp: [0.5, 0], ladder: [1.25, -0.2] }[kind] ?? [1.25, 0], dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][turn], mx = x + dir[0] * def[1], mz = z + dir[1] * def[1], my = base + level * 2.5 + def[0];
+    for (let i = 0; i < 40; i++) { const e = c.camera.position; c.yaw = Math.atan2(mx - e.x, mz - e.z); c.pitch = Math.max(-0.55, Math.min(1.15, -Math.atan2(my - e.y, Math.hypot(mx - e.x, mz - e.z)))); await D.advance(1 / 30); if (b.target && b.turn !== turn) await D.press('KeyT'); }
+    const t = b.target; if (!b.active) return `${name}: building closed, mode ${game.state.mode}, at ${D.pos()}`; if (!t || t.x !== x || t.z !== z || Math.abs(t.base + t.level * 2.5 - base - level * 2.5) > 0.01) return `${name}: aimed at ${JSON.stringify(t)}, ${b.problem}`; if (b.problem) return `${name}: ${b.problem}`;
+    const n = b.plan.pieces.length; await D.press('KeyE'); return b.plan.pieces.length === n + 1 ? 'ok' : `${name}: not placed`;
+  };
+}
+
+/**
+ * Bridges, ramps, ladders and hillsides. Chapter One has no ravine, so this run digs one in a clear part of the village, and
+ * raises a ledge five metres high beside it. Only the test's copy of the world is changed.
+ */
+async function crossing() {
+  const run = 'crossing', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1)); await ev(builderHands);
+  const spot = await ev(() => {
+    const c = game.world.collision, b = game.build; let at = null;
+    for (let r = 14; r < 64 && !at; r += 2) for (let a = 0; a < 6.28 && !at; a += 0.1) { const x = Math.round(Math.cos(a) * r / 2) * 2, z = Math.round(Math.sin(a) * r / 2) * 2, area = { minX: x - 6, maxX: x + 6, minZ: z - 9, maxZ: z + 9, bottom: 0, top: 6 }; if (!b.site.blocked(area) && !b.site.reserved(area)) at = [x, z]; }
+    game.story.patrols.forEach((p) => { p.calm = 1e9; }); // This run is about building, not fighting.
+    if (!at) return null; const [x, z] = at, old = c.terrain, shape = (px, pz) => (px > x - 5 && px < x + 7 && pz > z - 4 && pz < z + 4 ? -14 : px > x - 5 && px < x + 7 && pz >= z + 8 && pz < z + 14 ? 5 : null);
+    c.terrain = (px, pz) => shape(px, pz) ?? old(px, pz);
+    const m = game.scene.getMeshByName('ground'), v = m.getVerticesData('position'); for (let i = 0; i < v.length; i += 3) { for (const e of [-4, 4, 8]) if (Math.abs(v[i + 2] - z - e) < 0.68 && Math.abs(v[i] - x - 1) < 7) v[i + 2] = z + e + (e === 8 ? 0.02 : e > 0 ? -0.01 : 0.01); const h = shape(v[i], v[i + 2]); if (h !== null) v[i + 1] = h; } m.setVerticesData('position', v); game.world.vegetation.clearGrass([{ minX: x - 6, maxX: x + 8, minZ: z - 5, maxZ: z + 15 }]);
+    game.inventory.add('timber', 200); game.inventory.add('stone', 40); return at;
+  });
+  if (!spot) { check(run, 'site', 'There is room for the test ravine', false); return; }
+  const bridge = await ev(async ([x, z]) => {
+    const p = game.player, out = {}, before = game.inventory.count('timber');
+    out.early = await put('bridge', x + 1, z + 1, 0, 0, [x + 1, 0, z - 4.6]);
+    out.list = []; for (let i = 0; i < 4; i++) out.list.push(await put('bridge', x + 1, z - 3 + i * 2, 0, 0, [x + 1, i ? 0.12 : 0, z - 4.6 + (i ? i * 2 - 0.4 : 0)]));
+    out.cost = before - game.inventory.count('timber'); await D.press('KeyB');
+    p.place(x + 1, 0, z - 6, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); let low = 9; for (let i = 0; i < 160 && p.z < z + 5; i++) { await D.advance(1 / 30); low = Math.min(low, p.y); } D.key('keyup', 'KeyW'); out.low = low; out.over = p.z >= z + 5; return out;
+  }, spot);
+  check(run, 'bridge', 'A bridge crosses the ravine from one bank, for 12 timber, and carries Kael', all(bridge.list) && bridge.cost === 12 && bridge.over && bridge.low > -0.05 && bridge.early !== 'ok', JSON.stringify(bridge));
+  await ev(async ([x, z]) => { game.player.place(x - 3, 0, z - 6.5, 0.6); game.camera.yaw = 0.7; game.camera.pitch = 0.3; await D.advance(1.5); }, spot); await shot('bridge');
+  const hold = await ev(async ([x, z]) => {
+    const b = game.build, p = game.player, out = {}; await D.press('KeyB'); await D.press('Digit0'); p.place(x + 1, 0, z - 6); const aim = async (px, py, pz) => { for (let i = 0; i < 40; i++) { const e = game.camera.camera.position; game.camera.yaw = Math.atan2(px - e.x, pz - e.z); game.camera.pitch = -Math.atan2(py - e.y, Math.hypot(px - e.x, pz - e.z)); await D.advance(1 / 30); } };
+    await aim(x + 1, 0, z - 3); out.both = b.problem; out.kind = b.target?.kind; const last = b.plan.pieces.find((q) => q.z === z + 3); if (!last) return out; b.erase(last); b.plan.remove(last); await aim(x + 1, 0, z - 3); out.one = b.problem; b.plan.add(last); b.raise(last); return out;
+  }, spot);
+  check(run, 'hold', 'A deck that others hang from cannot be taken down', hold.kind === 'bridge' && hold.both === null && /resting/.test(hold.one), JSON.stringify(hold));
+
+  const ladder = await ev(async ([x, z]) => {
+    const p = game.player, out = {}; out.list = [await put('ladder', x + 1, z + 8, 0, 0, [x + 1, 0, z + 5]), await put('ladder', x + 1, z + 8, 1, 0, [x + 1, 0, z + 5])]; await D.press('KeyB');
+    p.place(x + 1.2, 0, z + 5.5, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); let t = 0; while (t < 8 && !(p.y > 4.9 && p.z > z + 9)) { await D.advance(1 / 30); t += 1 / 30; if (p.y > 2 && p.y < 2.1) window.half = [p.z - z, p.x - x, p.climbing]; } out.half = window.half; out.up = t; D.key('keyup', 'KeyW'); await D.advance(0.2); out.top = p.y;
+    return out;
+  }, spot); await shot('ledge');
+  const down = await ev(async ([x, z]) => {
+    const p = game.player, out = {}; p.place(x + 1, 5, z + 9.2, Math.PI); game.camera.yaw = Math.PI; D.key('keydown', 'KeyW'); let t = 0, fall = 0; while (t < 8 && !(p.y < 0.05 && p.z < z + 6)) { const y = p.y; await D.advance(1 / 30); t += 1 / 30; fall = Math.max(fall, (y - p.y) * 30); } D.key('keyup', 'KeyW'); out.t = t; out.fall = fall; out.y = p.y;
+    // Let go in the middle: hang on with no key held, then jump off.
+    p.place(x + 1, 0, z + 5.5, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); for (let i = 0; i < 90 && p.y < 2.5; i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); const y = p.y; await D.advance(1); out.hangs = Math.abs(p.y - y) < 0.1 && p.climbing; game.camera.yaw = 0.9; game.camera.pitch = 0.1; await D.advance(0.6); return out;
+  }, spot); await shot('ladder');
+  const jump = await ev(async () => { await D.press('Space'); await D.advance(1.5); return [game.player.y, game.player.climbing, game.player.grounded]; });
+  check(run, 'ladder', 'Two ladders reach a ledge five metres up, and lead down again without a fall', all(ladder.list) && Math.abs(ladder.top - 5) < 0.2 && ladder.half?.[2] && Math.abs(down.y) < 0.1 && down.fall < 4 && down.hangs && jump[0] < 0.1 && !jump[1] && jump[2], JSON.stringify({ ...ladder, ...down, jump }));
+
+  const ramp = await ev(async ([x, z]) => {
+    const p = game.player, out = {}; out.list = [await put('ramp', x - 3, z - 5, 0, 0, [x - 3, 0, z - 8]), await put('bridge', x - 3, z - 3, 0, 0, [x - 3, 0.6, z - 5.2], 1), await put('ramp', x - 3, z - 1, 0, 0, [x - 3, 1.12, z - 3], 1), await put('fence', x - 2, z - 3, 0, 1, [x - 3.4, 1.12, z - 3], 1)]; await D.press('KeyB');
+    p.place(x - 3, 0, z - 7.5, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); for (let i = 0; i < 90 && p.z < z - 0.5; i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); await D.advance(0.2); out.y = p.y; out.z = p.z - z; return out;
+  }, spot);
+  check(run, 'ramp', 'Ramps rise, join bridges, and can carry a railing', all(ramp.list) && ramp.y > 1.6 && ramp.y < 2.2, JSON.stringify(ramp));
+  await ev(async ([x, z]) => { game.player.place(x + 5.5, 0, z - 6.5, -0.6); game.camera.yaw = -0.75; game.camera.pitch = 0.22; await D.advance(1.5); await D.press('KeyB'); if (game.build.page !== 1) await D.press('KeyG'); await D.press('Digit1'); await D.advance(0.3); }, spot); await shot('across');
+
+  // A real hillside at the edge of the village.
+  const hill = await ev(async () => {
+    await D.press('KeyB'); const c = game.world.collision, s = game.build.site, out = { list: [] };
+    for (let a = 0; a < 6.28; a += 0.05) for (const r of [80, 82, 84]) { const x = Math.floor(Math.cos(a) * r / 2) * 2 + 1, z = Math.floor(Math.sin(a) * r / 2) * 2 + 1, area = { minX: x - 3, maxX: x + 3, minZ: z - 5, maxZ: z + 3, bottom: c.terrain(x, z) - 0.4, top: 6 }, hs = [-1, 1].flatMap((i) => [-1, 1].map((j) => c.terrain(x + i, z + j))), high = Math.max(...hs), base = Math.ceil((high - 0.25) / 0.5) * 0.5; if (high - Math.min(...hs) < 0.35 || base - Math.min(...hs) > 0.9 || base < 0.5 || s.reserved(area) || c.overlaps(area, (b) => b.enabled) || Math.abs(c.terrain(x, z - 4) - base) > 1.5) continue;
+      out.at = [x, z, base, high - Math.min(...hs)]; const from = [x, c.terrain(x, z - 4), z - 4]; out.list.push(await put('floor', x, z, 0, 0, from, base)); if (out.list[0] !== 'ok') { out.list.length = 0; continue; } out.list.push(await put('wall', x, z + 1, 0, 0, [x, c.terrain(x, z - 3), z - 3], base)); if (out.list[1] !== 'ok') out.wall = out.list.pop(); game.player.place(x, base + 0.12, z); await D.advance(0.3); out.y = game.player.y - base; const w = Math.atan2(x, z), sx = x - Math.sin(w) * 4.5 + 1, sz = z - Math.cos(w) * 4.5; game.player.place(sx, c.terrain(sx, sz), sz, w); game.camera.yaw = w; game.camera.pitch = 0.25; await D.press('KeyB'); await D.advance(1.2); return out; }
+    return out;
+  }); await shot('hillside');
+  check(run, 'hill', 'A floor stands level on a hillside', hill.list.length === 2 && all(hill.list) && Math.abs(hill.y - 0.12) < 0.02, JSON.stringify(hill));
+  const kept = await ev(async () => { const b = game.build, was = JSON.stringify(b.plan.store()), ladders = game.world.collision.ladders.length; b.restore(); return { same: JSON.stringify(b.plan.store()) === was, ladders: game.world.collision.ladders.length === ladders && ladders === 2, bases: b.plan.pieces.filter((p) => p.base).length }; });
+  check(run, 'kept', 'Heights and ladders are the same after loading', kept.same && kept.ladders && kept.bases >= 4, JSON.stringify(kept));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
 async function building() {
   const run = 'building', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot, page } = g;
   await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
-  await ev(() => {
-    /** Stands somewhere, looks at the place where a piece should go, as a player would, and presses the key. Returns 'ok' or what went wrong. */
-    window.put = async (kind, x, z, level, turn, from) => {
-      const b = game.build, p = game.player, c = game.camera, digit = ['', 'floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'].indexOf(kind);
-      if (from) p.place(from[0], from[1], from[2]);
-      if (!b.active) await D.press('KeyB'); await D.press(`Digit${digit}`);
-      const def = { floor: [0.06, 0], stairs: [1.1, 1], fence: [0.55, 0], campfire: [0.2, 0] }[kind] ?? [1.25, 0], dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][turn], mx = x + dir[0] * def[1], mz = z + dir[1] * def[1], my = level * 2.5 + def[0];
-      for (let i = 0; i < 40; i++) { const e = c.camera.position; c.yaw = Math.atan2(mx - e.x, mz - e.z); c.pitch = Math.max(-0.55, Math.min(1.15, -Math.atan2(my - e.y, Math.hypot(mx - e.x, mz - e.z)))); await D.advance(1 / 30); if (b.target && b.turn !== turn) await D.press('KeyT'); }
-      const t = b.target; if (!t || t.x !== x || t.z !== z || t.level !== level) return `${kind} ${x},${z},${level}: aimed at ${JSON.stringify(t)}, ${b.problem}`; if (b.problem) return `${kind} ${x},${z},${level}: ${b.problem}`;
-      const n = b.plan.pieces.length; await D.press('KeyE'); return b.plan.pieces.length === n + 1 ? 'ok' : `${kind}: not placed`;
-    };
-  });
+  await ev(builderHands);
   const gather = await ev(async () => {
     const G = game.gathering, inv = game.inventory, r = [], p = game.player, near = (list) => [...list].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), prompt = () => document.querySelector('.prompt.on')?.innerText ?? '';
     for (const m of ['timber', 'stone']) { const q = near(G.piles.filter((x) => x.material === m))[0]; r.push(await go(q.x, 0, q.z, 1.2)); await D.advance(0.1); r.push(prompt().includes(`Gather ${m}`) ? 'ok' : prompt()); await D.press('KeyE'); r.push(inv.count(m) === 5 && !q.mesh.isEnabled(false) ? 'ok' : `${m} ${inv.count(m)}`); }
@@ -392,7 +463,7 @@ async function building() {
 }
 const D_wait = (page) => page.evaluate(() => D.real(60));
 
-const only = process.argv[2], runs = { saved, defeated, side, building };
+const only = process.argv[2], runs = { saved, defeated, side, building, crossing };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();
