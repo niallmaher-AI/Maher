@@ -10,9 +10,9 @@ import type { CharacterModel } from './CharacterModel';
 
 /** Puts a spear in the right hand. Carried upright, and lowered towards the enemy when on guard. */
 export function giveSpear(model: CharacterModel, scene: Scene, materials: Materials): CharacterModel {
-  const hand = model.root.getDescendants(false).find((n) => n.name.endsWith(':handR')) as TransformNode | undefined;
+  const hand = model.root.getDescendants(false).find((n) => n.name === 'handR') as TransformNode | undefined;
   if (!hand) return model;
-  const spear = new TransformNode('spear', scene), b = new MeshBatch(); spear.parent = hand; spear.position.set(0, -0.07, 0.015);
+  const spear = new TransformNode('spear', scene), b = new MeshBatch(); spear.parent = hand; spear.position.set(-0.028, -0.082, 0.012);
   b.beam('wood', [0, 0, -0.72], [0, 0, 1.15], 0.032, { tint: 0.45 }); b.beam('metal', [0, 0, 1.12], [0, 0, 1.3], 0.014, { tint: 0.55 }, 0.07); b.beam('metal', [0, 0, 1.28], [0, 0, 1.44], 0.01, { tint: 0.6 }, 0.035); b.beam('cloth', [0, 0, 1.02], [0, 0, 1.12], 0.05, { tint: [0.1, 0.03, 0.03] });
   b.build('spear', scene, materials, spear, false);
   const UPRIGHT = -1.35, LEVEL = 1.1, update = model.update.bind(model); spear.rotation.x = UPRIGHT;
@@ -20,7 +20,7 @@ export function giveSpear(model: CharacterModel, scene: Scene, materials: Materi
   return model;
 }
 
-const CLOAKS: Record<string, [number, number, number]> = { white_cloak: [0.62, 0.66, 0.72], ranger_cloak: [0.17, 0.19, 0.18], shepherd_cloak: [0.24, 0.19, 0.12] };
+const CLOAKS: Record<string, [number, number, number]> = { white_cloak: [1.25, 1.32, 1.42], ranger_cloak: [0.24, 0.27, 0.25], shepherd_cloak: [0.62, 0.50, 0.34] };
 /** Colours Kael's cloak to match the one he has equipped. Without one he wears his own old travelling cloak. */
 export class CloakColour {
   private worn = '';

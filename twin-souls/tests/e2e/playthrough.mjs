@@ -30,7 +30,7 @@ const check = (run, id, name, ok, detail = '') => { results.push({ run, id, name
 async function open(run, profile) {
   const context = await chromium.launchPersistentContext(profile, { args, viewport: { width: 1280, height: 720 } }), page = context.pages()[0] ?? await context.newPage();
   page.on('pageerror', (e) => errors.push(`[${run}] ${e.stack?.slice(0, 500)}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)}`); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)} ${m.location().url}`); });
   await page.goto(`${url}?debug`); await page.waitForFunction(() => window.game?.engine, null, { timeout: 60000 });
   await page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
   await page.evaluate(() => {

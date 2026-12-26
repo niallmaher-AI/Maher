@@ -10,7 +10,7 @@ import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { giveSpear } from '../player/Extras';
-import { createCharacter, type LookId } from '../player/HumanoidModel';
+import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';

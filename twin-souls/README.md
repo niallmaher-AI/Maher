@@ -4,6 +4,8 @@ A playable first chapter of a medieval fantasy RPG that runs in the browser. It 
 
 ![The village square](docs/images/village.jpg)
 
+The same places before and after the graphics upgrade are in [before-after.jpg](docs/images/before-after.jpg).
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or later.
@@ -122,8 +124,9 @@ None of this is needed to finish. The inventory lists side stories once they hav
 
 | Item | State |
 |---|---|
-| **Characters and animals** | Simple figures assembled in code. They should be replaced by properly modelled and animated characters |
-| **Buildings, props and textures** | Generated in code. Consistent, but plain at close range |
+| **Characters** | Eleven realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
+| **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
+| **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
@@ -133,12 +136,12 @@ None of this is needed to finish. The inventory lists side stories once they hav
 | **What building is for** | In this chapter, only itself. Bridges, ramps and ladders are ready for Chapter Two, which is planned to use them first for reaching hidden places. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
 | **Gamepad and touch** | Not supported |
 
-There are no third-party art or sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
+The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
 
 ## Known limitations
 
-- **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The village draws about 900 objects and more than a million triangles a frame at medium quality. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 1.7 MB compressed, because all of Babylon.js is included.
+- **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
+- The download is about 49 MB, mostly the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save.
@@ -146,6 +149,6 @@ There are no third-party art or sound assets. The two typefaces, Cinzel and EB G
 
 ## Where to go next
 
-Play the chapter on each difficulty and note where the timing feels unfair: the numbers are `TIMING` and `DIFFICULTY` in `src/data/balance.ts`. After that, replace Kael with a modelled, animated character: `src/player/CharacterModel.ts` is the only interface a replacement has to satisfy.
+Play the chapter on each difficulty and note where the timing feels unfair: the numbers are `TIMING` and `DIFFICULTY` in `src/data/balance.ts`. Then play the village on the computer you use and note whether it stays smooth on High.
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the code for someone new to game development.

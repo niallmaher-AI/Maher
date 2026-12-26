@@ -38,7 +38,7 @@ export class World {
 
   constructor(private readonly scene: Scene, camera: Camera, private readonly state: GameState) {
     this.materials = new Materials(scene);
-    this.atmosphere = new Atmosphere(scene, this.materials, camera);
+    this.atmosphere = new Atmosphere(scene, camera);
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;

@@ -8,7 +8,7 @@ import type { Quality } from '../world/Atmosphere';
 import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keycap } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; difficulty: Difficulty }
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty }
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });

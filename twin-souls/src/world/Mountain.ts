@@ -63,9 +63,9 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
     pixels[i + 3] = 255;
   }
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const m = materials.get('dirt').clone('mountain-paint') as PBRMaterial, detail = materials.textures('dirt');
+  const base = materials.get('dirt'), m = base.clone('mountain-paint') as PBRMaterial;
   m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = detail.normal.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.6; m.bumpTexture = bump; m.ambientTexture = null; m.roughness = 0.92;
+  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.6; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92;
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 

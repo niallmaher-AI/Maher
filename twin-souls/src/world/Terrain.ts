@@ -1,13 +1,14 @@
 /** The ground, grass and woodland around the village. */
-import { Color3, Matrix, Mesh, Quaternion, RawTexture, Texture, Vector3, VertexData, type InstancedMesh, type PBRMaterial, type Scene, type TransformNode } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, Quaternion, RawTexture, Texture, Vector3, VertexData, type InstancedMesh, PBRMaterial, type Scene, type TransformNode } from '@babylonjs/core';
 import { ALL_BUILDINGS, HUNTERS_CAMP, ROADS, STANDING_STONES, VILLAGE_RADIUS } from '../data/village';
 import type { Atmosphere } from './Atmosphere';
 import type { Box, CollisionWorld } from './CollisionWorld';
-import type { Materials } from './Materials';
+import { MAX_LIGHTS, type Materials } from './Materials';
 import { MeshBatch } from './MeshBatch';
+import { GROUND_SIZE, GroundPlugin, WindPlugin } from './Shaders';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 
-const SIZE = 270, CELLS = 200;
+const SIZE = GROUND_SIZE, CELLS = 200;
 
 /** Flat where the village stands, rising into wooded hills outside it. */
 export function terrainHeight(x: number, z: number): number {
@@ -34,11 +35,11 @@ function distanceToBuilding(x: number, z: number): number {
 
 export function buildTerrain(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): Vegetation {
   collision.terrain = terrainHeight;
-  ground(scene, materials, parent);
+  ground(scene, parent);
   return new Vegetation(scene, materials, parent, grass(scene, materials, parent), trees(scene, materials, collision, atmosphere, parent));
 }
 
-function ground(scene: Scene, materials: Materials, parent: TransformNode): void {
+function ground(scene: Scene, parent: TransformNode): void {
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], step = SIZE / CELLS;
   for (let j = 0; j <= CELLS; j++) for (let i = 0; i <= CELLS; i++) {
     const x = i * step - SIZE / 2, z = j * step - SIZE / 2;
@@ -54,28 +55,19 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   const data = new VertexData(); data.positions = positions; data.normals = normals; data.uvs = uvs; data.indices = indices;
   const mesh = new Mesh('ground', scene); data.applyToMesh(mesh);
 
-  // One large painted picture of the whole area (roads, ash, grass), sharpened close up by a small repeating detail texture.
-  const N = 1024, pixels = new Uint8Array(N * N * 4);
+  // One painted map of the whole area says what lies where: red is road, green is ash, blue is grass (none means pine
+  // needles) and the fourth channel is soot or standing water. GroundPlugin turns it into scanned surfaces.
+  const N = 1024, paint = new Uint8Array(N * N * 4);
   for (let j = 0, i = 0; j < N; j++) for (let k = 0; k < N; k++, i += 4) {
-    const x = (k + 0.5) / N * SIZE - SIZE / 2, z = (j + 0.5) / N * SIZE - SIZE / 2, n = fbm(x * 0.16, z * 0.16, 4, 21), fine = noise(x * 1.7, z * 1.7, 22);
-    const road = step01(0.7, -0.7, distanceToRoad(x, z) + (n - 0.5) * 2.6), burnt = step01(4.5, 0.2, distanceToBuilding(x, z) + (n - 0.5) * 3.4);
-    const ash = clamp(step01(0.5, 0.72, n) * step01(80, 45, Math.hypot(x, z)) * 0.8);
-    let r = lerp(0.34, 0.24, n), g = lerp(0.31, 0.25, n), b = lerp(0.19, 0.14, n);               // Dying grass
-    r = lerp(r, 0.36, road); g = lerp(g, 0.31, road); b = lerp(b, 0.265, road);                    // Trodden earth
-    const rut = road * step01(0.56, 0.7, noise(x * 0.9, z * 0.9, 23)); r -= rut * 0.09; g -= rut * 0.08; b -= rut * 0.065;
-    r = lerp(r, 0.42, ash); g = lerp(g, 0.405, ash); b = lerp(b, 0.39, ash);                       // Pale ash
-    r = lerp(r, 0.115, burnt * 0.86); g = lerp(g, 0.105, burnt * 0.86); b = lerp(b, 0.10, burnt * 0.86); // Soot around the houses
-    const f = 0.86 + fine * 0.28;
-    pixels[i] = clamp(r * f) * 255; pixels[i + 1] = clamp(g * f) * 255; pixels[i + 2] = clamp(b * f) * 255; pixels[i + 3] = 255;
+    const x = (k + 0.5) / N * SIZE - SIZE / 2, z = (j + 0.5) / N * SIZE - SIZE / 2, n = fbm(x * 0.16, z * 0.16, 4, 21), out = Math.hypot(x, z);
+    const road = step01(0.9, -0.9, distanceToRoad(x, z) + (n - 0.5) * 2.8), burnt = step01(4.5, 0.2, distanceToBuilding(x, z) + (n - 0.5) * 3.4);
+    const cobbled = step01(11.5, 8.5, out + (n - 0.5) * 5), ash = clamp(step01(0.46, 0.66, n) * step01(80, 45, out) * 0.9 + burnt * 0.5);
+    const puddle = step01(0.60, 0.70, noise(x * 0.42, z * 0.42, 23)) * step01(0.5, 1, road) * step01(75, 60, out);
+    paint[i] = clamp(road * (0.78 + cobbled * 0.22)) * 255; paint[i + 1] = ash * 255; paint[i + 2] = step01(88, 66, out + (n - 0.5) * 26) * 255;
+    paint[i + 3] = puddle > 0.02 ? (0.52 + puddle * 0.48) * 255 : burnt * 0.86 * 0.5 * 255;
   }
-  const painted = RawTexture.CreateRGBATexture(pixels, N, N, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8;
-  const m = materials.get('dirt').clone('ground-paint') as PBRMaterial;
-  const detail = materials.textures('dirt');
-  m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = detail.normal.clone() as Texture; bump.uScale = bump.vScale = SIZE / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.9; m.bumpTexture = bump;
-  // Multiply by the detail colour as well, through the ambient slot, which has its own scale.
-  const grit = detail.colour.clone() as Texture; grit.uScale = grit.vScale = SIZE / 3.7; m.ambientTexture = grit; m.ambientTextureStrength = 0.75;
-  m.roughness = 0.96;
+  const map = RawTexture.CreateRGBATexture(paint, N, N, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  const m = new PBRMaterial('ground', scene); m.metallic = 0; m.roughness = 0.95; m.maxSimultaneousLights = MAX_LIGHTS; new GroundPlugin(m, map, scene);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
@@ -130,14 +122,16 @@ const copies = (mesh: Mesh): Float32Array => lists.get(mesh)!;
 function setCopies(mesh: Mesh, list: number[]): void { const data = new Float32Array(list); lists.set(mesh, data); mesh.thinInstanceSetBuffer('matrix', data, 16, false); }
 
 function grass(scene: Scene, materials: Materials, parent: TransformNode): Mesh {
-  const m = materials.drawn('grass', 128, (c, s) => {
-    const r = randomFrom(5); c.clearRect(0, 0, s, s); c.lineCap = 'round';
-    for (let i = 0; i < 38; i++) {
-      const x = s * (0.12 + r() * 0.76), lean = (r() - 0.5) * s * 0.5, h = s * (0.35 + r() * 0.6), t = 0.5 + r() * 0.5;
-      c.strokeStyle = `rgb(${92 * t + 18},${84 * t + 16},${54 * t + 12})`; c.lineWidth = 1.5 + r() * 2;
-      c.beginPath(); c.moveTo(x, s); c.quadraticCurveTo(x, s - h * 0.6, x + lean, s - h); c.stroke();
+  const m = materials.drawn('grass', 512, (c, s) => {
+    const r = randomFrom(5); c.clearRect(0, 0, s, s);
+    // Each blade is a thin curved leaf, dark at the root and dry at the tip.
+    for (let i = 0; i < 95; i++) {
+      const out = (r() + r() + r()) / 1.5 - 1, x = s * (0.5 + out * 0.3), lean = (out * 0.22 + (r() - 0.5) * 0.34) * s, h = s * (0.3 + r() * 0.66), w = s * (0.004 + r() * 0.007), t = 0.55 + r() * 0.5, g = c.createLinearGradient(0, s, 0, s - h), dry = r();
+      g.addColorStop(0, `rgb(${30 * t},${30 * t},${17 * t})`); g.addColorStop(0.5, `rgb(${(74 + dry * 34) * t},${(76 + dry * 12) * t},${40 * t})`); g.addColorStop(1, `rgb(${(122 + dry * 42) * t},${(112 + dry * 22) * t},${(64 + dry * 14) * t})`);
+      c.fillStyle = g; c.beginPath(); c.moveTo(x - w, s); c.quadraticCurveTo(x - w + lean * 0.12, s - h * 0.6, x + lean, s - h); c.quadraticCurveTo(x + w + lean * 0.2, s - h * 0.55, x + w, s); c.fill();
     }
   }, { cutout: true });
+  new WindPlugin(m, 0.16, false);
   const tuft = new Mesh('grass', scene), positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (let k = 0; k < 3; k++) {
     const a = k * Math.PI / 3, dx = Math.cos(a) * 0.42, dz = Math.sin(a) * 0.42, o = k * 4;
@@ -146,14 +140,14 @@ function grass(scene: Scene, materials: Materials, parent: TransformNode): Mesh 
     indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   const v = new VertexData(); v.positions = positions; v.normals = normals; v.uvs = uvs; v.indices = indices; v.applyToMesh(tuft);
-  tuft.material = m; m.twoSidedLighting = false; m.roughness = 1;
+  tuft.material = m; m.twoSidedLighting = false; m.roughness = 1; m.albedoColor = new Color3(0.72, 0.74, 0.66);
   const random = randomFrom(99), matrices: number[] = [];
-  for (let i = 0; i < 26000; i++) {
+  for (let i = 0; i < 34000; i++) {
     const a = random() * 6.283, r = Math.sqrt(random()) * 108, x = Math.cos(a) * r, z = Math.sin(a) * r - 3;
     if (distanceToRoad(x, z) < 0.5 + random() * 0.8 || distanceToBuilding(x, z) < 0.6 + random() * 2) continue;
     if (fbm(x * 0.09, z * 0.09, 3, 31) < 0.42 + random() * 0.12) continue; // Grow in patches.
     const s = 0.6 + random() * 0.85;
-    Matrix.Compose(new Vector3(s, s * (0.7 + random() * 0.6), s), Quaternion.RotationAxis(Vector3.Up(), random() * 6), new Vector3(x, terrainHeight(x, z) - 0.03, z)).toArray(matrices, matrices.length);
+    Matrix.Compose(new Vector3(s, s * (0.7 + random() * 0.6), s), Quaternion.RotationAxis(Vector3.Up(), random() * 6), new Vector3(x, terrainHeight(x, z) - 0.05, z)).toArray(matrices, matrices.length);
   }
   setCopies(tuft, matrices);
   tuft.receiveShadows = true; tuft.parent = parent; tuft.isPickable = false; tuft.alwaysSelectAsActiveMesh = true;
@@ -161,20 +155,21 @@ function grass(scene: Scene, materials: Materials, parent: TransformNode): Mesh 
 }
 
 function trees(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): Tree[] {
-  const needles = materials.drawn('needles', 256, (c, s) => {
+  const needles = materials.drawn('needles', 512, (c, s) => {
     const r = randomFrom(8); c.clearRect(0, 0, s, s); c.lineCap = 'round';
     // A drooping spruce branch: one stem with side twigs, each covered in needles.
     for (let i = 0; i < 21; i++) {
       const t = i / 21, x0 = s * 0.5, y0 = s * (1 - t * 0.95), reach = s * 0.46 * (1 - t) * (0.75 + r() * 0.4) + 4;
-      for (const side of [-1, 1]) for (let k = 0; k < 24; k++) {
-        const q = k / 24, x = x0 + side * reach * q, y = y0 - reach * q * 0.5, tone = 0.35 + r() * 0.65;
-        c.strokeStyle = `rgb(${46 * tone + 8},${60 * tone + 10},${38 * tone + 8})`; c.lineWidth = 2.4;
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x + side * (3 + r() * 9), y + (r() - 0.35) * 15); c.stroke();
+      for (const side of [-1, 1]) for (let k = 0; k < 40; k++) {
+        const q = k / 40, x = x0 + side * reach * q, y = y0 - reach * q * 0.5, tone = 0.35 + r() * 0.65;
+        c.strokeStyle = `rgb(${46 * tone + 8},${60 * tone + 10},${38 * tone + 8})`; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + side * (8 + r() * 16), y + (r() - 0.35) * 30); c.stroke();
       }
     }
     c.strokeStyle = 'rgb(38,28,20)'; c.lineWidth = 5; c.beginPath(); c.moveTo(s / 2, s); c.lineTo(s / 2, s * 0.05); c.stroke();
   }, { cutout: true });
-  needles.roughness = 1;
+  // Real needles shade each other. These are flat cards, so the sun and the shine are turned down instead.
+  needles.roughness = 1; needles.directIntensity = 0.3; needles.specularIntensity = 0; needles.albedoColor = new Color3(0.55, 0.62, 0.55); new WindPlugin(needles, 0.3, true);
 
   const spruceTrunk = new MeshBatch(); spruceTrunk.cylinder('bark', 0, -0.4, 0, 0.5, 11, { sides: 7, top: 0.12 });
   const trunk = Mesh.MergeMeshes(spruceTrunk.build('spruce', scene, materials, null, false), true)!; trunk.name = 'spruce-trunk';
@@ -185,7 +180,7 @@ function trees(scene: Scene, materials: Materials, collision: CollisionWorld, at
       const a = i / count * 6.283 + tier * 0.9 + random() * 0.3, droop = 0.34 + random() * 0.2, w = reach * 0.5, o = positions.length / 3;
       const dx = Math.cos(a), dz = Math.sin(a), tx = -dz * w, tz = dx * w;
       positions.push(-tx, y, -tz, tx, y, tz, dx * reach + tx, y - reach * droop, dz * reach + tz, dx * reach - tx, y - reach * droop, dz * reach - tz);
-      for (let k = 0; k < 4; k++) normals.push(dx * 0.55, 0.8, dz * 0.55);
+      for (let k = 0; k < 4; k++) normals.push(dx * 0.18, 0.95, dz * 0.18);
       uvs.push(0, 0, 1, 0, 1, 1, 0, 1); indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
   }

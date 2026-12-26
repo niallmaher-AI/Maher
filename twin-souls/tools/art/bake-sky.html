@@ -1,0 +1,19 @@
+<!doctype html><title>Bakes light.bin into dusk.env. Driven by bake-sky.mjs.</title><canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+import { Constants, CreateSphere, Engine, EnvironmentTextureTools, HDRFiltering, RawTexture, ReflectionProbe, Scene, FreeCamera, ShaderMaterial, Vector3, Effect } from '@babylonjs/core';
+window.bake = async (url) => {
+  const engine = new Engine(document.getElementById('c')), scene = new Scene(engine); new FreeCamera('c', Vector3.Zero(), scene);
+  const data = new Float32Array(await (await fetch(url)).arrayBuffer());
+  const sky = RawTexture.CreateRGBATexture(data, 1024, 512, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
+  Effect.ShadersStore.bakeVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 viewProjection;varying vec3 d;void main(){d=position;gl_Position=viewProjection*vec4(position,1.);}';
+  Effect.ShadersStore.bakeFragmentShader = 'precision highp float;varying vec3 d;uniform sampler2D sky;void main(){vec3 n=normalize(d);gl_FragColor=vec4(texture2D(sky,vec2(fract(atan(n.x,n.z)/6.2831853),acos(clamp(n.y,-1.,1.))/3.14159265)).rgb,1.);}';
+  const m = new ShaderMaterial('bake', scene, 'bake', { attributes: ['position'], uniforms: ['viewProjection'], samplers: ['sky'] }); m.setTexture('sky', sky); m.backFaceCulling = false;
+  const ball = CreateSphere('ball', { diameter: 20, segments: 48 }, scene); ball.material = m;
+  const probe = new ReflectionProbe('probe', 128, scene, true, true, false); probe.renderList.push(ball); probe.position = Vector3.Zero(); probe.refreshRate = 0;
+  await new Promise((r) => scene.executeWhenReady(r)); scene.render(); scene.render();
+  const filter = new HDRFiltering(engine, { hdrScale: 1, samples: 1024 }); await filter.prefilter(probe.cubeTexture);
+  const env = await EnvironmentTextureTools.CreateEnvTextureAsync(probe.cubeTexture, { imageType: 'image/webp', imageQuality: 0.9 });
+  return Array.from(new Uint8Array(env));
+};
+window.ready = true;
+</script>

@@ -17,8 +17,8 @@ import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
 import type { CharacterModel } from '../player/CharacterModel';
-import { createCharacter } from '../player/HumanoidModel';
 import { CloakColour } from '../player/Extras';
+import { createCharacter } from '../player/PersonModel';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
 import { ConsequenceManager } from '../story/ConsequenceManager';
@@ -80,7 +80,7 @@ export class Game {
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'medium', difficulty: 'normal' };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal' };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
@@ -222,7 +222,13 @@ export class Game {
 
   // --- Settings --------------------------------------------------------------
 
-  private loadSettings(): void { try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ } if (!(this.settings.difficulty in DIFFICULTY)) this.settings.difficulty = 'normal'; this.applySettings(); }
+  private loadSettings(): void {
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ }
+    // Settings saved before the new graphics hold the old default of medium. Move those to high, once.
+    if (this.settings.look !== 2) { if (this.settings.quality === 'medium') this.settings.quality = 'high'; this.settings.look = 2; }
+    if (!(this.settings.difficulty in DIFFICULTY)) this.settings.difficulty = 'normal';
+    this.applySettings();
+  }
   applySettings(): void {
     const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.player.sprintOn = s.sprint;
     if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }

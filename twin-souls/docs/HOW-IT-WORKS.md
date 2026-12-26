@@ -27,6 +27,8 @@ twin-souls/
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
+├── public/assets/   the people, surfaces and sky (sources in ASSETS.md)
+├── tools/art/       the programs that made them
 └── docs/
 ```
 
@@ -79,6 +81,17 @@ A detailed building is expensive to test for contact. The game uses invisible bo
 
 Asking the graphics card to draw is slow each time, whatever the size of the object. `MeshBatch.ts` joins everything in a building that shares a material into one object, so that a wall of a hundred stones is a single request.
 
+### How the picture is made
+
+A 3D picture is triangles (the shape), materials (what the surface is like) and light. Most of the realism comes from the last two.
+
+- **Materials.** Each surface in `public/assets/materials` has three pictures. One holds the colour. The *normal map* says which way each point faces, so a flat wall catches light as if every stone stood out. The third holds roughness and the shade inside cracks. `Materials.ts` loads them.
+- **Light.** The dusk sky is a photograph that also lights the scene, so shadows are blue and lit edges are warm. `Atmosphere.ts` sets the sun, shadows, fog, fires and colour grading. `MOODS` in that file holds one setting each for the surface, the tunnels and the Sanctuary.
+- **Shaders.** A shader is a small program that runs on the graphics card for every point or pixel. `Shaders.ts` has five: mist, wind in the leaves, blending of the ground, the sky and the flames.
+- **People.** A body is one skin of triangles stretched over 25 invisible *joints*. Moving a joint pulls the skin with it, which is called skinning. `Poses.ts` says how the joints turn in a walk or a sword blow, `PersonModel.ts` blends between those poses, and `Gear.ts` adds swords and cloaks. `Appearance.ts` says who wears what.
+
+The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
+
 ### Building has rules, and a picture of the rules
 
 `BuildPlan.ts` knows what stands where and what holds it up. It contains no 3D, so it can be tested in milliseconds. `BuildManager.ts` shows the plan: the see-through preview, the finished pieces and their collision.
@@ -123,7 +136,9 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
-| Colours, armour and hair of a character | `src/player/Appearance.ts` |
+| Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
+| Brightness, fog and light in each area | `MOODS` in `src/world/Atmosphere.ts` |
 
 **A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
 

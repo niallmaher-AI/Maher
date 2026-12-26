@@ -15,7 +15,7 @@ export interface EnemyMove {
   blows?: number;
 }
 
-/** Which body the 3D code builds for this enemy (see player/HumanoidModel.ts). */
+/** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
 export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
 
 export interface EnemyDef {

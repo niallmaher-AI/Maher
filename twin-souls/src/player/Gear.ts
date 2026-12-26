@@ -1,0 +1,118 @@
+/** Weapons, scabbards, shields and cloaks: the equipment that is attached to a person's joints. */
+import { Color3, Mesh, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
+import { MeshBatch } from '../world/MeshBatch';
+import type { Materials } from '../world/Materials';
+import type { Look } from './Appearance';
+
+export interface Equipment { inHand: TransformNode[]; onBack: TransformNode[] }
+
+/** A blade with a ridge, a groove and a real point. It runs along +z from the hand. */
+function blade(scene: Scene, materials: Materials, parent: TransformNode, length: number, width: number, thick: number, dark: boolean): void {
+  // Half of the cross-section: distance across and thickness. The other half mirrors it.
+  const outline: [number, number][] = [[1, 0], [0.62, 0.72], [0.30, 1], [0.16, 0.45], [0, 0.40], [-0.16, 0.45], [-0.30, 1], [-0.62, 0.72], [-1, 0], [-0.62, -0.72], [-0.30, -1], [-0.16, -0.45], [0, -0.40], [0.16, -0.45], [0.30, -1], [0.62, -0.72]];
+  const stations: [number, number, number][] = [[0.045, 1, 1], [length * 0.35, 0.93, 0.95], [length * 0.72, 0.80, 0.8], [length * 0.9, 0.60, 0.62], [length * 0.965, 0.32, 0.4], [length, 0.01, 0.05]];
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [], colours: number[] = [], normals: number[] = [], n = outline.length;
+  for (let k = 0; k < stations.length - 1; k++) for (let i = 0; i < n; i++) {
+    // Every facet has its own corners, so that its edges stay sharp in the light.
+    const o = positions.length / 3;
+    for (const [z, w, t] of [stations[k], stations[k + 1]]) for (const [a, b] of [outline[i], outline[(i + 1) % n]]) {
+      positions.push(b * thick * t, a * width / 2 * w, z); uvs.push(z * 2, a * width * 2 + i * 0.13);
+      const edge = Math.abs(a) > 0.6 ? 1.5 : Math.abs(a) < 0.2 ? 0.5 : 0.95, tone = dark ? edge * 0.34 : edge; colours.push(tone * (dark ? 0.95 : 1), tone * (dark ? 0.85 : 0.98), tone * (dark ? 1.15 : 0.94), 1);
+    }
+    indices.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+  }
+  VertexData.ComputeNormals(positions, indices, normals);
+  const mesh = new Mesh('blade', scene), data = new VertexData(); data.positions = positions; data.uvs = uvs; data.indices = indices; data.colors = colours; data.normals = normals; data.applyToMesh(mesh);
+  mesh.material = steel(scene, materials); mesh.parent = parent; mesh.receiveShadows = true; mesh.isPickable = false;
+}
+/** Polished metal, for edges that see use. */
+function steel(scene: Scene, materials: Materials) {
+  const old = scene.getMaterialByName('steel'); if (old) return old;
+  const base = materials.get('metal'), m = base.clone('steel'); m.albedoTexture = base.albedoTexture; m.metallicTexture = base.metallicTexture; m.bumpTexture = null; m.useRoughnessFromMetallicTextureGreen = false; m.roughness = 0.42; m.metallic = 0.6; m.albedoColor = new Color3(1.7, 1.7, 1.8); m.backFaceCulling = false; return m;
+}
+
+export function equip(scene: Scene, materials: Materials, j: Record<string, TransformNode>, look: Look): Equipment {
+  const gear: Equipment = { inHand: [], onBack: [] };
+  const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); b.build('gear', scene, materials, parent, false); };
+  const at = (parent: TransformNode, x: number, y: number, z: number, list?: TransformNode[]) => { const n = new TransformNode('gear', scene); n.parent = parent; n.position.set(x, y, z); list?.push(n); return n; };
+  const sword = (parent: TransformNode, length: number, width: number, accent?: 'solara' | 'umbra') => {
+    const metal = accent === 'solara' ? 'gold' : 'metal', tone = accent === 'umbra' ? 0.3 : 1.1, big = width / 0.05; blade(scene, materials, parent, length, width, 0.0045 * Math.sqrt(big), accent === 'umbra');
+    part(parent, (b) => {
+      // The guard's arms bend towards the blade and end in small knobs.
+      for (const s of [-1, 1]) { b.beam(metal, [0, 0, 0.04], [0, s * 0.055 * big, 0.044], 0.017, { tint: tone }, 0.02); b.beam(metal, [0, s * 0.05 * big, 0.043], [0, s * 0.10 * big, 0.058], 0.013, { tint: tone }, 0.015); b.ball(metal, 0, s * 0.103 * big, 0.06, 0.02, 0.02, 0.02, { tint: tone }); }
+      b.ball(metal, 0, 0, 0.042, 0.026, 0.045, 0.03, { tint: tone });
+      const grip = 0.13 * Math.sqrt(big); for (let i = 0; i < 9; i++) b.ball('leather', 0, 0, 0.022 - i * grip / 9, 0.027, 0.032, grip / 9 * 1.7, { tint: i % 2 ? 0.28 : 0.38 });
+      b.ball(metal, 0, 0, 0.012 - grip, 0.036, 0.05, 0.05, { tint: tone }); if (accent) b.ball(accent === 'solara' ? 'paper' : 'black', 0, 0, 0.012 - grip, 0.042, 0.022, 0.022, { tint: 1.4 });
+    });
+  };
+  // The palm closes around the grip a little below the wrist, towards the thumb.
+  const hand = (side: 'L' | 'R') => at(j[`hand${side}`], (side === 'L' ? 1 : -1) * 0.028, -0.082, 0.012, gear.inHand);
+  if (look.weapon === 'twin') {
+    sword(hand('L'), 0.95, 0.05, 'solara'); sword(hand('R'), 0.95, 0.05, 'umbra');
+    for (const [s, accent] of [[-1, 'solara'], [1, 'umbra']] as const) {
+      // Scabbards on the back. The hilts rise over the shoulders.
+      const back = at(j.chest, s * 0.115, 0.37, -0.20, gear.onBack), down = new Vector3(-s * 0.36, -1, -0.10).normalize(), across = new Vector3(1, -s * 0.36, 0).normalize(); back.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(Vector3.Cross(across, down), across, down); sword(back, 0.8, 0.05, accent);
+      const sheath = at(j.chest, back.position.x, back.position.y, back.position.z); sheath.rotationQuaternion = back.rotationQuaternion.clone();
+      part(sheath, (b) => {
+        const t: [number, number, number] = accent === 'solara' ? [0.6, 0.42, 0.3] : [0.2, 0.17, 0.2];
+        b.beam('leather', [0, 0, 0.07], [0, 0, 0.90], 0.026, { tint: t }, 0.062); b.beam('leather', [0, 0, 0.07], [0, 0, 0.90], 0.034, { tint: t }, 0.036);
+        const m = accent === 'solara' ? 'gold' : 'metal', k = accent === 'solara' ? 0.9 : 0.4; for (const z of [0.075, 0.30, 0.56]) b.beam(m, [0, 0, z], [0, 0, z + 0.03], 0.039, { tint: k }, 0.068); b.beam(m, [0, 0, 0.84], [0, 0, 0.92], 0.036, { tint: k }, 0.058); b.ball(m, 0, 0, 0.925, 0.03, 0.04, 0.04, { tint: k });
+      });
+    }
+  } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
+  else if (look.weapon === 'greatsword') sword(hand('R'), 1.35, 0.13);
+  else if (look.weapon === 'hammer') part(hand('R'), (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.44], 0.028, { tint: 3 }, 0.036); b.box('metal', 0, -0.10, 0.42, 0.065, 0.19, 0.065, { tint: 0.6, rough: 0.003 }); b.box('metal', 0, -0.012, 0.415, 0.05, 0.024, 0.085, { tint: 0.35 }); });
+  if (look.shield) {
+    // A round shield of boards with an iron rim, held in front of the forearm.
+    const s = at(j.elbowL, -0.075, -0.17, 0.02); part(s, (b) => {
+      const R = 0.33; for (let i = -4; i <= 4; i++) { const y = i * 0.073, h = Math.sqrt(R * R - y * y * 0.96) * 2; b.box('siding', 0, y - 0.036, 0, 0.018, 0.071, h * 0.985, { tint: Math.abs(i) % 2 ? [1.5, 0.22, 0.18] : [1.25, 0.18, 0.15], rough: 0.002 }); }
+      for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, c = (i + 1.05) / 28 * Math.PI * 2; b.beam('metal', [-0.002, Math.sin(a) * R, Math.cos(a) * R], [-0.002, Math.sin(c) * R, Math.cos(c) * R], 0.026, { tint: 0.7 }, 0.03); if (i % 4 === 0) b.ball('metal', -0.016, Math.sin(a) * (R - 0.002), Math.cos(a) * (R - 0.002), 0.012, 0.018, 0.018, { tint: 1 }); }
+      b.ball('metal', -0.012, 0, 0, 0.10, 0.17, 0.17, { tint: 0.9 }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; b.ball('metal', -0.014, Math.sin(a) * 0.105, Math.cos(a) * 0.105, 0.012, 0.018, 0.018, { tint: 1 }); }
+    });
+  }
+  return gear;
+}
+
+/** A sheet of heavy cloth whose points sway behind the body. Not a full cloth simulation, but it reads as one from behind. */
+export class Cloak {
+  private static readonly W = 26;
+  private static readonly H = 20;
+  private readonly mesh: Mesh;
+  private readonly positions: Float32Array;
+  private readonly normals: Float32Array;
+  private readonly indices: number[] = [];
+  private lift = 0;
+
+  constructor(scene: Scene, materials: Materials, parent: TransformNode, colour: [number, number, number]) {
+    const { W, H } = Cloak, count = (W + 1) * (H + 1), uvs: number[] = [], colours: number[] = [];
+    this.positions = new Float32Array(count * 3); this.normals = new Float32Array(count * 3);
+    for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
+      uvs.push(x / W * 3.6, -y / H * 6);
+      const v = y / H, valley = 0.72 + 0.34 * Math.cos(Cloak.fold(x / W * 2 - 1) + Math.PI), mud = 1 - 0.55 * v * v * v * (0.6 + 0.4 * Math.sin(x * 1.7)), tone = (1 - (1 - valley) * Math.min(1, v * 3)) * mud;
+      colours.push(colour[0] * tone, colour[1] * tone, colour[2] * tone, 1);
+      if (x < W && y < H) { const a = y * (W + 1) + x; this.indices.push(a, a + 1, a + W + 1, a + 1, a + W + 2, a + W + 1); }
+    }
+    this.mesh = new Mesh('cloak', scene);
+    this.mesh.setVerticesData(VertexBuffer.PositionKind, this.positions, true); this.mesh.setVerticesData(VertexBuffer.NormalKind, this.normals, true);
+    this.mesh.setVerticesData(VertexBuffer.UVKind, uvs); this.mesh.setVerticesData(VertexBuffer.ColorKind, colours); this.mesh.setIndices(this.indices);
+    const base = materials.get('cloth'), m = base.clone('cloak-cloth'); m.albedoTexture = base.albedoTexture; m.bumpTexture = base.bumpTexture; m.metallicTexture = base.metallicTexture; m.backFaceCulling = false; m.twoSidedLighting = true;
+    this.mesh.material = m; this.mesh.parent = parent; this.mesh.receiveShadows = true; this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true;
+  }
+  /** Where across the cloak its folds lie. Uneven spacing looks like cloth; even spacing looks like corrugated iron. */
+  private static fold(u: number): number { return u * 11 + Math.sin(u * 4.3 + 1) * 1.3; }
+
+  update(time: number, speed: number, lean: number, dt: number): void {
+    const { W, H } = Cloak, wanted = Math.min(0.55, speed * 0.062); this.lift += (wanted - this.lift) * (1 - Math.exp(-dt * 6));
+    for (let y = 0, i = 0; y <= H; y++) for (let x = 0; x <= W; x++, i += 3) {
+      const u = x / W * 2 - 1, v = y / H, flutter = 0.012 + Math.min(speed, 7) * 0.011, swing = (this.lift + lean) * v * v * 0.9 + v * 0.05;
+      const wave = Math.sin(time * (1.6 + speed * 0.9) - v * 5 + u * 1.6) * flutter * v + Math.cos(Cloak.fold(u)) * (0.010 + 0.024 * v) * Math.min(1, v * 4), hem = v === 1 ? Math.sin(x * 2.3) * 0.012 + Math.sin(x * 0.9) * 0.012 : 0;
+      this.positions[i] = u * (0.205 + v * 0.13) * (1 - 0.12 * Math.sin(v * Math.PI));
+      this.positions[i + 1] = 0.33 - u * u * 0.035 - (v * 1.16 + hem) * Math.cos(swing * 0.75);
+      // Lies over the shoulders at the top and hangs clear of the scabbards below.
+      this.positions[i + 2] = -0.105 + u * u * (0.075 - v * 0.02) - Math.sin(Math.min(1, v * 3.2) * Math.PI / 2) * 0.155 - v * 1.05 * Math.sin(swing) - wave;
+    }
+    VertexData.ComputeNormals(this.positions, this.indices, this.normals);
+    this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions); this.mesh.updateVerticesData(VertexBuffer.NormalKind, this.normals);
+  }
+  dispose(): void { this.mesh.dispose(); }
+}

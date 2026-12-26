@@ -1,9 +1,9 @@
 /**
  * The contract between the game and any character model.
  *
- * Game code only ever talks to this interface. HumanoidModel.ts implements it with simple shapes built in code, which is a
- * PLACEHOLDER. To use a finished model later, write a class that implements CharacterModel by loading a .glb file and
- * playing its animation clips, then return it from createCharacter() in HumanoidModel.ts. Nothing else has to change.
+ * Game code only ever talks to this interface. PersonModel.ts implements it with the skinned figures in public/assets/people.
+ * To use a different kind of model, write a class that implements CharacterModel and return it from createCharacter() in
+ * PersonModel.ts. Nothing else has to change.
  */
 import type { TransformNode } from '@babylonjs/core';
 

@@ -21,12 +21,16 @@ export interface ShapeOptions {
   tile?: number;
   /** Moves corners randomly by up to this many metres, so that nothing looks machine-made. */
   rough?: number;
+  /** How much higher the top is at its +x end than at its -x end, in metres. Makes the sloping top of a broken wall. */
+  slope?: number;
 }
 
 interface Buffers { positions: number[]; normals: number[]; uvs: number[]; colours: number[]; indices: number[] }
 
 /** Materials whose pattern should run along the length of a beam. */
 const GRAINED = new Set<MaterialKey>(['wood', 'planks', 'charred', 'leather', 'metal', 'bark']);
+/** Materials with a pattern that must run on unbroken from one piece to the next, as stone courses do along a wall. */
+const JOINED = new Set<MaterialKey>(['masonry', 'plaster', 'flagstone', 'ancient']);
 const UNIT_BOX = CreateBoxVertexData({ size: 1 });
 const ROCKS = CreateIcoSphereVertexData({ radius: 0.5, subdivisions: 2, flat: true });
 const UNIT_BALL = CreateSphereVertexData({ diameter: 1, segments: 8 });
@@ -103,9 +107,12 @@ export class MeshBatch {
     const p = source.positions!, n = source.normals!, start = b.positions.length / 3, tile = o.tile ?? 2;
     const seed = this.seed++, shiftU = hash(seed, 1) * 7, shiftV = hash(seed, 2) * 7;
     const tint: [number, number, number] = typeof o.tint === 'number' ? [o.tint, o.tint, o.tint] : o.tint ?? [1, 1, 1];
+    const joined = JOINED.has(material) && !o.rx && !o.rz, cy = Math.cos(o.ry ?? 0), sy2 = Math.sin(o.ry ?? 0);
+    const du = joined ? x * cy - z * sy2 : 0, dv = joined ? y : 0, dw = joined ? x * sy2 + z * cy : 0;
     const v = new Vector3(), w = new Vector3();
     for (let i = 0; i < p.length; i += 3) {
       let lx = p[i] * sx, ly = p[i + 1] * sy, lz = p[i + 2] * sz;
+      if (o.slope && p[i + 1] > 0) ly += p[i] * o.slope;
       if (o.rough) {
         // The offset depends only on the corner's position, so corners shared by several faces stay joined.
         const a = Math.round(p[i] * 50), c = Math.round(p[i + 1] * 50) * 131 + Math.round(p[i + 2] * 50);
@@ -119,11 +126,11 @@ export class MeshBatch {
       b.normals.push(w.x, w.y, w.z);
       // Project the texture along whichever axis the face points at, in real metres.
       const ax = Math.abs(nx / l), ay = Math.abs(ny / l), az = Math.abs(nz / l);
-      const [tu, tv] = ax >= ay && ax >= az ? [lz, ly] : ay >= az ? [lx, lz] : [lx, ly];
+      const [tu, tv] = ax >= ay && ax >= az ? [lz + dw, ly + dv] : ay >= az ? [lx + du, lz + dw] : [lx + du, ly + dv];
       // Long thin pieces keep the grain running along their length.
       const alongZ = sz > sx * 2 && sz > sy * 2, alongX = sx > sz * 2 && sx > sy * 2;
       const grainFlip = GRAINED.has(material) && ((alongZ && !(ay >= ax && ay >= az)) || (alongX && !(ax >= ay && ax >= az)));
-      b.uvs.push((grainFlip ? tv : tu) / tile + shiftU, (grainFlip ? tu : tv) / tile + shiftV);
+      b.uvs.push((grainFlip ? tv : tu) / tile + (joined ? 0 : shiftU), (grainFlip ? tu : tv) / tile + (joined ? 0 : shiftV));
       const h = p[i + 1] + 0.5, shade = (1 - (o.ground ?? 0) * (1 - h)) * (1 - (o.soot ?? 0) * h);
       b.colours.push(tint[0] * shade, tint[1] * shade, tint[2] * shade, 1);
     }
