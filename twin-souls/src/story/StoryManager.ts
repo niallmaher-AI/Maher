@@ -5,6 +5,7 @@
 import { PATROLS, type PatrolDef } from '../data/enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
+import { CORIN_ROUTE } from '../data/village';
 import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { createCharacter, type LookId } from '../player/PersonModel';
@@ -13,14 +14,14 @@ import { Actor } from '../world/Actor';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 
-interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number }
-/** The way Corin leads Kael: down from the chapel road, across the square, into the tavern. */
-const CORIN_ROUTE: [number, number][] = [[-3, 19], [-11, 9.5], [-16.5, 4], [-20.5, 4], [-25.6, 2.6]];
+interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean }
 const OBELISK_SECONDS = 22;
+/** Where Tam stays once he is safe: x, y, z and the way he faces. */
+const TAM_SAFE = [43.2, 0, 14.6, Math.PI] as const;
 
 export class StoryManager {
   /** People who can be talked to. */
-  private people: { id: string; actor: Actor; talk: string; name: string }[] = [];
+  readonly people: { id: string; actor: Actor; talk: string; name: string }[] = [];
   corin: Actor | null = null;
   private corinStep = 0;
   patrols: Patrol[] = [];
@@ -40,23 +41,31 @@ export class StoryManager {
   /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
   reset(): void {
     this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
-    this.people = []; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
+    this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
     const s = this.game.state, done = s.has('chapter_complete');
     this.people.push({ id: 'maren', name: 'Maren', talk: 'maren', actor: this.person('maren', 42.3, 0.06, 19.2, Math.PI) });
     const brannoc = this.person('brannoc', 11.1, 0.06, -42.7, -Math.PI / 2); if (!s.has('brannoc_helped')) brannoc.model.play('kneel');
     this.people.push({ id: 'brannoc', name: 'Brannoc', talk: 'brannoc', actor: brannoc });
+    type Spot = readonly [number, number, number, number];
+    const tamAt: Spot = done ? [-3.4, 0, 5.4, 2.4] : s.has('tam_safe') ? TAM_SAFE : [-47.2, 0.06, -3.2, 2.2];
+    const hesperAt: Spot = done ? [-1.8, 0, 6.2, 3.0] : [-56, 0.02, 45.6, 2.4];
+    this.people.push({ id: 'tam', name: 'Tam', talk: 'tam', actor: this.person('tam', ...tamAt) });
+    this.people.push({ id: 'hesper', name: 'Hesper', talk: 'hesper', actor: this.person('hesper', ...hesperAt) });
     if (s.has('wren_freed')) this.addWren(done && s.has('corin_saved'));
     if (!s.has('corin_resolved')) { this.corin = this.person('corin', 0, 0, 28.5, Math.PI); this.corin.model.play('kneel'); this.corin.model.drawWeapons(false); }
     else if (s.has('corin_saved') && !s.has('corin_left')) this.addCompanion();
     else if (done && s.has('corin_saved')) this.people.push({ id: 'corin', name: 'Corin', talk: 'corin_after', actor: this.person('corinSaved', 1.6, 0, 4.0, 2.6) });
     for (const def of PATROLS) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
       this.patrols.push({ def, next: 1, alert: false, calm: 0, actors: def.members.map((m, i) => this.person(({ forsaken_villager: 'forsakenVillager', forsaken_soldier: 'forsakenSoldier', kingsman: 'kingsman' } as Record<string, LookId>)[m], def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
+      if (def.ambush) this.hide(this.patrols[this.patrols.length - 1]);
     }
   }
   /** Adds or removes people after a choice, without disturbing anyone else. */
   refresh(): void {
     const s = this.game.state;
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
+    // Tam slips away while Kael is not looking, and is at the healer's house from then on.
+    if (s.has('tam_safe') && !s.has('chapter_complete')) this.people.find((p) => p.id === 'tam')?.actor.place(...TAM_SAFE);
     for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
   }
   private addWren(inSquare: boolean): void { this.people.push({ id: 'wren', name: 'Wren', talk: 'wren', actor: inSquare ? this.person('wren', 2.9, 0, 3.0, -2.2) : this.person('wren', -41, 0.06, -19.4, 0) }); }
@@ -68,6 +77,9 @@ export class StoryManager {
 
   // --- Every frame ---------------------------------------------------------
 
+  /** Everyone who is somewhere in the world, so that nothing is built on top of them. */
+  actors(): Actor[] { return [...this.people.map((p) => p.actor), ...this.patrols.flatMap((p) => p.actors), ...(this.corin ? [this.corin] : [])]; }
+
   /** Models keep breathing in every mode. */
   animate(dt: number): void {
     const p = this.game.player, show = (a: Actor) => { const near = Math.abs(a.y - p.y) < 6 && a.distanceTo(p.x, p.z) < 70; a.model.setVisible(near); if (near) a.model.update(dt); };
@@ -76,7 +88,7 @@ export class StoryManager {
 
   /** Only while exploring. */
   update(dt: number): void {
-    this.people.forEach(({ actor, id }) => { if (id !== 'brannoc' && actor.distanceTo(this.game.player.x, this.game.player.z) < 4 && Math.abs(actor.y - this.game.player.y) < 2) actor.face(this.game.player.x, this.game.player.z, dt); });
+    this.people.forEach(({ actor, id }) => { if (id !== 'brannoc' && id !== 'trial' && id !== 'guardian' && id !== 'body' && actor.distanceTo(this.game.player.x, this.game.player.z) < 4 && Math.abs(actor.y - this.game.player.y) < 2) actor.face(this.game.player.x, this.game.player.z, dt); });
     this.moveCompanion(dt);
     this.movePatrols(dt);
     this.runTimer(dt);
@@ -95,6 +107,8 @@ export class StoryManager {
     }
   }
 
+  /** Corin, once he walks with Kael. */
+  get companion(): Actor | null { return this.game.state.has('corin_saved') ? this.corin : null; }
   private moveCompanion(dt: number): void {
     const c = this.corin, g = this.game, p = g.player, s = g.state;
     if (!c || !s.has('corin_saved')) return;
@@ -115,6 +129,7 @@ export class StoryManager {
     const g = this.game, p = g.player;
     for (const patrol of this.patrols) {
       const lead = patrol.actors[0]; patrol.calm -= dt;
+      if (patrol.def.ambush) { if (this.springs(patrol)) { g.hud.think(patrol.def.bark); void this.fightPatrol(patrol); return; } continue; }
       const far = Math.abs(p.y - patrol.def.y) > 3, d = lead.distanceTo(p.x, p.z);
       if (far || d > 80) { patrol.alert = false; continue; }
       const sees = patrol.calm <= 0 && d < (patrol.alert ? 17 : 9) && g.world.collision.ray(lead.x, lead.y + 1.4, lead.z, p.x, p.y + 1.4, p.z) === 1;
@@ -128,15 +143,27 @@ export class StoryManager {
     }
   }
 
+  /** Puts an ambush back in its hiding places. It is wary until Kael has been seen outside, so it never springs on someone already in the room. */
+  private hide(patrol: Patrol): void {
+    const { hide, area } = patrol.def.ambush!, x = (area.minX + area.maxX) / 2, z = (area.minZ + area.maxZ) / 2; patrol.wary = true;
+    patrol.actors.forEach((a, i) => { const [hx, hz] = hide[i % hide.length]; a.place(hx, patrol.def.y, hz, Math.atan2(x - hx, z - hz)); a.model.guard = false; a.model.play('kneel'); });
+  }
+  private springs(patrol: Patrol): boolean {
+    const p = this.game.player, { minX, maxX, minZ, maxZ } = patrol.def.ambush!.area;
+    const inside = Math.abs(p.y - patrol.def.y) < 1 && p.x > minX && p.x < maxX && p.z > minZ && p.z < maxZ;
+    if (!inside) patrol.wary = false;
+    return inside && !patrol.wary && p.grounded;
+  }
+
   private async fightPatrol(patrol: Patrol): Promise<void> {
     const g = this.game, { def } = patrol;
     await g.playScene(async () => {
       const before = { x: g.player.x, y: g.player.y, z: g.player.z };
-      const outcome = await g.fight({ enemies: def.members, actors: patrol.actors });
+      const outcome = await g.fight({ enemies: def.members, actors: patrol.actors, ...(def.ambush && { entrance: 'leap' as const, ideal: { x: (def.ambush.area.minX + def.ambush.area.maxX) / 2, z: (def.ambush.area.minZ + def.ambush.area.maxZ) / 2 } }) });
       if (outcome === 'defeat') {
         await g.menu.defeat(false);
         g.revive(0.6); patrol.alert = false; patrol.calm = 9; patrol.next = 1;
-        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(def.route[0][0] + i, def.y, def.route[0][1]); });
+        patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(def.route[0][0] + i, def.y, def.route[0][1]); }); if (def.ambush) this.hide(patrol);
         g.player.place(before.x, before.y, before.z);
         return;
       }
@@ -152,16 +179,17 @@ export class StoryManager {
   // --- Things Kael can use --------------------------------------------------
 
   /** The best thing within reach, preferring what is closest and in front. */
-  nearest(): { prompt: string; use: () => void } | null {
-    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void } | null = null;
-    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void) => {
+  nearest(): { prompt: string; use: () => void; quiet?: boolean } | null {
+    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void; quiet: boolean } | null = null;
+    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false) => {
       const d = Math.hypot(x - p.x, z - p.z); if (d > radius || Math.abs(y - p.y) > 2) return;
       const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6;
-      if (!best || score < best.score) best = { score, prompt, use };
+      if (!best || score < best.score) best = { score, prompt, use, quiet };
     };
     for (const i of INTERACTIONS) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
+    for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;
   }
   available(i: InteractionDef): boolean { return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
@@ -226,11 +254,11 @@ export class StoryManager {
   }
 
   /** Story fights must be won to go on, so defeat offers another attempt with potions and health restored. */
-  private async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}): Promise<Outcome> {
+  private async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}, ideal?: { x: number; z: number }): Promise<Outcome> {
     const g = this.game, potions = g.inventory.count('potion'), at = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.yaw };
     for (;;) {
       prepare();
-      const outcome = await g.fight({ enemies, actors, rule: rule() });
+      const outcome = await g.fight({ enemies, actors, rule: rule(), ideal });
       if (outcome !== 'defeat') return outcome;
       await g.menu.defeat(true);
       const missing = potions - g.inventory.count('potion'); if (missing > 0) g.inventory.add('potion', missing);
@@ -258,13 +286,13 @@ export class StoryManager {
 
   // --- The Trial of Two Souls -----------------------------------------------
 
-  private async trialFight(look: LookId, x: number, z: number, enemy: string, intro: string, rule: () => EncounterRule, lend: string[]): Promise<void> {
+  private async trialFight(look: LookId, x: number, z: number, enemy: string, intro: string, rule: () => EncounterRule, lend: string[], ideal?: { x: number; z: number }): Promise<void> {
     const g = this.game, a = this.person(look, x, HALL_Y, z, Math.atan2(g.player.x - x, g.player.z - z));
     this.people.push({ id: 'trial', name: '', talk: '', actor: a });
     g.focusOn(a); await g.dialogue.run(intro);
-    await this.untilWon([enemy], [a], rule, () => { g.souls.lend(lend); g.stats.restore(); g.energy.fill(); });
+    await this.untilWon([enemy], [a], rule, () => { g.souls.lend(lend); g.stats.restore(); g.energy.fill(); }, ideal);
     g.souls.endLoan(); g.stats.restore(); g.rewards([enemy]);
-    this.people = this.people.filter((q) => q.actor !== a);
+    this.people.splice(this.people.findIndex((q) => q.actor === a), 1);
     if (enemy === 'guardian') { a.model.clear(); a.model.guard = false; a.model.play('kneel'); this.people.push({ id: 'guardian', name: '', talk: '', actor: a }); await g.clock.wait(1); } else { g.world.atmosphere.burst(a.x, a.y + 1.2, a.z, enemy === 'echo_light' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); this.remove(a); }
   }
 
@@ -311,7 +339,7 @@ export class StoryManager {
     const g = this.game;
     await g.playScene(async () => {
       g.save();
-      await this.trialFight('guardian', 53.5, 42, 'guardian', 'trial_unity', guardianRule, ['solara_heal', 'solara_shield', 'umbra_strike', 'umbra_dash']);
+      await this.trialFight('guardian', 53.5, 42, 'guardian', 'trial_unity', guardianRule, ['solara_heal', 'solara_shield', 'umbra_strike', 'umbra_dash'], { x: 47.5, z: 42 }); // Well inside the ring of pillars, not in the doorway
       // The plain swords were Solara and Umbra all along.
       g.inventory.remove('steel_sword', 2); for (const id of ['umbra', 'solara']) { g.inventory.add(id); g.inventory.equip(id); }
       g.souls.unlockBasics(); g.state.set('trial_unity'); g.audio.play('level');

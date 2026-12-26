@@ -3,6 +3,7 @@
  * The rules produce a list of CombatEvents; the presentation plays them back one at a time. Because the rules never
  * touch 3D code, whole fights can be simulated in a unit test.
  */
+import type { Grade } from '../data/balance';
 import type { EnemyDef, EnemyMove } from '../data/enemies';
 
 export type Outcome = 'ongoing' | 'victory' | 'defeat' | 'saved';
@@ -29,10 +30,11 @@ export interface ActionView {
 
 export type CombatEvent =
   | { t: 'text'; text: string }
-  | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'dash' | 'defend' | 'item' | 'speak'; target?: number }
-  | { t: 'enemy'; enemy: number; heavy: boolean }
+  /** `timed` events are questions as well: the presentation answers with how well the player timed the key. */
+  | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'dash' | 'defend' | 'item' | 'speak'; target?: number; timed?: boolean }
+  | { t: 'enemy'; enemy: number; heavy: boolean; timed?: boolean }
   | { t: 'enemyHurt'; enemy: number; amount: number; health: number; kind: 'steel' | 'light' | 'shadow'; weak: boolean }
-  | { t: 'playerHurt'; amount: number; health: number; result: 'hit' | 'blocked' | 'shielded' | 'evaded' }
+  | { t: 'playerHurt'; amount: number; health: number; result: 'hit' | 'blocked' | 'shielded' | 'evaded'; grade: Grade }
   | { t: 'playerHeal'; amount: number; health: number }
   | { t: 'energy'; energy: number }
   | { t: 'meter'; value: number }

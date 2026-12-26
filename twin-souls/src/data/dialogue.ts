@@ -1,5 +1,6 @@
 /** Every conversation in the game. Each one is a set of nodes; choices lead from node to node. */
 import type { Condition, Effect } from '../story/Script';
+import { SIDE_DIALOGUE } from './sideDialogue';
 
 export interface Choice { text: string; to?: string; if?: Condition[]; do?: Effect[]; /** Short note shown after the text. */ tag?: string }
 export interface Node { who?: string; text: string; choices?: Choice[]; to?: string; do?: Effect[] }
@@ -10,6 +11,8 @@ export interface Conversation {
 }
 
 export const DIALOGUE: Record<string, Conversation> = {
+  ...SIDE_DIALOGUE,
+
   // =========================================================================
   // THE LOST VILLAGER
   // =========================================================================
@@ -140,9 +143,14 @@ export const DIALOGUE: Record<string, Conversation> = {
           { text: '"Why is the ash still warm?"', to: 'ash' },
           { text: '"What do you know about the dead?"', to: 'dead' },
           { text: 'Give her a food ration.', if: [{ item: 'ration' }, { notFlag: 'maren_fed' }], to: 'fed', do: [{ take: 'ration' }, { set: 'maren_fed' }, { give: 'potion' }, { decision: 'maren', text: 'You shared your food with Maren the healer.' }], tag: 'Food Ration' },
+          { text: '"Who is buried by the chapel?"', if: [{ notFlag: 'names_known' }], to: 'graves', do: [{ set: 'names_asked' }] },
+          { text: 'Show her the bobbin, the whistle and the ring.', if: [{ item: 'token_bobbin' }, { item: 'token_whistle' }, { item: 'token_band' }], to: 'names', do: [{ take: 'token_bobbin' }, { take: 'token_whistle' }, { take: 'token_band' }, { set: 'names_known' }], tag: 'Three keepsakes' },
           { text: '"Can you see to this wound?"', if: [{ flag: 'maren_fed' }], to: 'heal', do: [{ heal: 999 }] },
           { text: '"Look after yourself, Maren."' },
         ] },
+      graves: { who: 'Maren', text: 'Six, and the soldiers who dug didn\'t know a name between them. I couldn\'t look. If you find anything in the houses with a mark on it, anything small that somebody loved, bring it here. I delivered half this village. I\'ll know.', to: 'hub' },
+      names: { who: 'Maren', text: 'Oh. Oh, that\'s Edda\'s. Edda Marsh. And Col Reeve, he never had that thing out of his mouth. And that\'s Anneke Voss, she made me read the inside at the wedding.', to: 'names2' },
+      names2: { who: 'Maren', text: 'You keep them, no, put them on the graves. And say it out loud, would you? People ought to be told their names. Here. I tie one for every baby. I\'ve nobody to give this one to.', do: [{ give: 'healers_charm' }, { xp: 25 }], to: 'hub' },
       ash: { who: 'Maren', text: 'Months, and it still smokes. Fire doesn\'t do that. Put your palm on the ground by the chapel and tell me that heat is coming from above.', to: 'hub' },
       dead: { who: 'Maren', text: 'They aren\'t beasts. The butcher came by and tried to sell me a chop. They\'re people with somebody else\'s hand inside them. The King\'s lads are frightened of light. The dead aren\'t frightened, but it hurts them, and I think it helps.', to: 'hub' },
       fed: { who: 'Maren', text: 'Bread. Real bread. Here, take this, I\'ve nobody to dose with it. And come back if you\'re hurt. I\'ll patch you for as long as I\'ve got thread.', to: 'hub' },
@@ -161,8 +169,10 @@ export const DIALOGUE: Record<string, Conversation> = {
           { text: '"Why did you desert?"', to: 'why' },
           { text: '"What does the King want here?"', to: 'king' },
           { text: 'Give him a healing potion.', if: [{ item: 'potion' }], to: 'help', do: [{ take: 'potion' }, { set: 'brannoc_helped' }, { xp: 20 }, { decision: 'brannoc', text: 'You spent a potion on Sergeant Brannoc, who had worn the King\'s colours.' }], tag: 'Healing Potion' },
+          { text: '"I found a letter with your name on it."', if: [{ item: 'bee_letter' }], to: 'later' },
           { text: 'Leave him.' },
         ] },
+      later: { who: 'Brannoc', text: 'Keep it for now. If it\'s bad news I haven\'t the blood for it, and if it\'s good news I\'d like to live to answer it. See to the hole in me first, if you\'re seeing to things.', to: 'hub' },
       why: { who: 'Brannoc', text: 'First night on guard, the hole started talking. It had my brother\'s voice. My brother\'s alive, he keeps bees. I put down my spear and one of my own lads put a knife in me for it.', to: 'hub' },
       king: { who: 'Brannoc', text: 'Your swords. And whatever they open. He sits up at night with maps of this place, very old ones, and there\'s no village on them. Just a door.', to: 'hub' },
       help: { who: 'Brannoc', text: 'You\'re a strange sort of traitor. Listen. Two of mine are still walking the east street, too scared to leave. I can whistle them off, and they\'d thank me for it. Or you can go through them. You\'d get whatever\'s in their purses.',
@@ -172,7 +182,13 @@ export const DIALOGUE: Record<string, Conversation> = {
         ] },
       whistle: { who: 'Brannoc', text: 'Good. That\'s two mothers who\'ll never know to thank you.' },
       fight: { who: 'Brannoc', text: 'Your choice. The tall one drops his shoulder before he rushes. Block that and he\'s open.' },
-      after: { who: 'Brannoc', text: 'I\'ll be on my feet by tomorrow. I thought I might fill in that last grave with something other than me.' },
+      after: { who: 'Brannoc', text: 'I\'ll be on my feet by tomorrow. I thought I might fill in that last grave with something other than me.',
+        choices: [
+          { text: 'Give him his brother\'s letter.', if: [{ item: 'bee_letter' }, { notFlag: 'letter_given' }], to: 'letter', do: [{ take: 'bee_letter' }, { set: 'letter_given' }, { xp: 25 }, { decision: 'letter', text: 'You carried a letter to Sergeant Brannoc from the brother who keeps bees.' }], tag: 'Letter to a Sergeant' },
+          { text: '"Rest while you can."' },
+        ] },
+      letter: { who: 'Brannoc', text: 'That\'s Ewan\'s hand. That\'s... he\'s named a bee after Aunt Hild. Give me a minute. No, stay, I just need a minute.', to: 'letter2' },
+      letter2: { who: 'Brannoc', text: 'There\'s a room with a window. Well. I won\'t be needing this there, so you have it. It says I was brave at the ford. You were there. You can decide.', do: [{ give: 'banner_ring' }] },
     },
   },
 

@@ -13,7 +13,7 @@ export interface EnemyMove {
   weight?: number;
 }
 
-/** Which body the 3D code builds for this enemy (see player/HumanoidModel.ts). */
+/** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
 export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
 
 export interface EnemyDef {
@@ -81,7 +81,9 @@ const list: EnemyDef[] = [
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(list.map((e) => [e.id, e]));
 
 /** Patrols that walk the world. `route` points are x, z in metres. Defeated patrols stay defeated (saved by id). */
-export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; loot?: [item: string, quantity: number][] }
+export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; loot?: [item: string, quantity: number][];
+  /** They do not walk about. They crouch at these spots, and spring when Kael is inside the area, so the area should be well inside the room. */
+  ambush?: { hide: [x: number, z: number][]; area: { minX: number; maxX: number; minZ: number; maxZ: number } } }
 export const PATROLS: PatrolDef[] = [
   { id: 'kings_patrol', level: 'surface', y: 0, members: ['kingsman', 'kingsman'], route: [[24, 12], [62, 12]], speed: 1.3,
     bark: '"There! Two swords. That is him. That is the traitor!"', skipIf: 'patrol_dismissed', loot: [['potion', 1]] },
@@ -89,6 +91,7 @@ export const PATROLS: PatrolDef[] = [
     bark: '"Is it... is it harvest? Is it time to come in?"', loot: [['ration', 1]] },
   { id: 'lone_soldier', level: 'surface', y: 0, members: ['forsaken_soldier'], route: [[14, 48], [24, 62], [14, 64]], speed: 0.8,
     bark: '"Ninth Banner... form up... Sir Kael, we cannot find our feet..."' },
-  { id: 'tunnel_dead', level: 'under', y: -7, members: ['forsaken_soldier', 'forsaken_villager'], route: [[-32, 39], [-26, 45], [-32, 45]], speed: 0.8,
+  { id: 'tunnel_dead', level: 'under', y: -7, members: ['forsaken_soldier', 'forsaken_villager'], route: [[-34.1, 43]], speed: 0.8,
+    ambush: { hide: [[-34.1, 43], [-24.6, 46.4]], area: { minX: -33.8, maxX: -24.3, minZ: 39.8, maxZ: 44.4 } },
     bark: '"It is behind the door. It has always been behind the door."', loot: [['potion', 1]] },
 ];

@@ -1,6 +1,7 @@
 /**
  * Plays the whole prototype in a real browser, twice, and reports on the acceptance tests in the brief.
  * One run saves Corin, frees everyone and explores. The other cuts Corin down and has to find the altar stair.
+ * A third run gathers materials and builds a house. Name a run (saved, defeated or building) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -8,7 +9,7 @@
  * Options: SHOTS=folder saves screenshots. URL=http://... tests a server that is already running.
  */
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,7 @@ const check = (run, id, name, ok, detail = '') => { results.push({ run, id, name
 async function open(run, profile) {
   const context = await chromium.launchPersistentContext(profile, { args, viewport: { width: 1280, height: 720 } }), page = context.pages()[0] ?? await context.newPage();
   page.on('pageerror', (e) => errors.push(`[${run}] ${e.stack?.slice(0, 500)}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)}`); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)} ${m.location().url}`); });
   await page.goto(`${url}?debug`); await page.waitForFunction(() => window.game?.engine, null, { timeout: 60000 });
   await page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
   await page.evaluate(() => {
@@ -52,7 +53,7 @@ async function open(run, profile) {
     /** Finishes a fight, accepting another attempt if Kael falls. */
     window.settle = async (policy) => { let last, falls = 0; for (let i = 0; i < 400; i++) { if (game.state.mode === 'combat') last = await D.fight(P[policy]); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } if (game.state.mode === 'explore') break; if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } return { ...last, falls }; };
     window.act = async (id, answers) => { const i = D.find(id); const w = await go(...i.at, (i.radius ?? 2) * 0.58); return w === 'arrived' ? D.use(id, answers) : `${id}: ${w}`; };
-    window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; const w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
+    window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; let w; for (let i = 0; i < 4; i++) { w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (q.actor.distanceTo(game.player.x, game.player.z) < 1.9) break; } /* People move about. */ if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
     window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
   });
   const ev = (f, a) => page.evaluate(f, a);
@@ -117,7 +118,7 @@ async function saved() {
   const c1 = await bind('sprintToggle', () => g.page.keyboard.press('f')), c2 = await bind('jump', () => g.page.mouse.click(5, 5, { button: 'right' }));
   await bind('map', () => g.page.keyboard.press('e')); const swapped = await status(); await bind('dash', () => g.page.keyboard.press('5')); const refused = await status(); await shot('controls-waiting'); await g.page.keyboard.press('Escape');
   const stillMenu = await ev(() => game.state.mode === 'menu');
-  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => D.advance(1));
+  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   const used = await ev(async () => { const p = game.player, out = {}; await D.press('KeyF'); out.sprint = game.settings.sprint; await D.press('KeyR'); out.oldKeyDead = game.settings.sprint; await D.press('KeyF'); out.hud = document.querySelector('.hud .keys').innerText; return out; });
   await g.page.mouse.move(640, 300); await g.page.mouse.down({ button: 'right' }); await ev(() => D.advance(0.2)); const jumped = await ev(() => game.player.y > 0.2); await g.page.mouse.up({ button: 'right' }); await ev(() => D.advance(1));
   await ev(() => D.press('KeyE')); const mapOpen = await ev(() => game.mapUI.isOpen); await ev(() => D.press('KeyE'));
@@ -127,7 +128,7 @@ async function saved() {
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
-    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter']) {
+    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
       const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
@@ -153,7 +154,7 @@ async function saved() {
   await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5');
   await ev(() => click('Back'));
   check(run, 'music', 'Music plays in each place, and can be switched off or turned down on its own', ['village', 'under', 'combat'].every((m) => music[m].level > -36 && music[m].level < -14 && music[m].peak < 0.95) && music.off.level < -90 && quiet.join() === 'false,0.2,0.7' && loudAgain, JSON.stringify(music));
-  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => D.advance(1.5));
+  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
     const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
@@ -218,7 +219,7 @@ async function saved() {
 
 async function defeated() {
   const run = 'defeated', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => D.advance(1));
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(async () => { await go(0, 0, -7); await D.walk(0, 0, 22); await D.talk(['Lie down']); }); await ev(() => settle('ruthless'));
   check(run, 12, 'Corin can be defeated instead', await ev(() => game.state.has('corin_lost') && !game.state.has('corin_saved'))); await shot('lost');
   const barred = await ev(async () => { const r = await act('hatch_above'); return r === 'ok' && !game.state.has('hatch_open'); });
@@ -235,7 +236,163 @@ async function defeated() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated };
+/** The side stories, the hidden places, the animals, the difficulty settings, the timing and the ambush below. */
+async function side() {
+  const run = 'side', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile);
+  // A save made by the first version of the game, standing in the room where the ambush now is.
+  await g.ev((save) => localStorage.setItem('twin-souls.save.v1', save), readFileSync(join(root, 'tests/e2e/old-save.json'), 'utf8').trim()); await g.context.close();
+  const n = await open(run, profile), old = await n.ev(async () => {
+    const c = await click('Continue'); await D.advance(1);
+    const out = { c, gold: game.state.data.gold, quiet: game.state.mode === 'explore', difficulty: game.settings.difficulty };
+    await D.walk(-29, -7, 34); await D.walk(-29, -7, 43); out.ambush = game.state.mode; await D.press('Escape'); return out;
+  });
+  check(run, 'old save', 'A save from the first version still works', old.c === 'ok' && old.gold === 33 && old.quiet && old.difficulty === 'normal' && old.ambush === 'combat', JSON.stringify(old));
+  await n.context.close(); const h = await open(run, profile); return sideStories(run, h, profile);
+}
+async function sideStories(run, g, profile) {
+  const { ev, shot } = g;
+  await ev(() => click('New Game')); await ev(() => click('Start again')); await shot('difficulty'); await ev(() => click('Story')); await ev(() => D.advance(1));
+  const chosen = await ev(() => game.settings.difficulty);
+  await ev(() => D.press('Escape')); await ev(() => click('Settings')); await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('hard'); const changed = await ev(() => game.settings.difficulty);
+  await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('normal'); await ev(() => click('Back')); await ev(() => click('Resume'));
+  check(run, 'difficulty', 'Difficulty is chosen at the start and can be changed later', chosen === 'story' && changed === 'hard' && await ev(() => game.state.mode === 'explore' && game.settings.difficulty === 'normal'), `${chosen}, then ${changed}`);
+
+  // The same blow, pressed at three different moments.
+  const timing = await ev(async () => {
+    const out = {}; await go(0, 0, -7); const p = game.story.patrols.find((q) => q.def.id === 'lone_soldier');
+    p.actors[0].place(game.player.x, 0, game.player.z + 5); for (let i = 0; i < 300 && !game.stage.current; i++) await D.advance(1 / 30);
+    const ready = async () => { for (let i = 0; i < 900 && !document.querySelector('.combat.on .actions:not(.waiting) button'); i++) { const b = document.querySelector('.paper-wrap.on button'); if (b) { out.lesson = b.closest('.paper-wrap').innerText.includes('Space'); await D.real(130); b.click(); await D.real(0); } await D.advance(1 / 30); } };
+    for (const kind of ['none', 'good', 'perfect']) {
+      D.timing = kind; await ready(); const c = game.stage.current; c.enemies[0].health = 34; game.state.data.stats.health = 90;
+      game.state.data.stats.energy = 20; const e0 = game.energy.current; document.querySelector('.combat [data-action="attack"]').click(); await D.real(0);
+      for (let i = 0; i < 200 && c.enemies[0].health === 34; i++) await D.advance(1 / 30); out[kind] = { damage: 34 - c.enemies[0].health, energy: Math.round(game.energy.current - e0) };
+    }
+    D.timing = 'good'; await settle('plain'); return out;
+  });
+  check(run, 'timing', 'Better timing does more damage and earns more Spirit Energy', timing.lesson && timing.none.damage < timing.perfect.damage && timing.none.energy > 0 && timing.none.energy < timing.good.energy && timing.good.energy < timing.perfect.energy, JSON.stringify(timing));
+
+  const list = async (ids) => ev(async (names) => { const r = []; for (const id of names) r.push(await act(id)); return r; }, ids);
+  // Tam, Maren, the dog and the strongbox.
+  const locked = await ev(async () => { await go(26.6, 0, -3.4, 1.2); await D.press('KeyE'); return !game.inventory.has('hauberk'); });
+  const first = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after'])]);
+  const tokens = await list(['token_bobbin', 'token_whistle', 'token_band']); await shot('band');
+  const tam = await ev(async () => { const r = []; r.push(await meet('tam', ['smithy', 'healer on the east'])); await D.advance(1); return r; }); await shot('tam');
+  const names = await ev(async () => { const r = [await meet('maren', ['bobbin'])]; r.push(await act('graves_named')); return r; }); await shot('graves');
+  const dog = await ev(async () => { if (!game.inventory.has('ration')) game.inventory.add('ration', 1); const d = game.life.dog; const w = await go(d.x, d.y, d.z, 1.4); game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(d.x - game.player.x, d.z - game.player.z)); await D.advance(0.1); return [w, document.querySelector('.prompt.on')?.innerText]; }); await shot('dog');
+  await ev(async () => { await D.press('KeyE'); await D.advance(0.5); }); const box = await list(['strongbox']); await shot('strongbox');
+  const follow = await ev(async () => { await go(30, 0, 12); const p = game.player, near = game.life.dog.distanceTo(p.x, p.z); await go(47, 0, 1); let sat = false; for (let i = 0; i < 40 && !sat; i++) { await D.advance(0.2); sat = game.life.dog.resting; } return { near: +near.toFixed(1), sat }; }); await shot('sniff');
+  check(run, 'dog', 'The smith\'s dog can be won over, follows Kael and finds secrets', dog[0] === 'arrived' && /food/.test(dog[1] ?? '') && follow.near < 9 && follow.sat, JSON.stringify([dog, follow]));
+
+  const secrets = [];
+  const ewe = [...await list(['secret_tree', 'secret_mill']), ...await list(['bee_letter'])]; await shot('mill');
+  const cut = await ev(async () => { const r = await act('ewe'); await D.advance(2); return [r]; }); await shot('ewe');
+  const letter = await ev(async () => { const r = [await meet('brannoc', ['desert', 'healing potion', 'letter'])]; if (!game.state.has('letter_given')) r.push(await meet('brannoc', ['letter'])); return r; });
+  for (const id of ['yard', 'hearth', 'box', 'shrine']) { await ev(() => { for (const x of ['ration', 'tools']) if (!game.inventory.has(x)) game.inventory.add(x, 1); }); secrets.push(...await list([`secret_${id}`])); await shot(id); }
+  const hesper = await ev(async () => { const r = [await meet('hesper', ['last see', 'song'])]; if (!game.state.has('ewe_thanked')) r.push(await meet('hesper')); return r; }); await shot('hesper');
+  const quests = await ev(() => game.quests.sideStories()); await ev(() => D.press('KeyI')); await shot('stories'); await ev(() => D.press('KeyI'));
+  const chores = [...first, ...tokens, ...tam, ...names, ...box, ...ewe, ...cut, ...letter, ...hesper];
+  check(run, 'side stories', 'All five side stories can be finished on foot', locked && all(chores) && quests.length === 5 && quests.every((q) => q.done), bad(chores) || quests.map((q) => q.title).join(', '));
+
+  // Down below: Kael must be well inside the room before the two of them jump.
+  const ambush = await ev(async () => {
+    game.state.set('hatch_open'); game.world.sync(true); const p = game.player; p.place(-29, -7, 30, 0); await D.advance(0.3); await go(-29, -7, 36.5, 0.6); await D.advance(1); const calm = game.state.mode === 'explore';
+    await D.walk(-29, -7, 43); const foes = game.story.patrols.find((q) => q.def.id === 'tunnel_dead').actors, inside = p.z - 36; let top = -7; for (let i = 0; i < 90; i++) { await D.advance(1 / 30); top = Math.max(top, ...foes.map((a) => a.y)); }
+    const cam = game.camera.camera.position; return { calm, mode: game.state.mode, inside: +inside.toFixed(1), stand: +(p.z - 36).toFixed(1), camera: +(cam.z - 36).toFixed(1), leap: +(top + 7).toFixed(1) };
+  }); await shot('ambush'); await ev(() => settle('plain'));
+  check(run, 'ambush', 'Kael is well inside the crossing before the enemies leap out', ambush.calm && ambush.mode === 'combat' && ambush.inside > 3.5 && ambush.stand > 3.5 && ambush.camera > 1 && ambush.leap > 1, JSON.stringify(ambush));
+  secrets.push(...await list(['secret_niche'])); await shot('niche'); secrets.push(...await list(['secret_roll'])); await shot('roll');
+  check(run, 'secrets', 'All eight hidden places can be reached and used', all(secrets) && ewe.every((r) => r === 'ok'), bad([...secrets, ...ewe]));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+/** Gathers materials, builds a two-storey house by aiming the camera, walks through it, and takes some of it down. */
+async function building() {
+  const run = 'building', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot, page } = g;
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => {
+    /** Stands somewhere, looks at the place where a piece should go, as a player would, and presses the key. Returns 'ok' or what went wrong. */
+    window.put = async (kind, x, z, level, turn, from) => {
+      const b = game.build, p = game.player, c = game.camera, digit = ['', 'floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'].indexOf(kind);
+      if (from) p.place(from[0], from[1], from[2]);
+      if (!b.active) await D.press('KeyB'); await D.press(`Digit${digit}`);
+      const def = { floor: [0.06, 0], stairs: [1.1, 1], fence: [0.55, 0], campfire: [0.2, 0] }[kind] ?? [1.25, 0], dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][turn], mx = x + dir[0] * def[1], mz = z + dir[1] * def[1], my = level * 2.5 + def[0];
+      for (let i = 0; i < 40; i++) { const e = c.camera.position; c.yaw = Math.atan2(mx - e.x, mz - e.z); c.pitch = Math.max(-0.55, Math.min(1.15, -Math.atan2(my - e.y, Math.hypot(mx - e.x, mz - e.z)))); await D.advance(1 / 30); if (b.target && b.turn !== turn) await D.press('KeyT'); }
+      const t = b.target; if (!t || t.x !== x || t.z !== z || t.level !== level) return `${kind} ${x},${z},${level}: aimed at ${JSON.stringify(t)}, ${b.problem}`; if (b.problem) return `${kind} ${x},${z},${level}: ${b.problem}`;
+      const n = b.plan.pieces.length; await D.press('KeyE'); return b.plan.pieces.length === n + 1 ? 'ok' : `${kind}: not placed`;
+    };
+  });
+  const gather = await ev(async () => {
+    const G = game.gathering, inv = game.inventory, r = [], p = game.player, near = (list) => [...list].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), prompt = () => document.querySelector('.prompt.on')?.innerText ?? '';
+    for (const m of ['timber', 'stone']) { const q = near(G.piles.filter((x) => x.material === m))[0]; r.push(await go(q.x, 0, q.z, 1.2)); await D.advance(0.1); r.push(prompt().includes(`Gather ${m}`) ? 'ok' : prompt()); await D.press('KeyE'); r.push(inv.count(m) === 5 && !q.mesh.isEnabled(false) ? 'ok' : `${m} ${inv.count(m)}`); }
+    let t, w; for (t of near(game.world.vegetation.trees.filter((x) => Math.hypot(x.x, x.z) < 74)).slice(0, 6)) { w = await go(t.x, 0, t.z, 1.4); if (w === 'arrived') break; } await D.advance(0.6); r.push(w, prompt().includes('Cut the tree') ? 'ok' : prompt());
+    for (let i = 0; i < 3; i++) { await D.press('KeyE'); await D.advance(0.6); } r.push(inv.count('timber') === 11 && !t.box.enabled ? 'ok' : `timber ${inv.count('timber')}`); window.felled = t.id; return r;
+  });
+  await shot('tree-falling'); await ev(() => D.advance(3));
+  check(run, 'gather', 'Timber and stone can be gathered from heaps and trees', gather.every((r) => r === 'ok' || r === 'arrived'), gather.filter((r) => r !== 'ok' && r !== 'arrived').join('; '));
+
+  // A clear piece of ground, 10 m by 12 m, somewhere in the village.
+  const spot = await ev(() => { const c = game.world.collision, b = game.build; for (let r = 14; r < 64; r += 2) for (let a = 0; a < 6.28; a += 0.2) { const x = Math.round(Math.cos(a) * r / 2) * 2, z = Math.round(Math.sin(a) * r / 2) * 2, area = { minX: x - 6, maxX: x + 6, minZ: z - 7, maxZ: z + 7, bottom: 0, top: 6 }; if (!b.site.blocked(area) && !b.site.reserved(area)) return [x, z]; } return null; });
+  const poor = await ev(async ([x, z]) => { game.inventory.remove('timber', 11); game.player.place(x, 0, z - 4, 0); await D.press('KeyB'); await D.press('Digit2'); await D.advance(0.3); await D.press('KeyE'); return [game.build.problem, game.build.plan.pieces.length, document.querySelector('.build-status').innerText]; }, spot); await shot('cannot-afford');
+  check(run, 'cost', 'Nothing can be built without materials', /Needs 3 more timber/.test(poor[0]) && poor[1] === 0 && poor[2] === poor[0], poor[0]);
+  const built = await ev(async ([x, z]) => {
+    game.inventory.add('timber', 300); game.inventory.add('stone', 60); const out = [], s = [x + 1, 0, z - 5], do_ = async (...a) => out.push(await put(...a));
+    // Four by four metres: floor, walls with a door in the south side, then upstairs and a roof.
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) await do_('floor', x + i, z + j, 0, 0, [x + i, 0, z + j - 4]);
+    await do_('stone_wall', x - 1, z - 2, 0, 0, s); await do_('doorway', x + 1, z - 2, 0, 0, s);
+    await do_('wall', x - 1, z + 2, 0, 0, [x - 1, 0.12, z - 1]); await do_('window', x + 1, z + 2, 0, 0, [x + 1, 0.12, z - 1]);
+    await do_('wall', x + 2, z - 1, 0, 1, [x - 1, 0.12, z - 1]); await do_('window', x + 2, z + 1, 0, 1, [x - 1, 0.12, z + 1]);
+    await do_('wall', x - 2, z - 1, 0, 3, [x + 1, 0.12, z - 1]); await do_('stone_wall', x - 2, z + 1, 0, 3, [x + 1, 0.12, z + 1]);
+    for (const i of [-1, 1]) await do_('roof', x + i, z - 1, 1, 0, [x + i, 0, z - 5.5]);
+    for (const i of [-1, 1]) await do_('roof', x + i, z + 1, 1, 2, [x + i, 0, z + 5.5]);
+    await do_('campfire', x - 3, z - 5, 0, 0, [x, 0, z - 7]); await do_('fence', x - 5, z - 4, 0, 0, [x - 3, 0, z - 8]); await do_('stairs', x + 5, z - 3, 0, 0, [x + 5, 0, z - 6.5]);
+    return out;
+  }, spot);
+  check(run, 'build', 'Every kind of piece can be placed by looking at the spot', all(built), bad(built) || `${built.length} pieces at ${spot}`);
+  await ev(async ([x, z]) => { game.player.place(x + 6, 0, z - 9, 0); game.camera.yaw = -0.62; game.camera.pitch = 0.12; await D.advance(1.5); }, spot); await shot('building');
+  await ev(async () => { await D.press('KeyB'); await D.advance(0.5); }); await shot('house');
+  await ev(async ([x, z]) => { game.player.place(x - 7, 0, z + 6, 2.4); game.camera.yaw = 2.3; game.camera.pitch = 0.1; await D.advance(1.5); }, spot); await shot('house-back');
+  const use = await ev(async ([x, z]) => {
+    const p = game.player, out = {}; p.place(x + 1, 0, z - 6); out.inside = await D.walk(x + 1, 0.12, z + 1, 0.5); out.y = p.y; await D.advance(0.5); window.inside = true;
+    // Run at the back wall from inside, and climb the stairs outside.
+    game.camera.yaw = 0; D.key('keydown', 'KeyW'); await D.advance(2); D.key('keyup', 'KeyW'); out.held = p.z < z + 2 && p.z > z; return out;
+  }, spot); await ev(async () => { game.camera.yaw = -2.4; await D.advance(1); }); await shot('inside');
+  const climb = await ev(async ([x, z]) => { const p = game.player; p.place(x + 5, 0, z - 5); game.camera.yaw = 0; D.key('keydown', 'KeyW'); let top = 0; for (let i = 0; i < 60; i++) { await D.advance(1 / 30); top = Math.max(top, p.y); if (p.z > z - 0.3) break; } D.key('keyup', 'KeyW'); await D.advance(0.1); return top; }, spot); await shot('stairs');
+  check(run, 'walk', 'Doors, walls, floors and stairs behave as they look', use.inside === 'arrived' && Math.abs(use.y - 0.12) < 0.03 && use.held && climb > 2.1, JSON.stringify({ ...use, climb }));
+
+  const down = await ev(async ([x, z]) => {
+    const b = game.build, p = game.player, out = {}, aim = async (px, py, pz) => { for (let i = 0; i < 40; i++) { const e = game.camera.camera.position; game.camera.yaw = Math.atan2(px - e.x, pz - e.z); game.camera.pitch = -Math.atan2(py - e.y, Math.hypot(px - e.x, pz - e.z)); await D.advance(1 / 30); } };
+    // A wall on top of a wall, beside the house. The lower one must stay.
+    out.tower = [await put('wall', x - 3, z + 2, 0, 0, [x - 3, 0, z - 2]), await put('wall', x - 3, z + 2, 1, 0, [x - 3, 0, z - 2])].join(); const n = b.plan.pieces.length;
+    await D.press('Digit0'); await aim(x - 3, 1, z + 2); await D.press('KeyE'); out.held = b.problem; out.same = b.plan.pieces.length === n;
+    const before = game.inventory.count('stone'); p.place(x, 0, z - 7); await aim(x - 3, 0.12, z - 5); const f = game.world.atmosphere.sources.length; out.kind = b.target?.kind; await D.press('KeyE'); out.gone = b.plan.pieces.length === n - 1; out.back = game.inventory.count('stone') - before; out.fire = f - game.world.atmosphere.sources.length; return out;
+  }, spot); await shot('take-down');
+  check(run, 'remove', 'Pieces can be taken down, but not from under others, and materials return', down.tower === 'ok,ok' && /resting/.test(down.held) && down.same && down.kind === 'campfire' && down.gone && down.back === 3 && down.fire === 1, JSON.stringify(down));
+
+  // The real mouse, with and without the browser capturing it.
+  const n0 = await ev(async ([x, z]) => { game.player.place(x - 2, 0, z - 7); game.camera.yaw = Math.PI; game.camera.pitch = 0.5; await D.press('Digit1'); await D.advance(1); return game.build.plan.pieces.length; }, spot);
+  await page.mouse.move(640, 260); await page.mouse.down(); await page.mouse.up(); await ev(() => D.advance(0.1)); if (await ev(() => game.build.plan.pieces.length) === n0) { await page.mouse.down(); await page.mouse.up(); await ev(() => D.advance(0.1)); }
+  const wheel = await ev(() => game.build.turn); await page.mouse.wheel(0, 120); await D_wait(page); const clicked = await ev(async (w) => { await D.advance(0.1); return { pieces: game.build.plan.pieces.length, turned: game.build.turn !== w, problem: game.build.problem }; }, wheel);
+  check(run, 'mouse', 'The mouse places a piece with a click and turns it with the wheel', clicked.pieces === n0 + 1 && clicked.turned, JSON.stringify(clicked));
+
+  const guard = await ev(async () => { const b = game.build, s = b.site, area = (x, z) => ({ minX: x - 1, maxX: x + 1, minZ: z - 0.1, maxZ: z + 0.1, bottom: 0, top: 2.5 }); return { hatch: s.blocked(area(-29, 2)), route: s.reserved(area(-11, 9.5)), house: s.blocked(area(12, -40)), road: s.reserved(area(0, -30)) || s.blocked(area(0, -30)) }; });
+  check(run, 'story', 'The story paths and hidden stairs cannot be built over', guard.hatch && guard.route && !guard.road, JSON.stringify(guard));
+  await ev(async () => { await D.press('KeyB'); await D.press('KeyM'); }); await shot('map'); await ev(() => D.press('KeyM'));
+  const was = await ev(async () => { await D.advance(4); return { built: game.build.plan.store(), felled: window.felled, timber: game.inventory.count('timber'), saved: JSON.parse(localStorage.getItem('twin-souls.save.v1')).built.length }; });
+  await g.context.close(); g = await open(run, profile);
+  const now = await g.ev(async (id) => { await click('Continue'); await D.advance(0.5); const v = game.world.vegetation, out = { built: game.build.plan.store(), boxes: game.build.own.size, tree: v.isFelled(v.trees.find((t) => t.id === id)), timber: game.inventory.count('timber'), pile: game.gathering.piles.filter((p) => !p.mesh.isEnabled(false)).length }; return out; }, was.felled); await g.shot('loaded');
+  check(run, 'save', 'What was built and gathered survives restarting the browser', was.saved === was.built.length && JSON.stringify(now.built) === JSON.stringify(was.built) && now.boxes > 20 && now.tree && now.timber === was.timber && now.pile === 2, `${now.built.length} pieces, ${now.timber} timber`);
+  const fresh = await g.ev(async () => { await D.press('Escape'); await click('Return to main menu'); await click('New Game'); await click('Start again'); await click('Normal'); await D.advance(0.5); const v = game.world.vegetation; return { pieces: game.build.plan.pieces.length, boxes: game.build.own.size, felled: v.trees.filter((t) => v.isFelled(t)).length, chunks: game.build.chunks.size }; });
+  check(run, 'new', 'A new game starts with nothing built', Object.values(fresh).every((x) => x === 0), JSON.stringify(fresh));
+  // A full village: the most pieces allowed, to see that building stays quick.
+  const speed = await g.ev(async () => { const b = game.build, list = []; for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) list.push(['wall', i * 2 - 19, j * 2 - 60, 0, 0]); game.state.data.built = list; const t = performance.now(); b.restore(); const load = performance.now() - t; b.active = true; b.tool = 'wall'; const t2 = performance.now(); for (let i = 0; i < 50; i++) b.aim(); const aim = (performance.now() - t2) / 50, t3 = performance.now(); b.redrawAround(b.plan.pieces[200]); return { pieces: b.plan.pieces.length, load: Math.round(load), aim: +aim.toFixed(2), redraw: Math.round(performance.now() - t3) }; });
+  check(run, 'speed', 'Building stays quick with 400 pieces', speed.pieces === 400 && speed.aim < 5 && speed.redraw < 60, JSON.stringify(speed) + ' ms');
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+const D_wait = (page) => page.evaluate(() => D.real(60));
+
+const only = process.argv[2], runs = { saved, defeated, side, building };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();

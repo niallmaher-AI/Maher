@@ -2,17 +2,17 @@
  * Which key does what. The rest of the game asks about an ACTION ("is sprint held?") and never about a key, so the player
  * can change any key without another file knowing. Choices are kept in the browser, separately from the saved game.
  */
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip' | 'build' | 'buildTurn';
 interface Binding { code: string; label: string }
 
-export const ACTIONS: { id: Action; name: string; code: string; label: string }[] = [
+export const ACTIONS: { id: Action; name: string; code: string; label: string; /** Added after players could already change keys. */ late?: true }[] = [
   { id: 'forward', name: 'Move forward', code: 'KeyW', label: 'W' },
   { id: 'back', name: 'Move back', code: 'KeyS', label: 'S' },
   { id: 'left', name: 'Move left', code: 'KeyA', label: 'A' },
   { id: 'right', name: 'Move right', code: 'KeyD', label: 'D' },
   { id: 'sprintToggle', name: 'Sprint on or off', code: 'KeyR', label: 'R' },
   { id: 'sprint', name: 'Sprint while held', code: 'Shift', label: 'Shift' },
-  { id: 'jump', name: 'Jump', code: 'Space', label: 'Space' },
+  { id: 'jump', name: 'Jump. In a fight: time a hit or block', code: 'Space', label: 'Space' },
   { id: 'interact', name: 'Interact, continue', code: 'KeyE', label: 'E' },
   { id: 'dash', name: 'Dash, once Umbra allows it', code: 'KeyQ', label: 'Q' },
   { id: 'inventory', name: 'Inventory', code: 'KeyI', label: 'I' },
@@ -20,6 +20,8 @@ export const ACTIONS: { id: Action; name: string; code: string; label: string }[
   { id: 'target', name: 'Change target in a fight', code: 'Tab', label: 'Tab' },
   { id: 'talkBack', name: 'Conversation: read the last line again', code: 'Backspace', label: 'Backspace' },
   { id: 'talkSkip', name: 'Conversation: skip to the next choice', code: 'KeyX', label: 'X' },
+  { id: 'build', name: 'Start or finish building', code: 'KeyB', label: 'B', late: true },
+  { id: 'buildTurn', name: 'Building: turn the piece', code: 'KeyT', label: 'T', late: true },
 ];
 /** The arrow keys also move Kael, unless the player gives them another job. */
 const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -40,6 +42,10 @@ export class Controls {
       const saved = JSON.parse(localStorage.getItem(STORAGE) ?? '{}') as Record<string, Partial<Binding> | undefined>;
       const next = { ...this.bindings };
       for (const a of ACTIONS) { const b = saved[a.id]; if (typeof b?.code === 'string' && typeof b.label === 'string' && !this.refusal(b.code)) next[a.id] = { code: b.code, label: b.label.slice(0, 14) }; }
+      // The player may have chosen a key before a later version of the game gave it a job. The new action then takes a free one.
+      for (const a of ACTIONS) if (a.late && !saved[a.id] && ACTIONS.some((o) => saved[o.id] && next[o.id].code === next[a.id].code)) {
+        const free = [...'BTGCVZYUOPKLJHN'].find((l) => !Object.values(next).some((b) => b.code === `Key${l}`)); if (free) next[a.id] = { code: `Key${free}`, label: free };
+      }
       // Ignore a damaged record in which two actions share a key.
       if (new Set(Object.values(next).map((b) => b.code)).size === ACTIONS.length) this.bindings = next;
     } catch { /* nothing stored, or storage is blocked: use the defaults */ }

@@ -1,8 +1,8 @@
 /** The ground, grass and woodland around the village. */
-import { Color3, Matrix, Mesh, PBRMaterial, Quaternion, RawTexture, Texture, Vector3, VertexData, type Scene, type TransformNode } from '@babylonjs/core';
+import { Color3, Matrix, Mesh, Quaternion, RawTexture, Texture, Vector3, VertexData, type InstancedMesh, PBRMaterial, type Scene, type TransformNode } from '@babylonjs/core';
 import { ALL_BUILDINGS, HUNTERS_CAMP, ROADS, STANDING_STONES, VILLAGE_RADIUS } from '../data/village';
 import type { Atmosphere } from './Atmosphere';
-import type { CollisionWorld } from './CollisionWorld';
+import type { Box, CollisionWorld } from './CollisionWorld';
 import { MAX_LIGHTS, type Materials } from './Materials';
 import { MeshBatch } from './MeshBatch';
 import { GROUND_SIZE, GroundPlugin, WindPlugin } from './Shaders';
@@ -33,11 +33,10 @@ function distanceToBuilding(x: number, z: number): number {
   return best;
 }
 
-export function buildTerrain(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): void {
+export function buildTerrain(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): Vegetation {
   collision.terrain = terrainHeight;
   ground(scene, parent);
-  grass(scene, materials, parent);
-  trees(scene, materials, collision, atmosphere, parent);
+  return new Vegetation(scene, materials, parent, grass(scene, materials, parent), trees(scene, materials, collision, atmosphere, parent));
 }
 
 function ground(scene: Scene, parent: TransformNode): void {
@@ -72,7 +71,57 @@ function ground(scene: Scene, parent: TransformNode): void {
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
-function grass(scene: Scene, materials: Materials, parent: TransformNode): void {
+export interface Tree { id: string; x: number; z: number; scale: number; box: Box; /** Its place in the list of copies, and the shapes it is made of. */ index: number; meshes: Mesh[] }
+
+/** Trees and grass are thousands of copies of a few shapes. This changes single copies: felling a tree, or clearing grass. */
+export class Vegetation {
+  private readonly upright = new Map<Tree, Float32Array>();
+  private readonly stumps = new Map<Tree, InstancedMesh>();
+  private readonly falling = new Map<Tree, { t: number; angle: number }>();
+  private readonly stump: Mesh;
+  private readonly fullGrass: Float32Array;
+
+  constructor(scene: Scene, materials: Materials, private readonly parent: TransformNode, private readonly tufts: Mesh, readonly trees: Tree[]) {
+    const b = new MeshBatch(); b.cylinder('bark', 0, -0.2, 0, 0.5, 0.5, { sides: 8, top: 0.9 }); b.cylinder('wood', 0, 0.3, 0, 0.42, 0.015, { sides: 8, tint: 1.3 });
+    this.stump = Mesh.MergeMeshes(b.build('stump', scene, materials, null, false), true, true, undefined, false, true)!; this.stump.isVisible = false; this.stump.isPickable = false;
+    this.fullGrass = copies(tufts).slice();
+  }
+  isFelled(tree: Tree): boolean { return this.upright.has(tree); }
+
+  /** Cuts a tree down, or stands it up again for a new game. `angle` is the direction it falls in. */
+  setFelled(tree: Tree, felled: boolean, angle: number | null = null): void {
+    if (felled === this.isFelled(tree)) return;
+    tree.box.enabled = !felled;
+    if (!felled) { this.write(tree, this.upright.get(tree)!); this.upright.delete(tree); this.falling.delete(tree); this.stumps.get(tree)!.dispose(); this.stumps.delete(tree); return; }
+    this.upright.set(tree, copies(tree.meshes[0]).slice(tree.index * 16, tree.index * 16 + 16));
+    const s = this.stump.createInstance('stump'); s.position.set(tree.x, terrainHeight(tree.x, tree.z), tree.z); s.scaling.set(tree.scale, 1, tree.scale); s.parent = this.parent; s.isPickable = false; this.stumps.set(tree, s);
+    if (angle === null) this.write(tree, new Float32Array(16)); else this.falling.set(tree, { t: 0, angle });
+  }
+  update(dt: number): void {
+    for (const [tree, f] of this.falling) {
+      f.t += dt / 1.5;
+      if (f.t >= 1.5) { this.falling.delete(tree); this.write(tree, new Float32Array(16)); continue; }
+      // Tip slowly at first and then faster, about the foot of the trunk. Then lie still for a moment.
+      const lean = Math.min(1, f.t) ** 3 * 1.5, y = terrainHeight(tree.x, tree.z);
+      const tip = Matrix.Translation(-tree.x, -y, -tree.z).multiply(Matrix.RotationAxis(new Vector3(Math.cos(f.angle), 0, -Math.sin(f.angle)), lean)).multiply(Matrix.Translation(tree.x, y, tree.z));
+      this.write(tree, Matrix.FromArray(this.upright.get(tree)!).multiply(tip).toArray());
+    }
+  }
+  private write(tree: Tree, matrix: ArrayLike<number>): void { for (const m of tree.meshes) { copies(m).set(matrix, tree.index * 16); m.thinInstanceBufferUpdated('matrix'); } }
+
+  /** Hides the grass inside these rectangles, so that it does not grow through floors. */
+  clearGrass(areas: { minX: number; maxX: number; minZ: number; maxZ: number }[]): void {
+    const now = copies(this.tufts); now.set(this.fullGrass);
+    for (let i = 0; i < now.length; i += 16) { const x = now[i + 12], z = now[i + 14]; if (areas.some((a) => x > a.minX - 0.25 && x < a.maxX + 0.25 && z > a.minZ - 0.25 && z < a.maxZ + 0.25)) now.fill(0, i, i + 16); }
+    this.tufts.thinInstanceBufferUpdated('matrix');
+  }
+}
+/** The position, turn and size of every copy of a shape: sixteen numbers each. */
+const lists = new WeakMap<Mesh, Float32Array>();
+const copies = (mesh: Mesh): Float32Array => lists.get(mesh)!;
+function setCopies(mesh: Mesh, list: number[]): void { const data = new Float32Array(list); lists.set(mesh, data); mesh.thinInstanceSetBuffer('matrix', data, 16, false); }
+
+function grass(scene: Scene, materials: Materials, parent: TransformNode): Mesh {
   const m = materials.drawn('grass', 512, (c, s) => {
     const r = randomFrom(5); c.clearRect(0, 0, s, s);
     // Each blade is a thin curved leaf, dark at the root and dry at the tip.
@@ -100,11 +149,12 @@ function grass(scene: Scene, materials: Materials, parent: TransformNode): void 
     const s = 0.6 + random() * 0.85;
     Matrix.Compose(new Vector3(s, s * (0.7 + random() * 0.6), s), Quaternion.RotationAxis(Vector3.Up(), random() * 6), new Vector3(x, terrainHeight(x, z) - 0.05, z)).toArray(matrices, matrices.length);
   }
-  tuft.thinInstanceSetBuffer('matrix', new Float32Array(matrices), 16, true);
+  setCopies(tuft, matrices);
   tuft.receiveShadows = true; tuft.parent = parent; tuft.isPickable = false; tuft.alwaysSelectAsActiveMesh = true;
+  return tuft;
 }
 
-function trees(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): void {
+function trees(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, parent: TransformNode): Tree[] {
   const needles = materials.drawn('needles', 512, (c, s) => {
     const r = randomFrom(8); c.clearRect(0, 0, s, s); c.lineCap = 'round';
     // A drooping spruce branch: one stem with side twigs, each covered in needles.
@@ -118,7 +168,8 @@ function trees(scene: Scene, materials: Materials, collision: CollisionWorld, at
     }
     c.strokeStyle = 'rgb(38,28,20)'; c.lineWidth = 5; c.beginPath(); c.moveTo(s / 2, s); c.lineTo(s / 2, s * 0.05); c.stroke();
   }, { cutout: true });
-  needles.roughness = 1; needles.albedoColor = new Color3(0.55, 0.62, 0.55); new WindPlugin(needles, 0.3, true);
+  // Real needles shade each other. These are flat cards, so the sun and the shine are turned down instead.
+  needles.roughness = 1; needles.directIntensity = 0.3; needles.specularIntensity = 0; needles.albedoColor = new Color3(0.55, 0.62, 0.55); new WindPlugin(needles, 0.3, true);
 
   const spruceTrunk = new MeshBatch(); spruceTrunk.cylinder('bark', 0, -0.4, 0, 0.5, 11, { sides: 7, top: 0.12 });
   const trunk = Mesh.MergeMeshes(spruceTrunk.build('spruce', scene, materials, null, false), true)!; trunk.name = 'spruce-trunk';
@@ -129,7 +180,7 @@ function trees(scene: Scene, materials: Materials, collision: CollisionWorld, at
       const a = i / count * 6.283 + tier * 0.9 + random() * 0.3, droop = 0.34 + random() * 0.2, w = reach * 0.5, o = positions.length / 3;
       const dx = Math.cos(a), dz = Math.sin(a), tx = -dz * w, tz = dx * w;
       positions.push(-tx, y, -tz, tx, y, tz, dx * reach + tx, y - reach * droop, dz * reach + tz, dx * reach - tx, y - reach * droop, dz * reach - tz);
-      for (let k = 0; k < 4; k++) normals.push(dx * 0.55, 0.8, dz * 0.55);
+      for (let k = 0; k < 4; k++) normals.push(dx * 0.18, 0.95, dz * 0.18);
       uvs.push(0, 0, 1, 0, 1, 1, 0, 1); indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
   }
@@ -145,10 +196,13 @@ function trees(scene: Scene, materials: Materials, collision: CollisionWorld, at
   branch(0, -0.4, 0, 0.3, 1.5, 5.2, 0.38, 0);
   const dead = Mesh.MergeMeshes(bare.build('dead-tree', scene, materials, null, false), true)!; dead.name = 'dead-tree';
 
-  const spruce: number[] = [], burnt: number[] = [], r = randomFrom(4);
+  const spruce: number[] = [], burnt: number[] = [], within: Tree[] = [], r = randomFrom(4);
   const place = (list: number[], x: number, z: number, s: number) => {
     Matrix.Compose(new Vector3(s, s * (0.85 + r() * 0.35), s), Quaternion.RotationYawPitchRoll(r() * 6, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08), new Vector3(x, terrainHeight(x, z) - 0.1, z)).toArray(list, list.length);
-    if (Math.hypot(x, z) < VILLAGE_RADIUS + 4) collision.addBox(x, z, 0.5 * s, 0.5 * s, 0, terrainHeight(x, z) - 1, terrainHeight(x, z) + 4);
+    if (Math.hypot(x, z) >= VILLAGE_RADIUS + 4) return;
+    const box = collision.addBox(x, z, 0.5 * s, 0.5 * s, 0, terrainHeight(x, z) - 1, terrainHeight(x, z) + 4);
+    // Named by position, so that a saved game still finds the right tree if others are added later.
+    within.push({ id: `tree:${x.toFixed(1)}:${z.toFixed(1)}`, x, z, scale: s, box, index: list.length / 16 - 1, meshes: list === burnt ? [dead] : [trunk, foliage] });
   };
   for (let i = 0; i < 2600; i++) {
     const a = r() * 6.283, d = 60 + Math.pow(r(), 0.7) * 74, x = Math.cos(a) * d, z = Math.sin(a) * d - 3;
@@ -161,8 +215,9 @@ function trees(scene: Scene, materials: Materials, collision: CollisionWorld, at
   }
   for (const [x, z] of [[-19, -33], [20, -52], [-22, 22], [22, 27], [48, -8], [-36, 12], [-8, 14.5], [32, 33], [9.5, 41], [-52, 24]]) place(burnt, x, z, 0.85 + r() * 0.3);
   for (const [mesh, list] of [[trunk, spruce], [foliage, spruce], [dead, burnt]] as const) {
-    mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
+    setCopies(mesh, list);
     mesh.parent = parent; mesh.isPickable = false; mesh.receiveShadows = mesh !== foliage; mesh.alwaysSelectAsActiveMesh = true;
   }
   atmosphere.castShadow([trunk, foliage, dead]);
+  return within;
 }

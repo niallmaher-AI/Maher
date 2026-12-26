@@ -4,6 +4,8 @@ A playable first chapter of a medieval fantasy RPG that runs in the browser. It 
 
 ![The village square](docs/images/village.jpg)
 
+The same places before and after the graphics upgrade are in [before-after.jpg](docs/images/before-after.jpg).
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or later.
@@ -21,8 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 42 fast tests of the rules, the collision and the story data |
-| `npm run test:e2e` | Plays the whole chapter twice in a real browser. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 73 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, and once to gather materials and build a house. Add `-- saved`, `-- defeated`, `-- side` or `-- building` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -32,14 +34,40 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Mouse | Look. Click the game first, or hold a button and drag |
 | R | Sprint on or off. The button at the bottom right shows which |
 | Shift | Sprint while held |
-| Space | Jump |
+| Space | Jump. In a fight, time a hit or a block. Clicking works too |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| B | Start or finish building |
 | I / M / Esc | Inventory / map / pause |
 | Backspace / X | In a conversation: read earlier lines again / skip to the next choice or the end |
 | 1 to 9, Tab | Choose in fights and conversations / change target |
 
 Every key above can be changed in **Controls**, on the main menu or the pause menu, except Esc and the number keys. The right and middle mouse buttons can be used too.
+
+## Fights: watch the ring
+
+A white ring closes on a circle just before a blow lands. Press Space, or click, as the two meet.
+
+| | Your own hit | An enemy's hit |
+|---|---|---|
+| **Perfect** | 1.5 times the damage, most Spirit Energy | About a third of the damage, most Spirit Energy |
+| **Good** | 1.25 times the damage | About two thirds of the damage |
+| **Missed, or not pressed** | Normal damage, a little Spirit Energy | Full damage. Defend still stops 65% of it, and gives a little energy |
+
+The first fight begins with three practice rings. **Story**, **Normal** and **Hard** change how exact the press must be and how hard enemies hit. Choose when a new game starts, and change it at any time in Settings.
+
+## Building
+
+1. **Gather.** Walk up to a heap of timber or stone near a ruined house, or to any tree in or near the village, and press E. A tree takes three blows.
+2. **Press B.** Choose a piece with 1 to 9. A see-through copy shows where it will go: gold means it fits, red means it does not, and the reason is shown.
+3. **Look where you want it and click,** or press E. T or the mouse wheel turns it.
+4. **Press 0 to take pieces down.** All the materials come back.
+
+Pieces snap to a grid of 2 metre squares and can be up to four storeys high. Upper floors and roofs need walls beneath them. Prices and gathering amounts are in `src/data/buildables.ts`.
+
+Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
+
+![A house built in Harrowmere](docs/images/building.jpg)
 
 ## What happens in the chapter
 
@@ -52,36 +80,51 @@ This section contains spoilers. The shortest route takes four steps.
 3. Cross the Smugglers' Tunnels to the great door. Put each sword in the other's slot.
 4. Read the altar in the Sanctuary, then complete the trials of Light (turn the mirrors), Shadow (break three obelisks in 22 seconds, with one jump that needs the dash) and Unity (the Guardian).
 
+### Side stories and hidden places
+
+None of this is needed to finish. The inventory lists side stories once they have started.
+
+- **Names for the graves.** Find a bobbin (ruined house, south-east of the square), a whistle (north-west of the square) and a ring (west street). Show them to Maren, then visit the fresh graves by the chapel.
+- **The boy in the rafters.** Tam hides in a house on the west street. Meet Maren first, then tell him about her.
+- **The smith's strongbox.** Take food to the dog in the smithy. The key is on her collar. She then follows Kael, warns of patrols and sits down beside hidden things.
+- **Hesper's ewe.** Hesper sits at the standing stones. Her ewe is caught in a snare south-east of the village.
+- **A letter for Brannoc.** It is in a satchel in a house at the east end.
+- **Eight hidden places:** the dead tree south of the east street, a hearth at the south end, the end house of the west street, the mill race, the shrine beyond the west fields, the ground outside the graveyard fence, the wall of the Old Crossing in the tunnels, and the crypt.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
-- Turn-based fights with attacks, defending, potions, sword abilities, enemy intentions, weaknesses and Spirit Energy.
+- Turn-based fights with attacks, defending, potions, sword abilities, enemy intentions, weaknesses, timed key presses and three difficulty settings.
+- Fights that move to open ground before they start, so that none is fought in a doorway. In the tunnels, two of the dead wait in the dark and leap out once Kael is well inside the room.
 - The Lost Villager encounter with both outcomes, and later events that change because of it.
-- Three survivors, four patrols, hidden treasure, readable documents and more than a dozen things to find.
+- Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
+- Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
+- Building: nine kinds of piece, made from timber and stone gathered in the village, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished
 
 | Item | State |
 |---|---|
-| **Spirit Energy recovery** | Provisional, awaiting a decision. Every number is in `SPIRIT_ENERGY` in `src/data/balance.ts`. Today it returns by hitting, blocking, exploiting a weakness, a little each turn, and slowly while exploring |
-| **Characters** | Simple figures assembled in code. They should be replaced by properly modelled and animated characters |
-| **Buildings, props and textures** | Generated in code. Consistent, but plain at close range |
+| **Characters** | Eleven realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
+| **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
+| **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren and Brannoc were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble and the names on the graves were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Saves** | One slot, kept in this browser only |
-| **Shops, crafting, side quests, other regions** | Not started. Gold is collected but cannot be spent |
+| **Shops, crafting, other regions** | Not started. Gold is collected but cannot be spent |
+| **What building is for** | In this chapter, only itself. Chapter Two is planned to use it first for reaching hidden places (bridges, ladders, ramps), then for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, enemies ignore buildings, and pieces stand only on the level ground of the village. Heaps and trees do not grow back |
 | **Gamepad and touch** | Not supported |
 
-There are no third-party art or sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
+The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
 
 ## Known limitations
 
-- **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The village draws about 900 objects and more than a million triangles a frame at medium quality. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 1.7 MB compressed, because all of Babylon.js is included.
+- **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
+- The download is about 49 MB, mostly the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save.
@@ -89,6 +132,6 @@ There are no third-party art or sound assets. The two typefaces, Cinzel and EB G
 
 ## Where to go next
 
-Decide how Spirit Energy is recovered, after playing the chapter a few times. Every fight is balanced around it, so it should be settled before more abilities or enemies are added. After that, replace Kael with a modelled, animated character: `src/player/CharacterModel.ts` is the only interface a replacement has to satisfy.
+Play the chapter on each difficulty and note where the timing feels unfair: the numbers are `TIMING` and `DIFFICULTY` in `src/data/balance.ts`. Then play the village on the computer you use and note whether it stays smooth on High.
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the code for someone new to game development.

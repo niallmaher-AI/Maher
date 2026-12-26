@@ -9,7 +9,10 @@
   const D = window.D = {
     log: [], g, key, real,
     tap(code, k) { key('keydown', code, k); key('keyup', code, k); },
-    async advance(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { g.update(dt); await null; await null; } },
+    /** How this player times blows: 'perfect', 'good' or 'none'. Pressed with the real key, as the ring closes. */
+    timing: 'good', presses: 0,
+    react(dt) { const r = g.combatUI.ring.remaining; if (r === null || !g.combatUI.onPress || D.timing === 'none') return; if (r - (D.timing === 'good' ? 0.12 : 0) <= dt / 2) { D.presses++; D.tap('Space'); } },
+    async advance(seconds, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { g.update(dt); D.react(dt); for (let i = 0; i < 6; i++) await null; } },
     async press(code, k) { D.tap(code, k); await D.advance(1 / 30); await real(0); },
     pos() { const p = g.player; return [p.x, p.y, p.z].map((v) => Math.round(v * 100) / 100); },
 
@@ -63,6 +66,7 @@
     async fight(policy) {
       let turns = 0; const used = new Set();
       while (g.state.mode === 'combat' && turns < 60) {
+        const paper = document.querySelector('.paper-wrap.on button'); if (paper) { await real(125); paper.click(); await real(0); continue; } // The timing lesson
         const acts = document.querySelectorAll('.combat.on .actions:not(.waiting) button');
         if (!acts.length || !g.stage.current) { await D.advance(0.1); continue; }
         const c = g.stage.current, ids = c.actions().filter((a) => !a.blocked).map((a) => a.id), id = policy(c, ids); used.add(id);

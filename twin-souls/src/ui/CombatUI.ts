@@ -3,6 +3,7 @@ import type { CombatManager } from '../combat/CombatManager';
 import type { ActionView } from '../combat/CombatTurn';
 import { controls } from '../game/Controls';
 import { bar, el } from './dom';
+import { TimingRing } from './TimingRing';
 
 export class CombatUI {
   private readonly root = el('div', { class: 'combat' });
@@ -19,12 +20,17 @@ export class CombatUI {
   private target = 0;
   private combat: CombatManager | null = null;
   private keys: (() => void)[] = [];
+  readonly ring = new TimingRing();
+  /** Set while a blow is about to land. Called once, with the first press. */
+  onPress: (() => void) | null = null;
 
   /** False while the game is paused, so that number keys do nothing behind the menu. */
   listening: () => boolean = () => true;
   constructor(layer: HTMLElement) {
-    this.root.append(this.foes, this.status, this.numbers, el('div', { class: 'deck' }, el('div', { class: 'self' }, el('h2', { text: 'Kael' }), this.health.root, this.energy.root, this.log), el('div', { class: 'choose' }, this.actions, this.hint)));
+    this.root.append(this.foes, this.status, this.numbers, this.ring.root, el('div', { class: 'deck' }, el('div', { class: 'self' }, el('h2', { text: 'Kael' }), this.health.root, this.energy.root, this.log), el('div', { class: 'choose' }, this.actions, this.hint)));
     layer.append(this.root);
+    window.addEventListener('keydown', (e) => { if (!e.repeat && this.onPress && this.listening() && controls.matches('jump', e.code)) { e.preventDefault(); this.press(); } });
+    window.addEventListener('mousedown', (e) => { if (e.button === 0 && this.onPress && this.listening()) this.press(); });
     window.addEventListener('keydown', (e) => {
       if (!this.keys.length || e.repeat || !this.listening()) return;
       const n = Number(e.key);
@@ -32,6 +38,8 @@ export class CombatUI {
       if (controls.matches('target', e.code) && this.combat) { const c = this.combat; let t = this.target; do t = (t + 1) % c.enemies.length; while (!c.alive(t)); this.select(t); }
     });
   }
+
+  private press(): void { const act = this.onPress; this.onPress = null; act?.(); }
 
   begin(combat: CombatManager): void {
     this.combat = combat; this.target = 0; this.log.replaceChildren();
@@ -50,7 +58,7 @@ export class CombatUI {
     if (m) { this.meter.root.querySelector('.bar-name')!.textContent = m.label; this.meter.set(m.value, m.max); this.foes.append(this.meter.root); }
     this.select(0); this.intents(); this.root.classList.add('on');
   }
-  end(): void { this.root.classList.remove('on'); this.foes.replaceChildren(); this.actions.replaceChildren(); this.numbers.replaceChildren(); this.status.textContent = ''; this.keys = []; this.combat = null; }
+  end(): void { this.onPress = null; this.ring.hide(); this.root.classList.remove('on'); this.foes.replaceChildren(); this.actions.replaceChildren(); this.numbers.replaceChildren(); this.status.textContent = ''; this.keys = []; this.combat = null; }
 
   private select(i: number): void {
     if (!this.combat?.alive(i)) return;
@@ -70,12 +78,12 @@ export class CombatUI {
     if (!c.alive(this.target)) this.select(c.enemies.findIndex((e) => e.health > 0));
     return new Promise((resolve) => {
       const list = c.actions();
-      const pick = (a: ActionView) => () => { if (a.blocked) { this.hint.textContent = `${a.label}: ${a.blocked}.`; return; } this.keys = []; this.actions.classList.add('waiting'); resolve({ action: a.id, target: this.target }); };
+      const pick = (a: ActionView) => () => { if (a.blocked) { this.hint.textContent = `${a.label}: ${a.blocked}.`; return; } this.keys = []; this.actions.classList.add('waiting'); (document.activeElement as HTMLElement | null)?.blur(); /* or the timing key would press this button again */ resolve({ action: a.id, target: this.target }); };
       this.actions.classList.remove('waiting');
       this.actions.replaceChildren(...list.map((a, i) => {
         const b = el('button', { class: `act ${a.group}${a.blocked ? ' blocked' : ''}`, title: a.blocked ?? '', onclick: pick(a) }, el('kbd', { text: String(i + 1) }), el('span', { text: a.label }), ...(a.cost ? [el('em', { text: `${a.cost}` })] : []));
         b.dataset.action = a.id;
-        const show = () => { this.hint.textContent = a.blocked ? `${a.hint} (${a.blocked}.)` : a.hint; }; b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
+        const show = () => { this.hint.textContent = controls.fill(a.blocked ? `${a.hint} (${a.blocked}.)` : a.hint); }; b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
         return b;
       }));
       this.hint.textContent = 'Your turn. Choose with the mouse or the number keys.';

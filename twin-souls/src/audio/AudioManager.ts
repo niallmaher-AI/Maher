@@ -8,7 +8,7 @@
  */
 import { Music } from './Music';
 
-export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal';
+export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings';
 
 /** Level of the wind outdoors. */
 const WIND = 0.6;
@@ -96,6 +96,20 @@ export class AudioManager {
       case 'swing': this.burst(0.22, 900, 1.6, 1.3, 'bandpass', 2.4); break;
       case 'hit': this.burst(0.18, 1100, 0.7, 0.9, 'lowpass', 0.3); this.tone(260, 0.18, 0.35, 'triangle', 0.5); break;
       case 'block': for (const h of [1240, 1870, 2730]) this.tone(h, 0.4, 0.14, 'triangle', 0.985); this.burst(0.08, 2600, 1, 0.6); break;
+      case 'good': this.tone(784, 0.22, 0.2, 'triangle'); break;
+      case 'perfect': this.tone(988, 0.2, 0.22, 'triangle'); this.tone(1319, 0.45, 0.24, 'triangle', 1, 0.05); break;
+      case 'parry': for (const h of [1480, 2217, 3320]) this.tone(h, 0.7, 0.15, 'triangle', 0.99); this.burst(0.1, 3400, 1, 0.7); break;
+      case 'crow': [0, 0.28, 0.6].forEach((at) => { this.tone(620, 0.19, 0.16, 'sawtooth', 0.72, at); this.burst(0.19, 1500, 2.5, 0.4, 'bandpass', 0.7, at); }); break;
+      case 'bark': [0, 0.24].forEach((at) => { this.tone(430, 0.13, 0.3, 'sawtooth', 0.5, at); this.burst(0.12, 900, 1.2, 0.8, 'bandpass', 0.5, at); }); break;
+      case 'growl': this.tone(92, 0.9, 0.3, 'sawtooth', 0.85); this.burst(0.9, 480, 2, 0.9, 'bandpass', 0.8); break;
+      case 'cluck': [0, 0.13, 0.31].forEach((at) => this.tone(720, 0.09, 0.26, 'triangle', 0.65, at)); break;
+      case 'bleat': [0, 0.09, 0.18, 0.27, 0.36, 0.45].forEach((at) => this.tone(470, 0.1, 0.24, 'sawtooth', 0.9, at)); break;
+      case 'bell': for (const [h, v] of [[196, 0.2], [392, 0.17], [466, 0.13], [588, 0.12], [784, 0.07]]) this.tone(h, 4, v); break;
+      case 'horn': this.tone(294, 1.7, 0.13, 'sawtooth', 0.99); this.tone(440, 1.4, 0.1, 'sawtooth', 0.99, 0.5); break;
+      case 'knock': [0, 0.26, 0.52].forEach((at) => { this.tone(310, 0.1, 0.4, 'triangle', 0.7, at); this.burst(0.06, 900, 1, 0.6, 'bandpass', 0.6, at); }); break;
+      case 'bird': [2300, 2750, 2450, 3100].forEach((h, i) => this.tone(h, 0.14, 0.16, 'sine', 1.12, i * 0.15)); break;
+      case 'whisper': [0, 0.35, 0.8].forEach((at) => this.burst(0.4, 2100, 3, 0.55, 'bandpass', 0.7, at)); break;
+      case 'wings': for (let i = 0; i < 7; i++) this.burst(0.08, 800, 0.8, 0.6, 'bandpass', 0.6, i * 0.085); break;
       case 'hurt': this.burst(0.25, 800, 0.8, 0.8, 'lowpass', 0.4); this.tone(180, 0.3, 0.4, 'triangle', 0.6); break;
       case 'light': [523, 659, 784, 1047].forEach((h, i) => this.tone(h, 0.9, 0.16, 'sine', 1, i * 0.06)); break;
       case 'heal': [392, 523, 659].forEach((h, i) => this.tone(h, 0.8, 0.17, 'sine', 1, i * 0.09)); break;

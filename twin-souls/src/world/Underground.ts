@@ -163,7 +163,7 @@ function tunnels(b: Builder, make: Make, scene: Scene, root: TransformNode, coll
   room(b, { x0: -35, x1: -23, z0: 36, z1: 48, y: Y, h: 4.2, style: 'cave', openings: [{ side: 's', at: -29, width: 2.4, height: 2.6 }, { side: 'n', at: -29, width: 2.4, height: 2.6 }, { side: 'e', at: 42, width: 4, height: 3.6 }] });
   rubble(b, 0, 0, 0.01, 0, false);
   b.setFrame(0, Y, 0); rubble(b, -33.6, 46.6, 1.2, 3, true, 'rock'); rubble(b, -33.9, 37.3, 1.0, 2, true, 'rock'); barrel(b, -24, 37); crate(b, -24.1, 38.1, 0.7);
-  torch(b, -30.8, 2.1, 47.6); torch(b, -27.2, 2.1, 36.4); b.setFrame(0, 0, 0);
+  torch(b, -30.8, 2.1, 47.6); torch(b, -27.2, 2.1, 36.4); torch(b, -34.6, 2.1, 41.4); torch(b, -24.05, 2.1, 44.6); b.setFrame(0, 0, 0);
   // Old stone showing through the rock near the great door.
   for (const z of [39.4, 44.6]) b.solid('ancient', -23.5, Y, z, 0.9, 3.9, 0.9, { tint: 1.2, rough: 0.03 });
   // The long way round to the chapel crypt.

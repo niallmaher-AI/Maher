@@ -21,11 +21,14 @@ twin-souls/
 │   ├── magic/       Spirit Energy, Solara, Umbra, and which abilities are unlocked
 │   ├── inventory/   what Kael carries and wears
 │   ├── story/       flags, consequences, conversations, quests, the trial
+│   ├── building/    placing pieces, the rules for them, and gathering materials
 │   ├── world/       terrain, buildings, tunnels, light, collision
 │   ├── audio/       sound effects and music
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
+├── public/assets/   the people, surfaces and sky (sources in ASSETS.md)
+├── tools/art/       the programs that made them
 └── docs/
 ```
 
@@ -54,7 +57,17 @@ The game is always in one **mode**: menu, exploring, dialogue, combat, panel or 
 
 `CombatManager.ts` takes an action and returns a list of events: *Kael attacked, the enemy lost 16 health, the enemy hit back*. `CombatStage.ts` then plays that list with models, camera and sound.
 
+Timing needs one more step, because the damage depends on a key press that has not happened yet. So the rules hand over the events one at a time. When they reach a timed blow they stop and wait for an answer: *ordinary*, *good* or *perfect*. In TypeScript, a function that can stop and wait like this is called a **generator**. The stage shows the closing ring, `gradePress()` in `Timing.ts` turns the moment of the press into a grade, and the rules carry on. In the tests, the answer comes straight away, with no ring and no picture.
+
 This is the most useful separation in the project. Because the rules can run without a picture, the tests play hundreds of fights in under a second. That is how the balance was set: a sensible player nearly always wins, and one who only presses Attack loses the trials.
+
+### A fight looks for open ground
+
+A fight can start in a doorway, where the camera has nowhere to go. Before each one, `Staging.ts` tries several hundred arrangements near Kael. Each is given a **cost**: a little for every step he has to move, more if the camera is squeezed, more if an enemy is hidden behind his back. The cheapest one wins. This idea, scoring many options and taking the best, is useful all over game development.
+
+### Village life is separate from the story
+
+`VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
 
 ### Special fights are add-on rules
 
@@ -67,6 +80,25 @@ A detailed building is expensive to test for contact. The game uses invisible bo
 ### Many things are drawn as few
 
 Asking the graphics card to draw is slow each time, whatever the size of the object. `MeshBatch.ts` joins everything in a building that shares a material into one object, so that a wall of a hundred stones is a single request.
+
+### How the picture is made
+
+A 3D picture is triangles (the shape), materials (what the surface is like) and light. Most of the realism comes from the last two.
+
+- **Materials.** Each surface in `public/assets/materials` has three pictures. One holds the colour. The *normal map* says which way each point faces, so a flat wall catches light as if every stone stood out. The third holds roughness and the shade inside cracks. `Materials.ts` loads them.
+- **Light.** The dusk sky is a photograph that also lights the scene, so shadows are blue and lit edges are warm. `Atmosphere.ts` sets the sun, shadows, fog, fires and colour grading. `MOODS` in that file holds one setting each for the surface, the tunnels and the Sanctuary.
+- **Shaders.** A shader is a small program that runs on the graphics card for every point or pixel. `Shaders.ts` has five: mist, wind in the leaves, blending of the ground, the sky and the flames.
+- **People.** A body is one skin of triangles stretched over 25 invisible *joints*. Moving a joint pulls the skin with it, which is called skinning. `Poses.ts` says how the joints turn in a walk or a sword blow, `PersonModel.ts` blends between those poses, and `Gear.ts` adds swords and cloaks. `Appearance.ts` says who wears what.
+
+The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
+
+### Building has rules, and a picture of the rules
+
+`BuildPlan.ts` knows what stands where and what holds it up. It contains no 3D, so it can be tested in milliseconds. `BuildManager.ts` shows the plan: the see-through preview, the finished pieces and their collision.
+
+Pieces snap to a **grid**, which turns a hard question ("do these walls meet?") into an easy one ("is this square taken?"). To choose a spot, the game lists every free position within reach and takes the one closest to where the player is looking.
+
+Finished pieces are joined into one object for each 12 metre square, for the reason given above. Placing a wall redraws only the squares it touches. The save stores five small values for each piece, never the shapes.
 
 ### Code asks about actions, not keys
 
@@ -84,13 +116,19 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | An ability's cost, strength or wording | `src/data/abilities.ts` |
 | Enemies, patrol routes and loot | `src/data/enemies.ts` |
 | What people say | `src/data/dialogue.ts` |
+| How exact a key press must be, and the difficulty settings | `TIMING` and `DIFFICULTY` in `src/data/balance.ts` |
 | Things to find, and thoughts on entering a place | `src/data/interactions.ts` |
+| Hidden places and side stories | `src/data/finds.ts`, `src/data/sideDialogue.ts` and `SIDE_STORIES` in `src/data/quests.ts` |
+| Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
+| What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
-| Colours, armour and hair of a character | `src/player/Appearance.ts` |
+| Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
+| Brightness, fog and light in each area | `MOODS` in `src/world/Atmosphere.ts` |
 
-**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, change `hit: 10` to `hit: 30` and save. The game reloads. Fight a patrol and notice how much more often you can use the swords. Then change it back.
+**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
 
 ## Looking inside while it runs
 
@@ -98,4 +136,4 @@ Open http://localhost:5173/?debug, press F12 and choose Console. Try `game.state
 
 ## Automated tests
 
-`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays the chapter twice, once saving Corin and once not. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check, and turned to face whatever he is about to use.
+`npm test` checks the rules. `npm run test:e2e` starts the finished game in a browser and plays it four times: saving Corin, cutting him down, doing the side stories, and gathering materials to build a house. It holds down keys, clicks buttons and walks every route on foot, then reports against the acceptance tests in the original brief. It speeds up the clock. Kael is moved directly only for the collision check and to reach the tunnels early in the side-story run, and turned to face whatever he is about to use.

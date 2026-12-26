@@ -30,3 +30,11 @@ describe('changing the controls', () => {
   });
   it('writes the chosen key into sentences', () => { const c = new Controls(); c.assign('inventory', 'KeyB', 'b'); expect(c.fill('Open it ({inventory}). {other}')).toBe('Open it (B). {other}'); });
 });
+
+describe('controls added later', () => {
+  it('keeps the player\'s own keys, and gives the new action a free one', () => {
+    store.set('twin-souls.controls', '{"map":{"code":"KeyB","label":"B"}}'); const c = new Controls();
+    expect(c.matches('map', 'KeyB')).toBe(true); expect(c.matches('build', 'KeyB')).toBe(false);
+    expect(new Set(ACTIONS.map((a) => c.label(a.id))).size).toBe(ACTIONS.length); store.clear();
+  });
+});
