@@ -1,10 +1,10 @@
-/** Inventory, equipment, character attributes and the record of decisions. Opened with I. */
+/** Inventory, equipment, character attributes and the record of decisions. Opened with the inventory key. */
 import type { Game } from '../game/Game';
 import type { Attribute } from '../game/GameState';
 import { ABILITIES } from '../data/abilities';
 import { ITEMS, type EquipSlot, type ItemDef } from '../data/items';
 import { ATTRIBUTE_INFO } from '../player/PlayerStats';
-import { el } from './dom';
+import { el, keycap } from './dom';
 
 const SLOTS: Record<EquipSlot, string> = { mainHand: 'Right hand', offHand: 'Left hand', armour: 'Armour', cloak: 'Cloak', trinket: 'Trinket' };
 
@@ -27,7 +27,7 @@ export class InventoryUI {
     const abilities = el('ul', { class: 'skills' }, ...Object.values(ABILITIES).filter((a) => a.tier !== 'whisper').map((a) => { const has = souls.isUnlocked(a.id); return el('li', { class: `${has ? a.sword : 'locked'}`, title: a.description }, el('span', { text: a.name }), el('em', { text: has ? `${a.cost} energy` : 'Locked' })); }));
     const decisions = state.data.decisions;
     this.root.replaceChildren(el('div', { class: 'sheet' },
-      el('header', {}, el('h1', { text: 'Inventory' }), el('span', { class: 'gold', text: `${inventory.gold} gold` }), el('button', { class: 'close', text: 'Close (I)', onclick: () => this.game.togglePanel('inventory') })),
+      el('header', {}, el('h1', { text: 'Inventory' }), el('span', { class: 'gold', text: `${inventory.gold} gold` }), el('button', { class: 'close', onclick: () => this.game.togglePanel('inventory') }, keycap('inventory'), 'Close')),
       el('section', { class: 'bag' }, el('h2', { text: 'Carried' }), list, this.details(ITEMS[this.selected])),
       el('section', {}, el('h2', { text: 'Equipped' }), equip, el('h2', { text: `Kael, level ${stats.level}` }),
         el('p', { class: 'line', text: `Health ${stats.health} / ${stats.maxHealth}. Spirit Energy ${Math.round(energy.current)} / ${energy.max}. Attack ${stats.attack}. Armour ${stats.armour}. Experience ${stats.xp} / ${stats.xpNeeded}.` }),

@@ -51,7 +51,7 @@
       const said = new Set();
       for (let n = 0; n < 200; n++) {
         if (g.state.mode === 'explore' || g.state.mode === 'combat' && g.stage.current) return;
-        const buttons = [...document.querySelectorAll('.dialogue.on button, .paper-wrap.on button')];
+        const buttons = [...document.querySelectorAll('.dialogue.on .choices button, .paper-wrap.on button')];
         if (!buttons.length) { await D.advance(0.2); if (document.querySelector('.menu.on')) return; continue; }
         await real(125); let pick = buttons[buttons.length - 1]; for (const a of answers) { const hit = buttons.find((b) => !said.has(b.innerText) && b.innerText.toLowerCase().includes(a.toLowerCase())); if (hit) { pick = hit; break; } }
         if (buttons.length > 1) said.add(pick.innerText);

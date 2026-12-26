@@ -1,6 +1,8 @@
+import { controls, type Action } from './Controls';
+
 /**
- * Keyboard and mouse. The rest of the game asks "is W held?" or "was E pressed this frame?" and never listens to
- * browser events itself.
+ * Keyboard and mouse. The rest of the game asks "is sprint held?" or "was interact pressed this frame?". Which key that
+ * means is decided in Controls.ts.
  *
  * Mouse look uses the browser's Pointer Lock (the cursor disappears and only movement is reported). Some embedded pages
  * forbid it, so holding a mouse button and dragging always works as a fallback.
@@ -19,13 +21,21 @@ export class InputManager {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (e) => {
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(e.target instanceof HTMLInputElement)) e.preventDefault();
+      // Stop the browser scrolling, or moving the focus, with a key that belongs to the game. Menus keep their normal keys.
+      if (controls.used(e.code) && !(e.target instanceof Element && e.target.closest('.menu, .panel'))) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.held.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.held.delete(e.code));
     window.addEventListener('blur', () => { this.held.clear(); this.dragging = false; });
-    canvas.addEventListener('mousedown', () => { this.dragging = true; if (this.wantsLock()) this.lock(); });
+    canvas.addEventListener('mousedown', (e) => { if (e.button !== 0) return; this.dragging = true; if (this.wantsLock()) this.lock(); });
+    // The middle and right buttons can be chosen as controls. They are passed on as if they were keys.
+    const asKey = (type: 'keydown' | 'keyup') => (e: MouseEvent) => {
+      const code = `Mouse${e.button}`; if (e.button === 0 || !controls.used(code)) return;
+      e.preventDefault(); window.dispatchEvent(new KeyboardEvent(type, { code, key: code }));
+    };
+    window.addEventListener('mousedown', asKey('keydown')); window.addEventListener('mouseup', asKey('keyup'));
+    window.addEventListener('contextmenu', (e) => { if (e.target === canvas || controls.used('Mouse2')) e.preventDefault(); });
     window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (this.locked || this.dragging) { this.lookX += e.movementX; this.lookY += e.movementY; }
@@ -43,8 +53,8 @@ export class InputManager {
   }
   unlock(): void { if (this.locked) { this.releasing = true; document.exitPointerLock(); } }
 
-  isHeld(...codes: string[]): boolean { return codes.some((c) => this.held.has(c)); }
-  wasPressed(code: string): boolean { return this.pressed.has(code); }
+  isHeld(action: Action): boolean { return [...this.held].some((c) => controls.matches(action, c)); }
+  wasPressed(action: Action): boolean { return [...this.pressed].some((c) => controls.matches(action, c)); }
   takeLook(): { x: number; y: number } {
     const look = { x: this.lookX, y: this.lookY };
     this.lookX = this.lookY = 0;

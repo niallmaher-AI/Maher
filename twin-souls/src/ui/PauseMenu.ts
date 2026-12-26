@@ -1,10 +1,10 @@
 /** Main menu, pause menu, settings, controls, and the defeat and chapter-end screens. */
 import type { Game } from '../game/Game';
 import type { Quality } from '../world/Atmosphere';
-import { el } from './dom';
+import { ACTIONS, controls, type Action } from '../game/Controls';
+import { el, keycap } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; sprint: boolean; quality: Quality }
-export const CONTROLS: [string, string][] = [['W A S D', 'Move'], ['Mouse', 'Look (click the game first, or hold a button and drag)'], ['R', 'Sprint on or off'], ['Shift', 'Sprint while held'], ['Space', 'Jump'], ['E', 'Interact, continue'], ['Q', 'Dash, once Umbra allows it'], ['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights'], ['Tab', 'Change target in a fight']];
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; sprint: boolean; quality: Quality }
 
 export class PauseMenu {
   private readonly root = el('div', { class: 'menu' });
@@ -37,12 +37,41 @@ export class PauseMenu {
     const s = this.game.settings, apply = () => this.game.applySettings();
     const slider = (label: string, min: number, max: number, value: number, set: (v: number) => void) => { const i = el('input'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = '0.05'; i.value = String(value); i.addEventListener('input', () => { set(Number(i.value)); apply(); }); return el('label', {}, el('span', { text: label }), i); };
     const check = el('input'); check.type = 'checkbox'; check.checked = s.invertY; check.addEventListener('change', () => { s.invertY = check.checked; apply(); });
+    const music = el('input'); music.type = 'checkbox'; music.checked = s.music; music.addEventListener('change', () => { s.music = music.checked; apply(); });
     const run = el('input'); run.type = 'checkbox'; run.checked = s.sprint; run.addEventListener('change', () => { s.sprint = run.checked; apply(); });
     const q = el('select'); for (const [v, t] of [['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Quality; apply(); });
     const status = el('p', { class: 'sub' });
-    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), slider('Volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on (R)' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+    this.show('pause', el('h1', { text: 'Settings' }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
   }
-  controls(back: () => void): void { this.show('pause', el('h1', { text: 'Controls' }), el('dl', { class: 'controls' }, ...CONTROLS.flatMap(([k, t]) => [el('dt', {}, el('kbd', { text: k })), el('dd', { text: t })])), this.item('Back', back)); }
+  /** Every action with its key. Choosing one waits for the next key or mouse button and gives it that job. */
+  controls(back: () => void): void {
+    const list = el('dl', { class: 'controls' }), status = el('p', { class: 'sub feedback', text: 'Choose a control to change it.' });
+    status.setAttribute('role', 'status');
+    let stop = () => {}; // Ends the wait for a key, if there is one.
+    const listen = (action: Action, button: HTMLButtonElement) => {
+      stop(); button.replaceChildren('Press a key...'); button.classList.add('waiting');
+      status.textContent = 'Press the new key, or the right or middle mouse button. Esc cancels.';
+      const finish = (message: string) => { stop(); status.textContent = message; };
+      const choose = (code: string, key: string) => { const r = controls.assign(action, code, key); if (r.ok) finish(r.message); else status.textContent = r.message; };
+      // These run before every other listener, so that the key does nothing else while it is being chosen.
+      const onKey = (e: KeyboardEvent) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') finish('Nothing was changed.'); else choose(e.code, e.key); };
+      const onMouse = (e: MouseEvent) => { if (e.button === 0) { if (!button.contains(e.target as Node)) finish('Nothing was changed.'); return; } if (e.button > 2) return; e.preventDefault(); e.stopImmediatePropagation(); choose(`Mouse${e.button}`, ''); };
+      const noMenu = (e: Event) => e.preventDefault();
+      window.addEventListener('keydown', onKey, true); window.addEventListener('mousedown', onMouse, true); window.addEventListener('contextmenu', noMenu, true);
+      stop = () => {
+        stop = () => {};
+        window.removeEventListener('keydown', onKey, true); window.removeEventListener('mousedown', onMouse, true); setTimeout(() => window.removeEventListener('contextmenu', noMenu, true), 300);
+        button.classList.remove('waiting'); button.replaceChildren(keycap(action));
+      };
+    };
+    for (const a of ACTIONS) {
+      const button = el('button', { aria: `Change the key for: ${a.name}` }, keycap(a.id)); button.dataset.bind = a.id;
+      button.addEventListener('click', () => { if (!button.classList.contains('waiting')) listen(a.id, button); });
+      list.append(el('dt', { text: a.name }), el('dd', {}, button));
+    }
+    for (const [k, t] of [['Mouse', 'Look (click the game first, or drag)'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights']]) list.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
+    this.show('pause wide', el('h1', { text: 'Controls' }), status, list, this.item('Restore the original controls', () => { stop(); controls.reset(); status.textContent = 'The original controls are back.'; }), this.item('Back', () => { stop(); back(); }));
+  }
 
   defeat(story: boolean): Promise<void> { return new Promise((r) => this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : 'The dead of Harrowmere do not rest here. Neither will he.' }), this.item(story ? 'Stand up and try again' : 'Stand up', () => { this.close(); r(); }))); }
   ending(): Promise<void> {

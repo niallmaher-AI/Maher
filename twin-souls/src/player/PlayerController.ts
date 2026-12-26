@@ -21,7 +21,7 @@ export class PlayerController {
   onLand: () => void = () => {};
   onBoundary: () => void = () => {};
 
-  /** Set by the sprint switch. Holding Shift sprints whether this is on or off. */
+  /** Set by the sprint switch. Holding the sprint key works whether this is on or off. */
   sprintOn = false;
 
   constructor(private readonly input: InputManager, private readonly world: CollisionWorld, private readonly model: CharacterModel) {}
@@ -38,12 +38,12 @@ export class PlayerController {
   update(dt: number, cameraYaw: number, canDash: boolean): void {
     // 1. What does the player want? Directions are relative to the camera.
     const i = this.input;
-    let ahead = (i.isHeld('KeyW', 'ArrowUp') ? 1 : 0) - (i.isHeld('KeyS', 'ArrowDown') ? 1 : 0);
-    let side = (i.isHeld('KeyD', 'ArrowRight') ? 1 : 0) - (i.isHeld('KeyA', 'ArrowLeft') ? 1 : 0);
+    let ahead = (i.isHeld('forward') ? 1 : 0) - (i.isHeld('back') ? 1 : 0);
+    let side = (i.isHeld('right') ? 1 : 0) - (i.isHeld('left') ? 1 : 0);
     const length = Math.hypot(ahead, side);
     if (length > 1) { ahead /= length; side /= length; } // Diagonals must not be faster.
     const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
-    const top = this.sprintOn || i.isHeld('ShiftLeft', 'ShiftRight') ? M.sprintSpeed : M.walkSpeed;
+    const top = this.sprintOn || i.isHeld('sprint') ? M.sprintSpeed : M.walkSpeed;
     const wantX = (sin * ahead + cos * side) * top, wantZ = (cos * ahead - sin * side) * top;
 
     // 2. Ease the current speed towards the wanted speed.
@@ -53,9 +53,9 @@ export class PlayerController {
 
     // 3. Jump and dash.
     this.airTime = this.grounded ? 0 : this.airTime + dt;
-    if (i.wasPressed('Space') && this.airTime < 0.1 && this.vy <= 0.01) { this.vy = M.jumpVelocity; this.grounded = false; this.airTime = 1; this.model.play('jump'); this.onJump(); }
+    if (i.wasPressed('jump') && this.airTime < 0.1 && this.vy <= 0.01) { this.vy = M.jumpVelocity; this.grounded = false; this.airTime = 1; this.model.play('jump'); this.onJump(); }
     this.dashCooldown -= dt;
-    if (canDash && i.wasPressed('KeyQ') && this.dashCooldown <= 0) {
+    if (canDash && i.wasPressed('dash') && this.dashCooldown <= 0) {
       this.dashLeft = M.dashSeconds; this.dashCooldown = M.dashCooldown;
       if (length) this.yaw = Math.atan2(wantX, wantZ);
       this.model.play('dash'); this.onDash();

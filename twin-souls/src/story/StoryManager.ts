@@ -316,7 +316,7 @@ export class StoryManager {
       g.inventory.remove('steel_sword', 2); for (const id of ['umbra', 'solara']) { g.inventory.add(id); g.inventory.equip(id); }
       g.souls.unlockBasics(); g.state.set('trial_unity'); g.audio.play('level');
       await g.dialogue.run('trial_unity_done');
-      g.hud.notice('Unlocked: Mending Light and Dawn Shield', 'level'); g.hud.notice('Unlocked: Shadow Strike and Umbral Dash (Q)', 'level'); g.save();
+      g.hud.notice('Unlocked: Mending Light and Dawn Shield', 'level'); g.hud.notice('Unlocked: Shadow Strike and Umbral Dash ({dash})', 'level'); g.save();
     });
   }
   private async ending(): Promise<void> {

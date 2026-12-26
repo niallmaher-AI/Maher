@@ -111,12 +111,25 @@ async function saved() {
   check(run, 1, 'The application starts in the browser', await ev(() => !!document.querySelector('.menu.on.title'))); await ev(() => D.advance(0.5)); await shot('title');
   const drawn = await ev(() => { D.render(); const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); D.render(); x.drawImage(document.querySelector('#game'), 0, 0, 32, 32); return new Set(x.getImageData(0, 0, 32, 32).data).size; });
   check(run, 2, 'The 3D scene renders without errors', drawn > 20 && !errors.length, `${drawn} distinct colour values`);
+  // Change controls with the real keyboard and mouse.
+  const bind = async (action, press) => { await g.page.click(`[data-bind="${action}"]`); await press(); return g.page.innerText('.controls'); }, status = () => g.page.innerText('.menu .feedback');
+  await g.page.click('.menu button:text-is("Controls")'); await shot('controls');
+  const c1 = await bind('sprintToggle', () => g.page.keyboard.press('f')), c2 = await bind('jump', () => g.page.mouse.click(5, 5, { button: 'right' }));
+  await bind('map', () => g.page.keyboard.press('e')); const swapped = await status(); await bind('dash', () => g.page.keyboard.press('5')); const refused = await status(); await shot('controls-waiting'); await g.page.keyboard.press('Escape');
+  const stillMenu = await ev(() => game.state.mode === 'menu');
+  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => D.advance(1));
+  const used = await ev(async () => { const p = game.player, out = {}; await D.press('KeyF'); out.sprint = game.settings.sprint; await D.press('KeyR'); out.oldKeyDead = game.settings.sprint; await D.press('KeyF'); out.hud = document.querySelector('.hud .keys').innerText; return out; });
+  await g.page.mouse.move(640, 300); await g.page.mouse.down({ button: 'right' }); await ev(() => D.advance(0.2)); const jumped = await ev(() => game.player.y > 0.2); await g.page.mouse.up({ button: 'right' }); await ev(() => D.advance(1));
+  await ev(() => D.press('KeyE')); const mapOpen = await ev(() => game.mapUI.isOpen); await ev(() => D.press('KeyE'));
+  await ev(() => D.press('Escape')); await g.page.click('.menu button:text-is("Controls")'); await g.page.click('text=Restore the original'); const back = await g.page.innerText('.controls'); await g.page.click('.menu button:text-is("Back")'); await ev(() => click('Return to main menu'));
+  check(run, 'controls', 'Every control can be changed, and the new keys work', c1.includes('F') && c2.includes('Right mouse') && /swapped/.test(swapped) && /number keys/.test(refused) && stillMenu && used.sprint && used.oldKeyDead && /F\s*Sprint/.test(used.hud) && jumped && mapOpen && back.includes('Space') && !back.includes('Right mouse'), JSON.stringify({ swapped, refused, ...used, jumped, mapOpen }));
+
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
     for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
-      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
+      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
       s.buffer = raw; a.type = b.type = 'highpass'; a.frequency.value = b.frequency.value = 250; s.connect(a).connect(b).connect(q.destination); s.start(); const d = (await q.startRendering()).getChannelData(0);
       let best = 0; for (let i = 0; i + 2400 < d.length; i += 2400) { let sum = 0; for (let k = 0; k < 2400; k++) sum += d[i + k] ** 2; best = Math.max(best, sum / 2400); }
@@ -125,7 +138,22 @@ async function saved() {
     window.AudioContext = Live; return list;
   });
   check(run, 'sound', 'Every sound can be heard on small speakers', loud.every((l) => l.level > -33 && l.peak < 1), loud.map((l) => `${l.name} ${l.level} dB`).join(', '));
-  await ev(() => click('New Game')); await ev(() => D.advance(1.5));
+  // Render 20 seconds of each piece to memory and measure it. Then use the real switches in Settings.
+  const music = await ev(async () => {
+    const Live = window.AudioContext, out = {};
+    for (const mood of ['village', 'under', 'combat', 'off']) {
+      const line = new OfflineAudioContext(1, 32000 * 20, 32000); window.AudioContext = function () { return line; };
+      const a = new game.audio.constructor(); a.volume = 0; a.musicOn = mood !== 'off'; a.start(); a.music.setMood(mood === 'off' ? 'village' : mood); a.music.tick(20);
+      const d = (await line.startRendering()).getChannelData(0); let sum = 0, peak = 0; for (const x of d) { sum += x * x; peak = Math.max(peak, Math.abs(x)); } out[mood] = { level: Math.round(10 * Math.log10(sum / d.length + 1e-12)), peak: +peak.toFixed(2) };
+    }
+    window.AudioContext = Live; return out;
+  });
+  await ev(() => click('Settings')); await shot('settings');
+  const row = (name) => g.page.locator('.menu label', { hasText: name }).locator('input').first();
+  await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5');
+  await ev(() => click('Back'));
+  check(run, 'music', 'Music plays in each place, and can be switched off or turned down on its own', ['village', 'under', 'combat'].every((m) => music[m].level > -36 && music[m].level < -14 && music[m].peak < 0.95) && music.off.level < -90 && quiet.join() === 'false,0.2,0.7' && loudAgain, JSON.stringify(music));
+  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
     const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
@@ -155,6 +183,14 @@ async function saved() {
   check(run, 8, 'The map shows discovered places and keeps secrets', map.open && map.places.length > 5 && !map.secret);
 
   const at = await ev(async () => { const r = await D.walk(0, 0, 22); return r + game.state.mode; }); await shot('corin');
+  // Skip and Back, in the conversation that matters most. The keys need a moment before they are accepted.
+  const talk = await ev(async () => {
+    const line = () => document.querySelector('.dialogue .box').innerText, press = async (code) => { await D.real(140); D.tap(code); await D.real(20); }, trust = () => game.state.num('corin_trust'), out = {};
+    const first = line(); await press('KeyX'); out.stopsAtChoice = document.querySelectorAll('.dialogue .choices button').length === 3 && !/Skip/.test(line()); await press('KeyX'); out.choiceKept = document.querySelectorAll('.dialogue .choices button').length === 3;
+    await press('Backspace'); await press('Backspace'); out.back = first.startsWith(document.querySelector('.dialogue .box p').innerText); await press('KeyX'); out.returned = document.querySelectorAll('.dialogue .choices button').length === 3;
+    await press('Digit2'); D.key('keydown', 'Digit2', '2'); await D.real(20); const t = trust(); out.chose = t === 20; await press('Backspace'); await press('Backspace'); await press('KeyE'); await press('KeyE'); out.notUndone = trust() === t && /nobody has said that/.test(line()); return out;
+  }); await shot('talk');
+  check(run, 'talk', 'Skip stops at choices, and Back re-reads without undoing', Object.values(talk).every(Boolean), JSON.stringify(talk));
   await ev(() => D.talk(['too late for you', 'Wren is alive'])); check(run, 9, 'The Lost Villager encounter starts', await ev(() => game.state.mode === 'combat'), at);
   await ev(() => D.advance(1.5)); await shot('corin-fight');
   check(run, 10, 'Combat switches to the turn-based screen', await ev(() => !!document.querySelector('.combat.on .actions button') && !!document.querySelector('.combat.on .foe')));
@@ -167,11 +203,11 @@ async function saved() {
   check(run, 13, "Reach the Smugglers' Tunnels through the tavern hatch", hatch && tunnels[0] === 'arrived' && all(tunnels.slice(1)), `Corin opened the hatch: ${hatch}. ${bad(tunnels.slice(1))}`);
 
   // Saving and restarting the browser completely, in the middle of the game.
-  const was = await ev(async () => { const r = await go(-29, -7, 30); await D.press('Escape'); const s = await click('Save game'); return { r, s, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, text: document.querySelector('.menu.on').innerText }; }); await shot('pause');
+  const was = await ev(async () => { const r = await go(-29, -7, 30); await D.press('Escape'); const s = await click('Save game'); const text = document.querySelector('.menu.on').innerText; await click('Controls'); document.querySelector('[data-bind=map]').click(); D.tap('KeyN', 'n'); await click('Back'); return { r, s, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, text }; }); await shot('pause');
   check(run, 18, 'The game can be saved', was.s === 'ok' && was.text.includes('Game saved'), `pause menu: ${was.text.replace(/\n+/g, ', ')}`);
   await g.context.close(); g = await open(run, profile);
-  const now = await g.ev(async () => { const c = await click('Continue'); return { c, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, corin: !!game.story.corin }; });
-  check(run, 19, 'Progress survives closing and restarting the browser', now.c === 'ok' && now.gold === was.gold && now.flags >= was.flags && Math.hypot(now.pos[0] - was.pos[0], now.pos[2] - was.pos[2]) < 0.5 && now.corin, `position ${now.pos}, gold ${now.gold}, ${now.flags} story flags`);
+  const now = await g.ev(async () => { const c = await click('Continue'); return { c, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, corin: !!game.story.corin, key: document.querySelector('.hud .keys').innerText }; });
+  check(run, 19, 'Progress survives closing and restarting the browser', now.c === 'ok' && now.gold === was.gold && now.flags >= was.flags && Math.hypot(now.pos[0] - was.pos[0], now.pos[2] - was.pos[2]) < 0.5 && now.corin && /N\s*Map/.test(now.key), `position ${now.pos}, gold ${now.gold}, ${now.flags} story flags`);
 
   const end = await sanctuary(run, g);
   const after = await g.ev(async () => { await D.advance(1); return [await meet('corin'), await meet('wren'), await meet('maren')]; }); await g.shot('after');

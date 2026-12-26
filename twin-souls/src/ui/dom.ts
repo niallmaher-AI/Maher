@@ -1,3 +1,5 @@
+import { controls, type Action } from '../game/Controls';
+
 /** One small helper instead of a UI framework: el('button', { class: 'x', text: 'Hello' }, child, child). */
 export interface Props { class?: string; text?: string; title?: string; id?: string; disabled?: boolean; onclick?: () => void; aria?: string }
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -12,6 +14,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
   e.append(...children);
   return e;
 }
+/** A drawn key that always shows the player's current choice for an action. */
+export function keycap(action: Action): HTMLElement { const k = el('kbd', { text: controls.label(action) }); k.dataset.key = action; return k; }
+controls.onChange = () => document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach((k) => { k.textContent = controls.label(k.dataset.key as Action); });
+
 /** A labelled bar. set(value, max) updates it. */
 export function bar(kind: string, label: string): { root: HTMLElement; set: (value: number, max: number) => void } {
   const fill = el('i'), ghost = el('b'), number = el('span', { class: 'num' }), name = el('span', { class: 'bar-name', text: label });

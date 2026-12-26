@@ -6,6 +6,8 @@
  * Loudness: small built-in speakers cannot play much below 250 Hz, so every sound also has something above that. The
  * browser playthrough measures each one and fails if any would be too quiet to hear.
  */
+import { Music } from './Music';
+
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal';
 
 /** Level of the wind outdoors. */
@@ -17,6 +19,10 @@ export class AudioManager {
   private noise: AudioBuffer | null = null;
   private wind: GainNode | null = null;
   private drone: GainNode | null = null;
+  /** Null until the browser allows sound. */
+  music: Music | null = null;
+  private _musicOn = true;
+  private _musicVolume = 0.5;
   private place = '';
   private _volume = 0.7;
 
@@ -29,6 +35,8 @@ export class AudioManager {
       // A soft limit: quiet sounds pass unchanged, and loud moments are rounded off instead of distorting.
       const limit = c.createWaveShaper(); limit.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.2) / 1.2);
       this.master.connect(limit); limit.connect(c.destination);
+      // Music has its own path to the speakers, so that its volume is separate from the sound effects.
+      this.music = new Music(c, limit); this.music.on = this._musicOn; this.music.volume = this._musicVolume;
       // Safari and macOS can stop the sound when another program or output device takes over. Start it again on return.
       document.addEventListener('visibilitychange', () => { if (!document.hidden) this.start(); });
       this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
@@ -36,6 +44,13 @@ export class AudioManager {
       this.ambience(c, this.master);
     } catch { this.context = null; }
   }
+  get musicOn(): boolean { return this._musicOn; }
+  set musicOn(v: boolean) { this._musicOn = v; if (this.music) this.music.on = v; }
+  get musicVolume(): number { return this._musicVolume; }
+  set musicVolume(v: number) { this._musicVolume = v; if (this.music) this.music.volume = v; }
+  /** Call every frame, in every mode, so that the music carries on in menus. */
+  tick(): void { if (this.running) this.music?.tick(); }
+
   /** True once the browser has allowed sound. */
   get running(): boolean { return this.context?.state === 'running'; }
   get volume(): number { return this._volume; }
@@ -47,15 +62,16 @@ export class AudioManager {
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 0.8;
     const lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = 0.09; depth.gain.value = 170; lfo.connect(depth); depth.connect(f.frequency); lfo.start();
     this.wind = c.createGain(); this.wind.gain.value = WIND; n.connect(f); f.connect(this.wind); this.wind.connect(out); n.start();
-    // A low, slightly out-of-tune chord for the places underground.
+    // A low hum for the places underground, slightly out of tune with itself. It is on D and A, to agree with the music.
     this.drone = c.createGain(); this.drone.gain.value = 0;
-    for (const hz of [55, 55.6, 82.4, 110.7, 220.6, 277.9, 330.4, 331.5]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 200 ? 0.2 : hz > 100 ? 0.15 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
+    for (const hz of [73.4, 73.9, 110, 146.8, 220.6, 293.7, 294.8, 440]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = hz > 200 ? 0.2 : hz > 100 ? 0.15 : 0.3; o.connect(g); g.connect(this.drone); o.start(); }
     this.drone.connect(out);
   }
   setPlace(place: 'surface' | 'tunnels' | 'sanctuary', fighting: boolean): void {
     // The game asks every frame, but only a change needs a new fade.
     const wanted = `${place} ${fighting}`; if (!this.context || wanted === this.place) return;
     this.place = wanted;
+    this.music?.setMood(fighting ? 'combat' : place === 'surface' ? 'village' : 'under');
     const t = this.context.currentTime;
     this.wind?.gain.setTargetAtTime(place === 'surface' ? WIND : WIND * 0.25, t, 1.5);
     this.drone?.gain.setTargetAtTime((place === 'surface' ? 0.0 : place === 'tunnels' ? 0.16 : 0.22) + (fighting ? 0.14 : 0), t, 1.2);

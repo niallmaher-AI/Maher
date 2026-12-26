@@ -22,7 +22,7 @@ twin-souls/
 │   ├── inventory/   what Kael carries and wears
 │   ├── story/       flags, consequences, conversations, quests, the trial
 │   ├── world/       terrain, buildings, tunnels, light, collision
-│   ├── audio/       sound
+│   ├── audio/       sound effects and music
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
@@ -68,6 +68,10 @@ A detailed building is expensive to test for contact. The game uses invisible bo
 
 Asking the graphics card to draw is slow each time, whatever the size of the object. `MeshBatch.ts` joins everything in a building that shares a material into one object, so that a wall of a hundred stones is a single request.
 
+### Code asks about actions, not keys
+
+The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` alone knows which key means sprint. That is why the player can change every key without any other file changing.
+
 ### Waiting uses game time
 
 `Clock.ts` provides `wait(0.3)`. It pauses when the game pauses, unlike the browser's own timer. It also lets the robot player run faster than real time.
@@ -81,6 +85,7 @@ Asking the graphics card to draw is slow each time, whatever the size of the obj
 | Enemies, patrol routes and loot | `src/data/enemies.ts` |
 | What people say | `src/data/dialogue.ts` |
 | Things to find, and thoughts on entering a place | `src/data/interactions.ts` |
+| The tunes and their speed | `src/audio/Music.ts` |
 | Objectives | `src/data/quests.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Colours, armour and hair of a character | `src/player/Appearance.ts` |

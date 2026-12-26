@@ -1,6 +1,7 @@
 /** What is on screen while exploring: health, Spirit Energy, objective, compass, prompts and messages. */
 import type { Game } from '../game/Game';
-import { bar, el } from './dom';
+import { controls } from '../game/Controls';
+import { bar, el, keycap } from './dom';
 
 export class HUD {
   readonly root = el('div', { class: 'hud' });
@@ -15,7 +16,7 @@ export class HUD {
   private readonly strip = el('div', { class: 'strip' });
   private readonly marker = el('div', { class: 'marker', title: 'Objective' });
   private readonly timer = el('div', { class: 'timer' });
-  private readonly sprint = el('button', { class: 'sprint', onclick: () => this.game.toggleSprint() }, el('kbd', { text: 'R' }), el('span', { text: 'Sprint: off' }));
+  private readonly sprint = el('button', { class: 'sprint', onclick: () => this.game.toggleSprint() }, keycap('sprintToggle'), el('span', { text: 'Sprint: off' }));
   private readonly flash = el('div', { class: 'flash' });
   private thoughtUntil = 0;
   private objectiveText = '';
@@ -26,7 +27,7 @@ export class HUD {
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer,
-      this.prompt, el('div', { class: 'keys' }, this.sprint, ...[['I', 'Inventory'], ['M', 'Map'], ['Esc', 'Pause']].map(([k, t]) => el('span', {}, el('kbd', { text: k }), t))));
+      this.prompt, el('div', { class: 'keys' }, this.sprint, el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, el('kbd', { text: 'Esc' }), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
     this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);
@@ -54,12 +55,12 @@ export class HUD {
   setPrompt(text: string | null): void {
     if (this.prompt.dataset.text === (text ?? '')) return;
     this.prompt.dataset.text = text ?? '';
-    this.prompt.replaceChildren(...(text ? [el('kbd', { text: 'E' }), el('span', { text })] : []));
+    this.prompt.replaceChildren(...(text ? [keycap('interact'), el('span', { text })] : []));
     this.prompt.classList.toggle('on', !!text);
   }
-  think(text: string): void { this.thought.textContent = text; this.thought.classList.add('on'); this.thoughtUntil = this.game.clock.now + 3 + text.length * 0.055; }
+  think(text: string): void { this.thought.textContent = controls.fill(text); this.thought.classList.add('on'); this.thoughtUntil = this.game.clock.now + 3 + text.length * 0.055; }
   notice(text: string, kind: 'item' | 'story' | 'level' = 'story'): void {
-    const n = el('div', { class: `notice ${kind}`, text }); this.notices.append(n);
+    const n = el('div', { class: `notice ${kind}`, text: controls.fill(text) }); this.notices.append(n);
     while (this.notices.children.length > 5) this.notices.firstChild!.remove();
     setTimeout(() => n.classList.add('gone'), 4200); setTimeout(() => n.remove(), 4800);
   }

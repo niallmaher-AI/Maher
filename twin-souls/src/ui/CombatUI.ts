@@ -1,6 +1,7 @@
 /** The turn-based combat screen. It draws what CombatManager says and reports which action was chosen. */
 import type { CombatManager } from '../combat/CombatManager';
 import type { ActionView } from '../combat/CombatTurn';
+import { controls } from '../game/Controls';
 import { bar, el } from './dom';
 
 export class CombatUI {
@@ -28,7 +29,7 @@ export class CombatUI {
       if (!this.keys.length || e.repeat || !this.listening()) return;
       const n = Number(e.key);
       if (n >= 1 && n <= this.keys.length) this.keys[n - 1]();
-      if (e.code === 'Tab' && this.combat) { const c = this.combat; let t = this.target; do t = (t + 1) % c.enemies.length; while (!c.alive(t)); this.select(t); }
+      if (controls.matches('target', e.code) && this.combat) { const c = this.combat; let t = this.target; do t = (t + 1) % c.enemies.length; while (!c.alive(t)); this.select(t); }
     });
   }
 

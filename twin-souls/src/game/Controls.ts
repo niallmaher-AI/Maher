@@ -1,0 +1,85 @@
+/**
+ * Which key does what. The rest of the game asks about an ACTION ("is sprint held?") and never about a key, so the player
+ * can change any key without another file knowing. Choices are kept in the browser, separately from the saved game.
+ */
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'sprintToggle' | 'jump' | 'interact' | 'dash' | 'inventory' | 'map' | 'target' | 'talkBack' | 'talkSkip';
+interface Binding { code: string; label: string }
+
+export const ACTIONS: { id: Action; name: string; code: string; label: string }[] = [
+  { id: 'forward', name: 'Move forward', code: 'KeyW', label: 'W' },
+  { id: 'back', name: 'Move back', code: 'KeyS', label: 'S' },
+  { id: 'left', name: 'Move left', code: 'KeyA', label: 'A' },
+  { id: 'right', name: 'Move right', code: 'KeyD', label: 'D' },
+  { id: 'sprintToggle', name: 'Sprint on or off', code: 'KeyR', label: 'R' },
+  { id: 'sprint', name: 'Sprint while held', code: 'Shift', label: 'Shift' },
+  { id: 'jump', name: 'Jump', code: 'Space', label: 'Space' },
+  { id: 'interact', name: 'Interact, continue', code: 'KeyE', label: 'E' },
+  { id: 'dash', name: 'Dash, once Umbra allows it', code: 'KeyQ', label: 'Q' },
+  { id: 'inventory', name: 'Inventory', code: 'KeyI', label: 'I' },
+  { id: 'map', name: 'Map', code: 'KeyM', label: 'M' },
+  { id: 'target', name: 'Change target in a fight', code: 'Tab', label: 'Tab' },
+  { id: 'talkBack', name: 'Conversation: read the last line again', code: 'Backspace', label: 'Backspace' },
+  { id: 'talkSkip', name: 'Conversation: skip to the next choice', code: 'KeyX', label: 'X' },
+];
+/** The arrow keys also move Kael, unless the player gives them another job. */
+const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
+const LABELS: Record<string, string> = { Space: 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Mouse1: 'Middle mouse', Mouse2: 'Right mouse' };
+const STORAGE = 'twin-souls.controls';
+
+/** Left and right Shift count as the same key. */
+export const normalCode = (code: string): string => (code === 'ShiftLeft' || code === 'ShiftRight' ? 'Shift' : code);
+
+export class Controls {
+  private bindings = {} as Record<Action, Binding>;
+  /** Called after any change, so that keys shown on screen can be redrawn. */
+  onChange: () => void = () => {};
+
+  constructor() {
+    this.setDefaults();
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE) ?? '{}') as Record<string, Partial<Binding> | undefined>;
+      const next = { ...this.bindings };
+      for (const a of ACTIONS) { const b = saved[a.id]; if (typeof b?.code === 'string' && typeof b.label === 'string' && !this.refusal(b.code)) next[a.id] = { code: b.code, label: b.label.slice(0, 14) }; }
+      // Ignore a damaged record in which two actions share a key.
+      if (new Set(Object.values(next).map((b) => b.code)).size === ACTIONS.length) this.bindings = next;
+    } catch { /* nothing stored, or storage is blocked: use the defaults */ }
+  }
+  private setDefaults(): void { for (const a of ACTIONS) this.bindings[a.id] = { code: a.code, label: a.label }; }
+
+  label(action: Action): string { return this.bindings[action].label; }
+  /** Does this key perform this action? */
+  matches(action: Action, code: string): boolean {
+    const c = normalCode(code);
+    return this.bindings[action].code === c || (ARROWS[c] === action && !this.owner(c));
+  }
+  /** Is this key used for anything? */
+  used(code: string): boolean { return !!this.owner(normalCode(code)) || code in ARROWS; }
+  private owner(code: string): Action | undefined { return ACTIONS.find((a) => this.bindings[a.id].code === code)?.id; }
+
+  /** Why a key cannot be chosen, or null if it can. */
+  refusal(code: string): string | null {
+    if (code === 'Escape') return 'Esc always pauses the game.';
+    if (/^(Digit|Numpad)\d$/.test(code)) return 'The number keys choose answers and attacks.';
+    if (code === 'Enter' || code === 'NumpadEnter') return 'Enter always confirms.';
+    if (/^(Control|Meta|Alt|F\d|OS|CapsLock|Fn)/.test(code) || !code) return 'The browser or the computer uses that key.';
+    return null;
+  }
+  /** Gives an action a new key. If another action had that key, the two swap, so nothing is ever left without one. */
+  assign(action: Action, rawCode: string, key = ''): { ok: boolean; message: string } {
+    const code = normalCode(rawCode), refused = this.refusal(code); if (refused) return { ok: false, message: `${refused} Choose another.` };
+    const name = (id: Action) => ACTIONS.find((a) => a.id === id)!.name;
+    const label = LABELS[code] ?? (key.length === 1 && key.trim() ? key.toUpperCase() : code.replace(/^Key/, '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+    const other = this.owner(code), old = this.bindings[action];
+    this.bindings[action] = { code, label };
+    if (other && other !== action) this.bindings[other] = old;
+    this.store();
+    return { ok: true, message: other && other !== action ? `${label} was in use, so the two swapped. "${name(other)}" is now ${old.label}.` : `"${name(action)}" is now ${label}.` };
+  }
+  reset(): void { this.setDefaults(); this.store(); }
+  private store(): void { try { localStorage.setItem(STORAGE, JSON.stringify(this.bindings)); } catch { /* kept until the page closes */ } this.onChange(); }
+
+  /** Replaces {inventory}, {dash} and so on in a sentence with the player's own key. */
+  fill(text: string): string { return text.replace(/\{(\w+)\}/g, (whole, id) => (id in this.bindings ? this.label(id as Action) : whole)); }
+}
+/** There is one keyboard, so there is one of these. */
+export const controls = new Controls();

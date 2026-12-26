@@ -2,7 +2,7 @@
 import type { Game } from '../game/Game';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { ROOMS } from '../world/Underground';
-import { el } from './dom';
+import { el, keycap } from './dom';
 
 const CELL = 8;
 export class MapUI {
@@ -14,7 +14,7 @@ export class MapUI {
 
   constructor(private readonly game: Game, layer: HTMLElement) {
     this.canvas.width = 1200; this.canvas.height = 860; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Map of explored areas');
-    this.root = el('div', { class: 'panel map' }, el('div', { class: 'sheet' }, el('header', {}, this.title, this.swap, el('button', { class: 'close', text: 'Close (M)', onclick: () => game.togglePanel('map') })), this.canvas));
+    this.root = el('div', { class: 'panel map' }, el('div', { class: 'sheet' }, el('header', {}, this.title, this.swap, el('button', { class: 'close', onclick: () => game.togglePanel('map') }, keycap('map'), 'Close')), this.canvas));
     layer.append(this.root);
   }
   get isOpen(): boolean { return this.root.classList.contains('on'); }

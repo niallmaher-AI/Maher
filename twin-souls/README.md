@@ -36,7 +36,10 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
 | I / M / Esc | Inventory / map / pause |
+| Backspace / X | In a conversation: read earlier lines again / skip to the next choice or the end |
 | 1 to 9, Tab | Choose in fights and conversations / change target |
+
+Every key above can be changed in **Controls**, on the main menu or the pause menu, except Esc and the number keys. The right and middle mouse buttons can be used too.
 
 ## What happens in the chapter
 
@@ -56,7 +59,7 @@ This section contains spoilers. The shortest route takes four steps.
 - The Lost Villager encounter with both outcomes, and later events that change because of it.
 - Three survivors, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
-- Automatic saves, a manual save in the pause menu, and settings for sound, mouse and graphics.
+- Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished
 
@@ -65,7 +68,8 @@ This section contains spoilers. The shortest route takes four steps.
 | **Spirit Energy recovery** | Provisional, awaiting a decision. Every number is in `SPIRIT_ENERGY` in `src/data/balance.ts`. Today it returns by hitting, blocking, exploiting a weakness, a little each turn, and slowly while exploring |
 | **Characters** | Simple figures assembled in code. They should be replaced by properly modelled and animated characters |
 | **Buildings, props and textures** | Generated in code. Consistent, but plain at close range |
-| **Sound** | Synthesised tones and noise. There is no recorded sound, music or voice |
+| **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
+| **Music** | Three short original pieces, played by synthesised lute, recorder, fiddle and drum. Settings has a music switch and a separate volume |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren and Brannoc were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Saves** | One slot, kept in this browser only |

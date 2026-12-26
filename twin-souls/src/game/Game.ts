@@ -30,6 +30,7 @@ import { PauseMenu, type Settings } from '../ui/PauseMenu';
 import type { Actor } from '../world/Actor';
 import { World } from '../world/World';
 import { CameraManager } from './CameraManager';
+import { controls } from './Controls';
 import { Clock } from './Clock';
 import { GameState, newGame, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
@@ -64,7 +65,7 @@ export class Game {
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, sprint: false, quality: 'medium' };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, sprint: false, quality: 'medium' };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
@@ -105,7 +106,7 @@ export class Game {
     this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else this.input.unlock(); };
     this.consequences.onNotice = (text, kind) => this.hud.notice(text, kind);
     this.consequences.onRun = (action) => this.story.run(action);
-    this.stats.onLevelUp = (level) => { this.audio.play('level'); this.hud.notice(`Level ${level}. You have attribute points to spend (I)`, 'level'); };
+    this.stats.onLevelUp = (level) => { this.audio.play('level'); this.hud.notice(`Level ${level}. You have attribute points to spend ({inventory})`, 'level'); };
     this.input.wantsLock = () => this.state.mode === 'explore';
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
@@ -127,9 +128,9 @@ export class Game {
       else if (this.inventoryUI.isOpen || this.mapUI.isOpen) this.closePanels();
       else if (mode === 'paused') this.resume(); else if (mode !== 'menu') this.pause();
     }
-    if (e.code === 'KeyR' && mode === 'explore') this.toggleSprint();
-    if (e.code === 'KeyI') this.togglePanel('inventory');
-    if (e.code === 'KeyM') this.togglePanel('map');
+    if (controls.matches('sprintToggle', e.code) && mode === 'explore') this.toggleSprint();
+    if (controls.matches('inventory', e.code)) this.togglePanel('inventory');
+    if (controls.matches('map', e.code)) this.togglePanel('map');
   }
 
   // --- Starting, pausing, saving --------------------------------------------
@@ -198,7 +199,7 @@ export class Game {
 
   private loadSettings(): void { try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ } this.applySettings(); }
   applySettings(): void {
-    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.player.sprintOn = s.sprint;
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.player.sprintOn = s.sprint;
     if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }
@@ -215,7 +216,7 @@ export class Game {
   start(): void {
     this.engine.runRenderLoop(() => {
       const real = this.engine.getDeltaTime() / 1000, dt = Math.min(0.05, real);
-      this.update(dt); this.scene.render(); this.watchSpeed(real);
+      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real);
     });
   }
 
@@ -243,7 +244,7 @@ export class Game {
       this.story.update(dt);
       if (state.mode === 'explore') {
         const near = this.story.nearest(); this.hud.setPrompt(near?.prompt ?? null);
-        if (near && input.wasPressed('KeyE')) near.use();
+        if (near && input.wasPressed('interact')) near.use();
       }
       this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
       if (p.y < -60) p.place(0, 0, -4.5); // Safety net: never fall forever.
