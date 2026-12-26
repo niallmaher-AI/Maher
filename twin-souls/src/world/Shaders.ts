@@ -202,7 +202,8 @@ export function skyMaterial(scene: Scene): ShaderMaterial {
       c=mix(c,haze*vec3(.80,.79,.86),smoothstep(.006,-.006,up-(.07+.13*ridge(flat2,3.)))); c=mix(c,haze*vec3(.93,.93,.96),smoothstep(.006,-.006,up-(.02+.10*ridge(flat2,9.))));
       gl_FragColor=vec4(c,1.);}`;
   const m = new ShaderMaterial('dusk', scene, 'dusk', { attributes: ['position'], uniforms: ['worldViewProjection', 'mist', 'sunAt', 'moonAt', 'zenith', 'horizon', 'cloudLit', 'cloudDark', 'cold', 'turn', 'photo', 'glow', 'cloud', 'night', 'time'], samplers: ['sky'] });
-  const t = new Texture(asset('sky/dusk.webp'), scene, true); t.wrapV = Texture.CLAMP_ADDRESSMODE; m.setTexture('sky', t); m.setColor3('mist', new Color3(0.5, 0.45, 0.4)); m.setFloat('cold', 0); m.backFaceCulling = false;
+  const t = new Texture(asset('sky/dusk.webp'), scene, true); t.wrapV = Texture.CLAMP_ADDRESSMODE; t.anisotropicFilteringLevel = 1; // More would draw a line where the picture's two ends meet.
+  m.setTexture('sky', t); m.setColor3('mist', new Color3(0.5, 0.45, 0.4)); m.setFloat('cold', 0); m.backFaceCulling = false;
   return m;
 }
 

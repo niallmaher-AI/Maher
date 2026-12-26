@@ -100,11 +100,30 @@ Asking the graphics card to draw is slow each time, whatever the size of the obj
 A 3D picture is triangles (the shape), materials (what the surface is like) and light. Most of the realism comes from the last two.
 
 - **Materials.** Each surface in `public/assets/materials` has three pictures. One holds the colour. The *normal map* says which way each point faces, so a flat wall catches light as if every stone stood out. The third holds roughness and the shade inside cracks. `Materials.ts` loads them.
-- **Light.** The dusk sky is a photograph that also lights the scene, so shadows are blue and lit edges are warm. `Atmosphere.ts` sets the sun, shadows, fog, fires and colour grading. `MOODS` in that file holds one setting each for the surface, the tunnels and the Sanctuary.
-- **Shaders.** A shader is a small program that runs on the graphics card for every point or pixel. `Shaders.ts` has five: mist, wind in the leaves, blending of the ground, the sky and the flames.
+- **Light.** The sunset sky is a photograph that also lights the scene. It is turned to follow the sun, and tinted to suit the hour. `Atmosphere.ts` sets the sun or moon, shadows, fog, fires and colour grading. `DEEP` in that file holds one setting each for the tunnels and the Sanctuary. The open air comes from the time of day, described next.
+- **Shaders.** A shader is a small program that runs on the graphics card for every point or pixel. `Shaders.ts` has seven: mist, wind in the leaves, blending of the ground, wet and snowy surfaces, moonlight on people, the sky and the flames. `Precipitation.ts` has one more, for rain and snow.
 - **People.** A body is one skin of triangles stretched over 25 invisible *joints*. Moving a joint pulls the skin with it, which is called skinning. `Poses.ts` says how the joints turn in a walk or a sword blow, `PersonModel.ts` blends between those poses, and `Gear.ts` adds swords and cloaks. `Appearance.ts` says who wears what.
 
 The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
+
+### The time of day and the weather
+
+They are for atmosphere only. No fight, patrol or conversation reads them, and a test checks that this stays true.
+
+| File | What it does |
+|---|---|
+| `src/world/DayNight.ts` | A clock of 24 hours that lasts about 25 real minutes. It holds a list of *looks*, one for each part of the day, and blends each into the next |
+| `src/world/Weather.ts` | Chooses clear, cloud, mist, and rain in the village or snow on the mountain. Each lasts two to four minutes and eases into the next |
+| `src/world/Precipitation.ts` | Draws the rain and snow as one object, moved entirely by the graphics card. A small picture of the roofs, seen from above, stops the rain indoors |
+| `src/world/Atmosphere.ts` | Turns all of this into light, fog and sky |
+
+The first two are plain arithmetic, so they are tested without a picture. The hour and the weather are saved with the game.
+
+**One light does two jobs.** Lights that cast shadows are the most expensive kind, so the same light is the sun by day and the moon by night. It fades out before it changes over.
+
+**Night has to look dark without being hard to see in.** People more than about five metres away get a thin edge of moonlight (`MoonEdgePlugin`), and moonlight is never lost altogether, even in rain. `npm run test:e2e -- weather` takes pictures of a patrol 16 metres away at the darkest hour and fails if it does not stand out, or if its front cannot be told from its back.
+
+To look at any hour, open the game with `?debug` at the end of its address and type this in the browser's console: `Object.assign(game.world.atmosphere.weather.sky, { hour: 23, weather: 'clear', left: 300 })`.
 
 ### Building has rules, and a picture of the rules
 
@@ -153,7 +172,9 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again |
-| Brightness, fog and light in each area | `MOODS` in `src/world/Atmosphere.ts` |
+| Light, fog and sky at each hour, and how long a day lasts | `src/world/DayNight.ts` |
+| Which weather comes, how often, and how thick it is | `src/world/Weather.ts` |
+| Light in the tunnels and the Sanctuary | `DEEP` in `src/world/Atmosphere.ts` |
 
 **A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
 

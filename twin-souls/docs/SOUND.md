@@ -34,6 +34,17 @@ These are design choices, not findings.
 | The mountain | A Dorian, about 56 beats a minute. Voices, flute, harp | Wind, a far-off stream, a distant chime |
 | Fights | A piece for each chapter, in the same mode as the rest of it | The same sounds, at half their level |
 
+## What the weather and the night do
+
+In the open air, the weather changes the background sounds. It never changes the music, and it is not heard in the tunnels or the Sanctuary.
+
+- **Rain** adds its own layer of soft pink-type noise, and quietens fires and birds.
+- **Snow and mist** make everything slightly quieter. **Wind** in the weather raises wind and leaves a little.
+- **Night** replaces birdsong with a rare, low owl. Harrowmere has neither until Chapter One ends, because the story depends on that silence.
+- There is no thunder, so that nothing is sudden.
+
+`weathered()` in `src/audio/Soundscape.ts` holds these rules. "Nature sounds" in Settings turns all of it down together.
+
 ## Adding a chapter's music
 
 1. Copy `src/audio/scores/chapterTwo.ts` to a new file and write the tunes. `'G4 3 D4 3'` is one bar: the note G for three eighths, then D for three. Each bar must add up to six.

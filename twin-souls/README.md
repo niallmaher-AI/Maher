@@ -23,8 +23,8 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 101 fast tests of the rules, the timing, building, the collision and the story data |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm test` | Runs 143 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` `-- mountain` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -158,6 +158,12 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 | **Gamepad and touch** | Not supported |
 
 The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
+
+## Day, night and weather
+
+![Dawn, day, sunset, night, rain and snow](docs/images/day-night-weather.jpg)
+
+A day in the game lasts about 25 minutes: dawn, day, sunset and a moonlit night. Harrowmere has clear, cloudy, misty and rainy spells, and the mountain has snow. They change how the world looks and sounds, and nothing else. The hour and the weather are saved with the game. Older saves start in the late afternoon.
 
 ## Known limitations
 

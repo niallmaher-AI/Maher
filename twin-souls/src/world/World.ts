@@ -7,6 +7,7 @@ import { buildFinds } from './Finds';
 import { buildMountain, type MountainParts } from './Mountain';
 import { keepInPass, MOUNTAIN_EDGE, mountainHeight } from './MountainShape';
 import { ALL_BUILDINGS, VILLAGE_RADIUS } from '../data/village';
+import { CAIRNHOLD_ROOFS } from './CairnholdShape';
 import type { Roof } from './Precipitation';
 import { GROUND_SIZE } from './Shaders';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
@@ -68,7 +69,7 @@ export class World {
   /** Tells the rain and snow where the roofs are: those of the village that still have a roof, and those Kael has built. */
   shelter(built: Roof[]): void {
     const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
-    const old = mountain ? [] : ALL_BUILDINGS.filter((h) => h.damage < 0.6).map((h): Roof => ({ x: h.x, z: h.z, w: h.width / 2 + 0.2, d: h.depth / 2 + 0.2, turn: h.faces * Math.PI / 180, top: (h.wall ?? 2.9) + 1.2 }));
+    const old = mountain ? CAIRNHOLD_ROOFS : ALL_BUILDINGS.filter((h) => h.damage < 0.6).map((h): Roof => ({ x: h.x, z: h.z, w: h.width / 2 + 0.2, d: h.depth / 2 + 0.2, turn: h.faces * Math.PI / 180, top: (h.wall ?? 2.9) + 1.2 }));
     this.atmosphere.falling.setRoofs([...old, ...built], { minX: (mountain ? 1000 : 0) - half, minZ: (mountain ? 20 : 0) - half, size: GROUND_SIZE }, mountain ? 30 : 0);
   }
 

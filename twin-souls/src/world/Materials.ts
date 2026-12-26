@@ -45,7 +45,7 @@ export class Materials {
     m.albedoTexture = colour; m.bumpTexture = DEPTH[key] ? this.deeper(normal, DEPTH[key]!) : normal;
     m.metallicTexture = detail; m.metallic = 1; m.useAmbientOcclusionFromMetallicTextureRed = m.useRoughnessFromMetallicTextureGreen = m.useMetallnessFromMetallicTextureBlue = true; m.useRoughnessFromMetallicTextureAlpha = false;
     if (key === 'snow') { m.albedoTexture = null; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.9; } // Only the bumps of the mud, under plain white.
-    if (WEATHERED.has(key)) new WeatherPlugin(m);
+    if (WEATHERED.has(key)) new WeatherPlugin(m, key !== 'flagstone'); // Paved ways are swept and trodden, so they stay easy to see.
     if (key === 'gold') m.albedoColor = new Color3(1, 0.62, 0.2);
     if (key === 'paper') m.albedoColor = new Color3(0.85, 0.72, 0.5);
     if (key === 'black') m.albedoColor = new Color3(0.01, 0.01, 0.012);
