@@ -36,7 +36,7 @@ const list: ItemDef[] = [
   { id: 'tools', name: 'Basic Tools', kind: 'tool', description: 'A hatchet, a pry bar, a hammer, a whetstone and a handful of nails.' },
 
   // --- Building materials (see data/buildables.ts) --------------------------
-  { id: 'timber', name: 'Timber', kind: 'material', description: 'Sound wood, from felled trees and what the fire left behind. Used for building ({build}).' },
+  { id: 'timber', name: 'Timber', kind: 'material', description: 'Sound wood, sawn and split by somebody with better plans for it. Used for building ({build}).' },
   { id: 'stone', name: 'Stone', kind: 'material', description: 'Squared blocks from fallen walls. Used for building ({build}).' },
 
   // --- The Twin Souls -----------------------------------------------------

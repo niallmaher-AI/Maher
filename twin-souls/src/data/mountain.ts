@@ -25,7 +25,8 @@ export const MOUNTAIN_PLACES: MountainPlace[] = [
 
 export const MOUNTAIN_QUEST: QuestStep[] = [
   { id: 'm_climb', done: 'm_ravine', objective: 'Follow the lights up the King\'s road', target: [1001, 50, -2], xp: 10 },
-  { id: 'm_bridge', done: 'm_crossed', objective: 'The bridge is down. Gather timber, then build a way across the ravine ({build})', target: [1001, 50, 12], xp: 30 },
+  { id: 'm_gather', done: 'm_timber', objective: 'The bridge is down. Gather 12 timber from the heaps on this side ({interact})', target: [1001, 50, -8], xp: 10 },
+  { id: 'm_bridge', done: 'm_crossed', objective: 'Stand at the edge of the ravine and build a bridge across it ({build})', target: [1001, 50, 12], xp: 20 },
   { id: 'm_gate', done: 'm_challenged', objective: 'Follow the lights to the fortress gate', target: [1001, 54, 58], xp: 10 },
   { id: 'm_name', done: 'm_admitted', objective: 'Give the sentry your name', target: [1004.6, 54, 59.2], xp: 20 },
   { id: 'm_yard', done: 'm_arrived', objective: 'Go in through the gate', target: [1001, 54, 74], xp: 0 },

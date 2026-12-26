@@ -23,7 +23,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 99 fast tests of the rules, the timing, building, the collision and the story data |
+| `npm test` | Runs 101 fast tests of the rules, the timing, building, the collision and the story data |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and once through the first part of Chapter Two. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing` or `-- mountain` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
@@ -59,10 +59,14 @@ The first fight begins with three practice rings. **Story**, **Normal** and **Ha
 
 ## Building
 
-1. **Gather.** Walk up to a heap of timber or stone near a ruined house, or to any tree in or near the village, and press E. A tree takes three blows.
+Building begins in Chapter Two, at the ravine on the mountain. Chapter One has no gathering and no building. If you built something in Harrowmere with an earlier version, it still stands and your materials are still in your bag, but nothing can be added or taken down there.
+
+1. **Gather.** Walk up to a heap of timber or stone and press E.
 2. **Press B.** Choose a piece with 1 to 9. A see-through copy shows where it will go: gold means it fits, red means it does not, and the reason is shown.
 3. **Look where you want it and click,** or press E. T or the mouse wheel turns it.
 4. **Press 0 to take pieces down.** All the materials come back.
+
+Kael gives advice at each of these steps the first time.
 
 Pieces snap to a grid of 2 metre squares and can be up to four storeys high. Upper floors and roofs need walls beneath them. Prices and gathering amounts are in `src/data/buildables.ts`.
 
@@ -80,11 +84,11 @@ Pieces also stand on sloping ground. A stone footing fills the gap beneath, up t
 
 ![Bridges, ramps and a ladder over a ravine dug for testing](docs/images/crossing.jpg)
 
-The ravine in the picture exists only in the test. Harrowmere has no drops. Chapter Two has a real one.
+The ravine in the picture was dug by a test. The real one is in Chapter Two.
 
 Some spots refuse building on purpose: hidden stairs, things you can use, and the paths people walk, so that the story can always be finished.
 
-![A house built in Harrowmere](docs/images/building.jpg)
+![A house built by a test](docs/images/building.jpg)
 
 ## What happens in the chapter
 
@@ -133,7 +137,7 @@ The part ends in the yard behind the gate. The fortress, the general, his offer 
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
 - Five side stories, eight hidden places, four patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
-- Building: twelve kinds of piece, including bridges, ramps and ladders, made from timber and stone gathered in the village, kept in the saved game.
+- Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, in Chapter Two only, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, sound, mouse and graphics.
 
 ## What is a placeholder or unfinished

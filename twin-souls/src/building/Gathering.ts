@@ -40,10 +40,10 @@ export class Gathering {
 
   private get done(): string[] { return this.game.state.data.gathered; }
 
-  /** Makes trees and heaps match the saved game. */
+  /** Makes trees and heaps match the saved game. Where nothing can be built, no heaps are shown, but trees that were felled stay down. */
   restore(): void {
     this.cutting = null; const done = new Set(this.done);
-    for (const p of this.piles) p.mesh.setEnabled(!done.has(p.id));
+    for (const p of this.piles) p.mesh.setEnabled(this.game.canBuild && !done.has(p.id));
     for (const t of this.game.world.vegetation.trees) this.game.world.vegetation.setFelled(t, done.has(t.id));
   }
   /** Is there a heap here that has not been picked up? */
@@ -51,7 +51,7 @@ export class Gathering {
 
   /** The nearest thing to gather, in the same form as the story's own prompts. */
   nearest(): { prompt: string; use: () => void } | null {
-    const g = this.game, p = g.player; if (g.clock.now < this.rest) return null;
+    const g = this.game, p = g.player; if (!g.canBuild || g.clock.now < this.rest) return null;
     let best = 1.9, found: { prompt: string; use: () => void } | null = null;
     for (const q of this.piles) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && Math.abs(p.y - q.y) < 1 && q.mesh.isEnabled(false)) { best = d; found = { prompt: `Gather ${q.material}`, use: () => this.pickUp(q) }; } }
     for (const t of g.world.vegetation.trees) { if (Math.abs(t.x - p.x) > 2 || Math.abs(t.z - p.z) > 2 || INTERACTIONS.some((i) => Math.hypot(i.at[0] - t.x, i.at[2] - t.z) < 0.6)) continue; /* The hollow tree is a hiding place, not timber. */ const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < best && Math.abs(g.world.collision.terrain(t.x, t.z) - p.y) < 1.5 && !g.world.vegetation.isFelled(t)) { best = d; found = { prompt: 'Cut the tree', use: () => this.chop(t) }; } }
@@ -70,6 +70,6 @@ export class Gathering {
   private finish(id: string, material: MaterialId, amount: number): void {
     const g = this.game, first = !g.inventory.has('timber') && !g.inventory.has('stone') && !g.state.data.built.length;
     this.done.push(id); g.consequences.apply([{ give: material, count: amount }]); g.audio.play('pickup'); g.saveSoon();
-    if (first) g.hud.think('Enough of this is sound to use again. I could build something ({build}).');
+    if (first) g.hud.think('Sound enough to use again. A few more armfuls and I could build something.');
   }
 }

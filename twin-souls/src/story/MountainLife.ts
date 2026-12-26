@@ -1,6 +1,7 @@
 /** What moves on the mountain besides the people: the marching lights, the wind over the gorge, and getting Kael out if he falls in. */
 import type { InstancedMesh } from '@babylonjs/core';
 import { Color3 } from '@babylonjs/core';
+import { PIECES } from '../data/buildables';
 import type { Game } from '../game/Game';
 import type { LightSource } from '../world/Atmosphere';
 import { GATE, PASS, RAVINE, roadHeight, roadX } from '../world/MountainShape';
@@ -29,8 +30,18 @@ export class MountainLife {
     }
     // Whoever still has the gorge to cross finds the bridge ready to choose when they start building.
     if (!this.game.state.has('m_crossed')) { this.game.build.page = 1; this.game.build.tool = 'bridge'; }
+    else if (!this.game.state.has('m_timber')) this.game.state.set('m_timber'); // Saved before gathering was a step of its own
     const z = this.game.player.z;
     this.bank = z > (RAVINE.south + RAVINE.north) / 2 ? 'north' : 'south'; this.lead = z + 24 + RANKS * SPACING * 0.5; this.windTold = 0; this.gustIn = 12;
+  }
+
+  /** This is where the player first meets building, so the first bridge comes with a word of advice at each step. */
+  private teach(): void {
+    const g = this.game, s = g.state; if (s.has('m_crossed') || !s.has('m_ravine')) return;
+    const say = (flag: string, text: string) => { if (!s.has(flag)) { s.set(flag); g.hud.think(text); } }, decks = g.build.plan.pieces.filter((p) => p.kind === 'bridge').length, needed = PIECES.bridge.cost.timber! * (RAVINE.north - RAVINE.south) / 2;
+    if (!s.has('m_timber') && g.inventory.count('timber') + decks * PIECES.bridge.cost.timber! >= needed) { s.set('m_timber'); g.hud.think('Twelve. That is a bridge, if I am careful. I should go to the edge and start building ({build}).'); }
+    if (g.build.active) say('taught_open', 'Look where the piece should go. Gold means that it will hold, and red means that it will not. Click, or press {interact}, to place it.');
+    if (decks > 0) say('taught_piece', 'Each deck hangs from the one before it. Four will reach. I can stand on what I have built and carry on.');
   }
 
   /** The wind in the gorge is too strong to dash through. Otherwise the leap would make the bridge pointless. */
@@ -47,8 +58,9 @@ export class MountainLife {
     const tail = this.lead - RANKS * SPACING, gap = tail - p.z;
     this.lead += dt * (gap < 6 ? 8.5 : gap < 16 ? 4 : 0.7);
 
+    this.teach();
     if (g.input.wasPressed('dash') && this.dashBlocked && g.clock.now > this.windTold) { this.windTold = g.clock.now + 12; g.hud.think('The wind coming up out of that gorge takes the dash from under me. I need something to walk on.'); }
-    if (p.grounded && p.y > RAVINE.bank - 1) { if (p.z <= RAVINE.south) this.bank = 'south'; else if (p.z >= RAVINE.north) { this.bank = 'north'; if (!g.state.has('m_crossed')) { g.state.set('m_crossed'); g.hud.think('It held. I have slept under worse roofs than that bridge.'); g.save(); } } }
+    if (p.grounded && p.y > RAVINE.bank - 1) { if (p.z <= RAVINE.south) this.bank = 'south'; else if (p.z >= RAVINE.north) { this.bank = 'north'; if (!g.state.has('m_crossed')) { if (!g.state.has('m_timber')) g.state.set('m_timber'); g.state.set('m_crossed'); g.hud.think('It held. And whatever I build I can take down again ({build}, then 0) and carry away with me.'); g.save(); } } }
     if (p.y < RAVINE.bank - 7 && p.z > RAVINE.south - 3 && p.z < RAVINE.north + 3) this.climbOut();
     if ((this.gustIn -= dt) < 0) { this.gustIn = 18 + Math.random() * 26; g.audio.play('whisper'); }
   }

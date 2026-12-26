@@ -69,3 +69,14 @@ describe('the nameless dead of the pass', () => {
   it('a sensible player with good timing nearly always wins, but not unhurt', () => { const r = many('good', true); expect(r.filter((x) => x.won).length).toBeGreaterThan(190); expect(r.reduce((n, x) => n + x.lost, 0) / 200).toBeGreaterThan(15); });
   it('a player who never presses in time can still win', () => { expect(many('ordinary', true).filter((x) => x.won).length).toBeGreaterThan(150); });
 });
+
+describe('building starts in Chapter Two', () => {
+  it('teaches gathering first, then the bridge', () => {
+    const steps = MOUNTAIN_QUEST.map((q) => q.id); expect(steps.indexOf('m_gather')).toBe(steps.indexOf('m_bridge') - 1);
+    expect(MOUNTAIN_QUEST.find((q) => q.id === 'm_bridge')!.objective).toContain('{build}');
+  });
+  it('keeps houses and materials in a Chapter One save from an earlier version', () => {
+    const old = newGame(); old.built = [['floor', 1, 1, 0, 0]] as typeof old.built; old.gathered = ['timber:smithy']; old.inventory.timber = 9; const read = parseSave(JSON.stringify(old))!;
+    expect([read.chapter, read.built.length, read.gathered.length, read.inventory.timber]).toEqual([1, 1, 1, 9]);
+  });
+});

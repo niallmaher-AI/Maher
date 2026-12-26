@@ -331,7 +331,7 @@ function builderHands() {
  */
 async function crossing() {
   const run = 'crossing', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1)); await ev(builderHands);
+  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1)); await ev(builderHands); await ev(() => game.useAsBuildingSite());
   const spot = await ev(() => {
     const c = game.world.collision, b = game.build; let at = null;
     for (let r = 14; r < 64 && !at; r += 2) for (let a = 0; a < 6.28 && !at; a += 0.1) { const x = Math.round(Math.cos(a) * r / 2) * 2, z = Math.round(Math.sin(a) * r / 2) * 2, area = { minX: x - 6, maxX: x + 6, minZ: z - 9, maxZ: z + 9, bottom: 0, top: 6 }; if (!b.site.blocked(area) && !b.site.reserved(area)) at = [x, z]; }
@@ -395,6 +395,11 @@ async function building() {
   const run = 'building', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot, page } = g;
   await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(builderHands);
+  // Building belongs to Chapter Two, so Chapter One must offer neither heaps, nor trees to cut, nor the building bar.
+  const none = await ev(async () => { const G = game.gathering, key = [...document.querySelectorAll('.keys span')].find((e) => e.innerText.includes('Build')), out = { heaps: G.piles.filter((p) => p.mesh.isEnabled(false)).length, key: !!key && getComputedStyle(key).display !== 'none' }; const t = game.world.vegetation.trees[0]; game.player.place(t.x + 1.4, 0, t.z, 0); out.offer = G.nearest(); game.player.place(0, 0, -30, 0); await D.press('KeyB'); out.bar = game.build.active; return out; });
+  check(run, 'chapter one', 'Chapter One offers no gathering and no building', !none.heaps && !none.key && !none.offer && !none.bar, JSON.stringify(none));
+  // The rest of this run uses the village as a flat, wooded building site.
+  await ev(() => game.useAsBuildingSite());
   const gather = await ev(async () => {
     const G = game.gathering, inv = game.inventory, r = [], p = game.player, near = (list) => [...list].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), prompt = () => document.querySelector('.prompt.on')?.innerText ?? '';
     for (const m of ['timber', 'stone']) { const q = near(G.piles.filter((x) => x.material === m))[0]; r.push(await go(q.x, 0, q.z, 1.2)); await D.advance(0.1); r.push(prompt().includes(`Gather ${m}`) ? 'ok' : prompt()); await D.press('KeyE'); r.push(inv.count(m) === 5 && !q.mesh.isEnabled(false) ? 'ok' : `${m} ${inv.count(m)}`); }
@@ -453,8 +458,8 @@ async function building() {
   await ev(async () => { await D.press('KeyB'); await D.press('KeyM'); }); await shot('map'); await ev(() => D.press('KeyM'));
   const was = await ev(async () => { await D.advance(4); return { built: game.build.plan.store(), felled: window.felled, timber: game.inventory.count('timber'), saved: JSON.parse(localStorage.getItem('twin-souls.save.v1')).built.length }; });
   await g.context.close(); g = await open(run, profile);
-  const now = await g.ev(async (id) => { await click('Continue'); await D.advance(0.5); const v = game.world.vegetation, out = { built: game.build.plan.store(), boxes: game.build.own.size, tree: v.isFelled(v.trees.find((t) => t.id === id)), timber: game.inventory.count('timber'), pile: game.gathering.piles.filter((p) => !p.mesh.isEnabled(false)).length }; return out; }, was.felled); await g.shot('loaded');
-  check(run, 'save', 'What was built and gathered survives restarting the browser', was.saved === was.built.length && JSON.stringify(now.built) === JSON.stringify(was.built) && now.boxes > 20 && now.tree && now.timber === was.timber && now.pile === 2, `${now.built.length} pieces, ${now.timber} timber`);
+  const now = await g.ev(async (id) => { await click('Continue'); await D.advance(0.5); const v = game.world.vegetation, heaps = game.gathering.piles.filter((p) => p.mesh.isEnabled(false)).length; await D.press('KeyB'); const quiet = !game.build.active && !heaps; game.useAsBuildingSite(); const out = { quiet, built: game.build.plan.store(), boxes: game.build.own.size, tree: v.isFelled(v.trees.find((t) => t.id === id)), timber: game.inventory.count('timber'), pile: game.gathering.piles.filter((p) => !p.mesh.isEnabled(false)).length }; return out; }, was.felled); await g.shot('loaded');
+  check(run, 'save', 'Houses and materials in a Chapter One save survive, although nothing more can be built there', now.quiet && was.saved === was.built.length && JSON.stringify(now.built) === JSON.stringify(was.built) && now.boxes > 20 && now.tree && now.timber === was.timber && now.pile === 2, `${now.built.length} pieces, ${now.timber} timber`);
   const fresh = await g.ev(async () => { await D.press('Escape'); await click('Return to main menu'); await click('New Game'); await click('Start again'); await click('Normal'); await D.advance(0.5); const v = game.world.vegetation; return { pieces: game.build.plan.pieces.length, boxes: game.build.own.size, felled: v.trees.filter((t) => v.isFelled(t)).length, chunks: game.build.chunks.size }; });
   check(run, 'new', 'A new game starts with nothing built', Object.values(fresh).every((x) => x === 0), JSON.stringify(fresh));
   // A full village: the most pieces allowed, to see that building stays quick.
@@ -476,7 +481,7 @@ async function mountain() {
 
   await ev(builderHands);
   const edge = await ev(async () => { const r = [await act('milestone'), await go(1001, 50, -1, 1)]; await D.advance(0.3); return { r, flag: game.state.has('m_ravine'), objective: document.querySelector('.hud').innerText.match(/The bridge is down[^\n]*/)?.[0] }; }); await shot('ravine');
-  check(run, 'road', 'Kael walks up the pass to the ravine', edge.r[0] === 'ok' && edge.r[1] === 'arrived' && edge.flag && /\(B\)/.test(edge.objective), JSON.stringify(edge));
+  check(run, 'road', 'Kael walks up the pass to the ravine', edge.r[0] === 'ok' && edge.r[1] === 'arrived' && edge.flag && /Gather 12 timber/.test(edge.objective), JSON.stringify(edge));
   const gap = await ev(async () => {
     const p = game.player, out = {}; const leap = async (dash) => { p.place(1001, 50, -3, 0); game.camera.yaw = 0; D.key('keydown', 'KeyW'); D.key('keydown', 'ShiftLeft'); for (let i = 0, up = false; i < 240; i++) { await D.advance(1 / 60, 1 / 60); if (p.grounded && p.z > 1.2 && !up) { up = true; D.key('keydown', 'Space'); } if (dash && !p.grounded && p.z > 3) D.tap('KeyQ'); if (p.z > 10 || (i > 60 && p.grounded && p.z < 0)) break; } for (const k of ['KeyW', 'ShiftLeft', 'Space']) D.key('keyup', k); await D.advance(0.5); return [p.z, p.y, game.stats.health]; };
     out.jump = await leap(false); out.dash = await leap(true); out.crossed = game.state.has('m_crossed'); return out;
@@ -484,11 +489,11 @@ async function mountain() {
   check(run, 'gap', 'The ravine cannot be jumped or dashed, and a fall puts Kael back on his own side', !gap.crossed && gap.jump[0] < 2 && gap.dash[0] < 2 && gap.jump[1] > 49.5 && gap.jump[2] > 100, JSON.stringify(gap));
 
   const timber = await ev(async () => {
-    const r = [], p = game.player; for (let n = 0; n < 7 && game.inventory.count('timber') < 20; n++) { const q = game.gathering.piles.filter((x) => x.material === 'timber' && x.x > 900 && x.z < 2 && x.mesh.isEnabled(false)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; const w = await go(q.x, q.y, q.z, 1.2); await D.advance(0.7); await D.press('KeyE'); r.push(w); } return { r, n: game.inventory.count('timber') };
+    const r = [], p = game.player; for (let n = 0; n < 7 && game.inventory.count('timber') < 20; n++) { const q = game.gathering.piles.filter((x) => x.material === 'timber' && x.x > 900 && x.z < 2 && x.mesh.isEnabled(false)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; const w = await go(q.x, q.y, q.z, 1.2); await D.advance(0.7); await D.press('KeyE'); r.push(w); } await D.advance(0.3); return { r, n: game.inventory.count('timber'), told: /build a bridge across it \(B\)/.test(document.querySelector('.hud').innerText) && game.state.has('m_timber') }; 
   });
   const bridge = await ev(async () => { const p = game.player, list = [], first = [game.build.page, game.build.tool]; for (let i = 0; i < 4; i++) list.push(await put('bridge', 1001, 3 + i * 2, 0, 0, [1001, i ? 50.12 : 50, 0.4 + (i ? i * 2 - 0.4 : 0)], 50)); await D.press('KeyB'); const drawn = game.scene.meshes.some((m) => m.name.startsWith('built:') && m.isEnabled() && m.getAbsolutePosition && m.getBoundingInfo().boundingBox.centerWorld.x > 900); p.place(1001, 50, -4, 0); game.camera.yaw = 0.35; game.camera.pitch = 0.3; await D.advance(1); return { list, first, drawn, left: game.inventory.count('timber') }; }); await shot('bridge');
   const over = await ev(async () => { const w = await go(1001, 50, 14, 0.8); await D.advance(0.2); return { w, flag: game.state.has('m_crossed'), y: game.player.y }; });
-  check(run, 'bridge', 'Timber from the pass builds a bridge that carries Kael over', timber.n >= 20 && all(bridge.list) && bridge.drawn && bridge.first[0] === 1 && over.w === 'arrived' && over.flag, JSON.stringify({ timber, bridge, over }));
+  check(run, 'bridge', 'Timber from the pass builds a bridge that carries Kael over, with advice on the way', timber.n >= 20 && timber.told && await ev(() => ['taught_open', 'taught_piece'].every((f) => game.state.has(f))) && all(bridge.list) && bridge.drawn && bridge.first[0] === 1 && over.w === 'arrived' && over.flag, JSON.stringify({ timber, bridge, over }));
 
   const fight = await ev(async () => { const p = game.player; for (let i = 0; i < 30 && game.state.mode === 'explore'; i++) { const a = game.story.patrols.find((q) => q.def.id === 'pass_nameless').actors[0]; await D.walk(a.x, a.y, a.z, 1.2); } const out = { mode: game.state.mode }; for (let i = 0; i < 60 && !document.querySelector('.combat.on button, .combat button'); i++) await D.advance(0.1); await D.advance(1.5); out.at = D.pos(); out.enemies = game.stage.current?.enemies.map((e) => e.name); return out; }); await shot('fight');
   const won = await ev(async () => { const r = await settle('plain'); await D.advance(0.5); return { r, beat: game.state.has('beat_pass_nameless'), health: game.stats.health, mode: game.state.mode }; });

@@ -113,6 +113,11 @@ export class Game {
   }
 
   get chapter(): Chapter { return this.state.data.chapter; }
+  /** Gathering and building belong to Chapter Two. Houses in older Chapter One saves still stand, but nothing can be added or taken down there. */
+  get canBuild(): boolean { return this.chapter === 2 || this.buildAnywhere; }
+  private buildAnywhere = false;
+  /** Only for the automated tests: they use Harrowmere as a flat building site. Nothing in the game calls this. */
+  useAsBuildingSite(): void { this.buildAnywhere = true; this.gathering.restore(); }
 
   /** Who needs to hear about what. Keeping this in one place makes the flow of the game easy to follow. */
   private connect(): void {

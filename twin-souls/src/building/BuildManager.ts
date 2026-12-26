@@ -80,6 +80,7 @@ export class BuildManager {
   /** Called every frame while exploring. */
   update(): void {
     const { input } = this.game;
+    if (!this.game.canBuild) { this.close(); return; }
     if (input.wasPressed('build')) this.toggle();
     if (!this.active) return;
     if (!this.allowed) { this.close(); return; }
