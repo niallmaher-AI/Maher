@@ -42,5 +42,5 @@ export const MAIN_QUEST: QuestStep[] = [
   { id: 'shadow', done: 'trial_shadow', objective: 'Trial of Shadow: enter the southern chamber', target: [20, -20, 20], xp: 0 },
   { id: 'unity', done: 'trial_unity', objective: 'Trial of Unity: face the Guardian in the eastern chamber', target: [50, -20, 42], xp: 0 },
   { id: 'return', done: 'chapter_complete', objective: 'Take the light at the altar back to the surface', target: [20, -20, 42], xp: 0 },
-  { id: 'free', done: 'never', objective: 'The first chapter is complete. Harrowmere is yours to explore', xp: 0 },
+  { id: 'free', done: 'never', objective: 'The lights have gone up into the mountains. Follow the King\'s road north when you are ready', target: [15, 0, 49], xp: 0 },
 ];

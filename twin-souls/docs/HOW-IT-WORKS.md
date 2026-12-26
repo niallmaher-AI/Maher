@@ -23,7 +23,7 @@ twin-souls/
 │   ├── story/       flags, consequences, conversations, quests, the trial
 │   ├── building/    placing pieces, the rules for them, and gathering materials
 │   ├── world/       terrain, buildings, tunnels, light, collision
-│   ├── audio/       sound effects and music
+│   ├── audio/       sound effects, music and background sounds
 │   └── ui/          everything drawn over the 3D picture
 ├── tests/unit/      fast tests of the rules
 ├── tests/e2e/       a robot player that finishes the chapter in a real browser
@@ -147,7 +147,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where people walk, what they say in passing, animals, distant sounds | `src/data/life.ts` |
 | What can be built, its price, and what trees and heaps give | `src/data/buildables.ts` |
 | Where building is allowed, and which spots stay clear | `src/data/buildAreas.ts` |
-| The tunes and their speed | `src/audio/Music.ts` |
+| The tunes, their speed and the background sounds of each chapter | `src/audio/scores/` (see [SOUND.md](SOUND.md)) |
 | Objectives | `src/data/quests.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |

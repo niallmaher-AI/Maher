@@ -4,6 +4,7 @@ import { Color3 } from '@babylonjs/core';
 import { PIECES } from '../data/buildables';
 import type { Game } from '../game/Game';
 import type { LightSource } from '../world/Atmosphere';
+import { CAIRNHOLD, twinsJoined } from '../world/CairnholdShape';
 import { GATE, PASS, RAVINE, roadHeight, roadX } from '../world/MountainShape';
 
 const RANKS = 14, SPACING = 1.9;
@@ -18,6 +19,7 @@ export class MountainLife {
   private bank: 'south' | 'north' = 'south';
   private windTold = 0;
   private gustIn = 12;
+  private look = 0;
   constructor(private readonly game: Game) {}
   private get here(): boolean { return this.game.chapter === 2; }
 
@@ -33,6 +35,13 @@ export class MountainLife {
     else if (!this.game.state.has('m_timber')) this.game.state.set('m_timber'); // Saved before gathering was a step of its own
     const z = this.game.player.z;
     this.bank = z > (RAVINE.south + RAVINE.north) / 2 ? 'north' : 'south'; this.lead = z + 24 + RANKS * SPACING * 0.5; this.windTold = 0; this.gustIn = 12;
+  }
+
+  /** Notices when the bridge between the hall towers is whole, and lets the two watchmen meet once Kael is up there with them. */
+  private watchTowers(): void {
+    const g = this.game, s = g.state, p = g.player, top = CAIRNHOLD.westTwin.top; if (s.has('towers_met') || p.z < CAIRNHOLD.southWall.minZ) return;
+    if (!s.has('towers_bridged')) { if (g.build.active || !twinsJoined((x, z, y) => g.world.collision.groundAt(x, z, y))) return; s.set('towers_bridged'); }
+    if (!g.build.active && p.grounded && p.y > top - 0.5 && p.z > CAIRNHOLD.westTwin.minZ && p.x > CAIRNHOLD.westTwin.minX && p.x < CAIRNHOLD.eastTwin.maxX && s.mode === 'explore') g.story.run('towers_meet');
   }
 
   /** This is where the player first meets building, so the first bridge comes with a word of advice at each step. */
@@ -59,6 +68,7 @@ export class MountainLife {
     this.lead += dt * (gap < 6 ? 8.5 : gap < 16 ? 4 : 0.7);
 
     this.teach();
+    if ((this.look -= dt) < 0) { this.look = 0.5; this.watchTowers(); }
     if (g.input.wasPressed('dash') && this.dashBlocked && g.clock.now > this.windTold) { this.windTold = g.clock.now + 12; g.hud.think('The wind coming up out of that gorge takes the dash from under me. I need something to walk on.'); }
     if (p.grounded && p.y > RAVINE.bank - 1) { if (p.z <= RAVINE.south) this.bank = 'south'; else if (p.z >= RAVINE.north) { this.bank = 'north'; if (!g.state.has('m_crossed')) { if (!g.state.has('m_timber')) g.state.set('m_timber'); g.state.set('m_crossed'); g.hud.think('It held. And whatever I build I can take down again ({build}, then 0) and carry away with me.'); g.save(); } } }
     if (p.y < RAVINE.bank - 7 && p.z > RAVINE.south - 3 && p.z < RAVINE.north + 3) this.climbOut();

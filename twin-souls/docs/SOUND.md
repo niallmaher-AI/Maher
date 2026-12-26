@@ -1,0 +1,42 @@
+# Music and background sound
+
+Each chapter has its own original medieval-style music and its own background sounds, written to be calm. Everything is generated in code. There are no recordings and nothing is downloaded.
+
+**This is not a treatment, and the game does not claim that its sound helps ADHD.** The evidence below guided the design. Nobody has tested this music with players.
+
+## What the evidence says (checked 26 December 2026)
+
+| Finding | Source | What the game does with it |
+|---|---|---|
+| White and pink noise gave a small benefit on attention tasks for people with ADHD (g = 0.25, 13 studies, 335 people). People without ADHD did slightly worse with it (g = -0.21). No study of brown noise was found. | [Nigg and others, 2024](https://ohsu.elsevierpure.com/en/publications/systematic-review-and-meta-analysis-do-white-noise-or-pink-noise-) | Wind, leaves and water are soft, pink-type noise. They have their own volume, down to silent, because the same sound can help one player and hinder another. |
+| Most of 20 studies suggest that listening to music can help people with ADHD, and one found calm music the most effective. The studies are small and varied, and responses differ from person to person. | [Review in Behavioral Sciences, 2025](https://mdpi.com/2076-328X/15/1/65) | The music is calm, and it can be switched off on its own. |
+| Natural sounds are linked with lower stress. In one analysis, water did best for mood and health, and birdsong for stress. The estimates are wide. | [Buxton and others, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8040792) | Running water in the Sanctuary, the tunnels and on the mountain. Birds in Harrowmere, but only after Chapter One ends, because the story depends on their absence. |
+| Music helped only slightly, and not significantly, with recovery from stress in healthy adults (g = 0.15). No tempo was shown to be better than another. | [Adiasto and others, 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9205498) | The slow tempo is a choice of style. It is not a proven setting. |
+
+## The rules the music follows
+
+These are design choices, not findings.
+
+- Music for exploring stays at or below 70 beats a minute and has no drum. A fight has a steady, soft pulse.
+- Every note swells or is plucked softly. High, sharp tones are filtered out.
+- Tunes are short, repeat in a predictable order and stay in the middle of the range. Verses without a tune leave room for the background sounds.
+- Places change by fading. Each piece remembers where it had got to.
+
+`tests/unit/music.test.ts` checks the tempo, the drum, the range, and that no two chapters share a tune.
+
+## What plays where
+
+| Place | Music | Background |
+|---|---|---|
+| Harrowmere | G Mixolydian, about 65 beats a minute. Harp, wooden flute, humming voices | Wind, leaves, fires. Birds after the chapter ends |
+| Tunnels | Slow harp and voices on D | Dripping water, a low hum |
+| Sanctuary | Voices and a small bell on G | Running water, drips, a low hum |
+| The mountain | A Dorian, about 56 beats a minute. Voices, flute, harp | Wind, a far-off stream, a distant chime |
+| Fights | A piece for each chapter, in the same mode as the rest of it | The same sounds, at half their level |
+
+## Adding a chapter's music
+
+1. Copy `src/audio/scores/chapterTwo.ts` to a new file and write the tunes. `'G4 3 D4 3'` is one bar: the note G for three eighths, then D for three. Each bar must add up to six.
+2. Mix the background sounds in `scenes`. The number is how loud each one is.
+3. Add the chapter to `SCORES` in `src/audio/scores/index.ts`. Until then, a new chapter borrows the music of the last one.
+4. If the chapter has a new kind of place, add its name to `Place` in `types.ts` and choose it where `Game.ts` calls `setPlace`.

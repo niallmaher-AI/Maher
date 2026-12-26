@@ -8,7 +8,7 @@ describe('the people\'s model files', () => {
   it('are packed small, and unpack into whole, upright people', async () => {
     await MeshoptDecoder.ready; let size = 0;
     for (const name of MODEL_FILES) {
-      const path = `public/assets/people/${name}.glb`, file = readFileSync(path); size += statSync(path).size;
+      const path = `public/assets/people/${name}.glb`, file = readFileSync(path); size = Math.max(size, statSync(path).size);
       const model = read(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer); let low = 9, high = -9;
       expect(model.joints.length).toBe(27);
       for (const p of model.pieces) {
@@ -19,6 +19,6 @@ describe('the people\'s model files', () => {
       }
       expect(low, name).toBeGreaterThan(-0.15); expect(low, name).toBeLessThan(0.1); expect(high, name).toBeGreaterThan(1.1); expect(high, name).toBeLessThan(2.4);
     }
-    expect(size).toBeLessThan(12e6);
+    expect(size, 'Run node tools/art/squeeze.mjs').toBeLessThan(1.1e6);
   });
 });

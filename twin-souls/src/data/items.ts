@@ -1,6 +1,6 @@
 /** Every item in the game. To add an item, add one entry here: no other code needs to change. */
 
-export type EquipSlot = 'mainHand' | 'offHand' | 'armour' | 'cloak' | 'trinket';
+export type EquipSlot = 'mainHand' | 'offHand' | 'armour' | 'cloak' | 'trinket' | 'solaraFitting';
 
 export interface ItemDef {
   id: string;
@@ -62,6 +62,14 @@ const list: ItemDef[] = [
     description: 'Given to sergeants who had earned it. Brannoc says he is not sure that he had. Adds 3 attack.' },
   { id: 'white_cloak', name: 'Scout\'s White Cloak', kind: 'armour', slots: ['cloak'], armour: 1, maxHealth: 16,
     description: 'White wool over goatskin, made for lying still in snow. It has been brushed. Adds 16 maximum health.' },
+  { id: 'garrison_mail', name: 'Garrison Mail', kind: 'armour', slots: ['armour'], armour: 5,
+    description: 'Riveted mail from the armoury of Cairnhold, oiled this week by somebody who has been dead for a generation.' },
+  { id: 'thrale_plate', name: 'Thrale\'s Old Plate', kind: 'armour', slots: ['armour'], armour: 8, maxHealth: 10,
+    description: 'A general\'s armour, without a general\'s star. He left it where only the wind would see it. Adds 10 maximum health.' },
+  { id: 'dawnglass_pommel', name: 'Dawnglass Pommel', kind: 'treasure', slots: ['solaraFitting'], attack: 2, maxEnergy: 10,
+    description: 'A drop of glass with a sunrise in it. It fits the end of Solara\'s hilt as if it had been made for her. Adds 2 attack and 10 maximum Spirit Energy.' },
+  { id: 'roll_ring', name: 'Roll-Keeper\'s Ring', kind: 'treasure', slots: ['trinket'], maxHealth: 14, maxEnergy: 12,
+    description: 'Plain gold, worn thin. Inside it is the word HERE. Adds 14 maximum health and 12 maximum Spirit Energy.' },
   { id: 'smith_key', name: 'Iron Key', kind: 'tool', description: 'It was hanging from Bramble\'s collar, and has been chewed. It fits a strongbox.' },
   { id: 'token_bobbin', name: 'Lace Bobbin', kind: 'keepsake', description: 'Bone, scratched with the letters E.M. Somebody would know whose it was.' },
   { id: 'token_whistle', name: 'Bone Whistle', kind: 'keepsake', description: 'A shepherd\'s whistle with one note left. Somebody would know whose it was.' },
@@ -82,6 +90,9 @@ const list: ItemDef[] = [
     body: 'ALDRIC, first keeper. Heard nothing.\nSUNNIVA. Heard nothing.\nPERRIN. Heard knocking, three and a pause. Did not answer.\nODA. Heard knocking. Did not answer.\nTHE BROTHERS LISK. Heard it say please. Did not answer.\n\nThe last line is in fresher ink.\n\nALDOUS. It has stopped knocking. I do not think that is because it has given up. I think somebody has answered.' },
   { id: 'scout_report', name: 'The Scout\'s Last Report', kind: 'document', description: 'Folded small, and addressed to the outer gate.',
     body: 'To Sgt Kerrow, outer gate.\n\nDay nine. From up here I can see the King\'s men at the foot of the pass. They have not brought bread. They have brought masons.\n\nI would come down and say so, but they took my ladder first, and I have not the legs for the drop any more.\n\nPlease do not put me down as absent. I can see the gate from here. I can hear you calling it every night. I do answer.\n\nWick' },
+  { id: 'ledger_page', name: 'A Page from a Ledger', kind: 'document', description: 'Torn out neatly, along a ruler.',
+    body: 'CAIRNHOLD. WINTER ISSUE.\n\nThe flour, oats and salt meat for this garrison are stopped at the foot of the pass, and the carts turned back. Thirty days\' stores already delivered are to be drawn off by night.\n\nThe Quartermaster is not to be told. He is a careful man, and while he believes that he has miscounted, he will ration, and they will be quiet.\n\nBy command.\n\nThe seal is red, and it is the King\'s.' },
+  { id: 'ansel_letter', name: 'A Sealed Letter', kind: 'keepsake', description: 'Addressed in large, careful letters to "Mam". The seal is a thumbprint in candle wax, and has never been broken.' },
   { id: 'dispatch', name: 'King\'s Dispatch', kind: 'document', description: 'Sealed with black wax.',
     body: 'Captain,\n\nThe dead beneath the hill answer to whoever holds the blades. His Majesty has heard them answering already. He says they use his childhood name.\n\nDig faster. Do not let the men listen at the ground.' },
 ];

@@ -2,10 +2,9 @@
  * Plays the whole prototype in a real browser, twice, and reports on the acceptance tests in the brief.
  * One run saves Corin, frees everyone and explores. The other cuts Corin down and has to find the altar stair.
  * A third run gathers materials and builds a house. A fourth crosses a ravine and climbs a ledge.
- * A fifth plays the first part of Chapter Two.
- * A sixth tries the fighting, comfort and backup features.
- * A seventh plays with a pretend game controller.
- * Name a run (saved, defeated, side, features, pad, building, crossing or mountain) to do only that one.
+ * A fifth climbs the pass in Chapter Two, and a sixth plays the fortress.
+ * Others try the fighting, comfort and backup features, and a pretend game controller.
+ * Name a run (saved, defeated, side, features, pad, building, crossing, mountain or fortress) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -58,6 +57,8 @@ async function open(run, profile) {
     /** Finishes a fight, accepting another attempt if Kael falls. */
     window.settle = async (policy) => { let last, falls = 0; for (let i = 0; i < 400; i++) { if (game.state.mode === 'combat') last = await D.fight(P[policy]); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } if (game.state.mode === 'explore') break; if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.1); } return { ...last, falls }; };
     window.act = async (id, answers) => { const i = D.find(id); const w = await go(...i.at, (i.radius ?? 2) * 0.58); return w === 'arrived' ? D.use(id, answers) : `${id}: ${w}`; };
+    /** Holds W in one direction until `done` says so: up a ladder, over a bridge. */
+    window.climb = async (x, y, z, yaw, done) => { const p = game.player; p.place(x, y, z, yaw); game.camera.yaw = yaw; D.key('keydown', 'KeyW'); for (let i = 0; i < 420 && !done(p); i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); await D.advance(0.2); return done(p); };
     window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; let w; for (let i = 0; i < 4; i++) { w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (q.actor.distanceTo(game.player.x, game.player.z) < 1.9) break; } /* People move about. */ if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
     window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
   });
@@ -133,9 +134,9 @@ async function saved() {
   // Every sound, as a small speaker would play it (nothing below 250 Hz), must be loud enough to hear and must not distort.
   const loud = await ev(async () => {
     const Live = window.AudioContext, list = [];
-    for (const name of ['wind', 'step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'tick', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
+    for (const name of ['step', 'swing', 'hit', 'block', 'hurt', 'light', 'heal', 'shadow', 'shatter', 'stone', 'pickup', 'click', 'page', 'level', 'jump', 'encounter', 'good', 'perfect', 'parry', 'tick', 'crow', 'bark', 'growl', 'cluck', 'bleat', 'bell', 'horn', 'knock', 'bird', 'whisper', 'wings']) {
       const line = new OfflineAudioContext(1, 48000 * 1.5, 48000); window.AudioContext = function () { return line; };
-      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.start(); if (name !== 'wind') { audio.wind.gain.value = 0; audio.play(name); }
+      const audio = new game.audio.constructor(); audio.volume = 0.7; audio.musicOn = false; audio.natureVolume = 0; audio.start(); audio.play(name);
       const raw = await line.startRendering(), q = new OfflineAudioContext(1, raw.length, 48000), s = q.createBufferSource(), a = q.createBiquadFilter(), b = q.createBiquadFilter();
       s.buffer = raw; a.type = b.type = 'highpass'; a.frequency.value = b.frequency.value = 250; s.connect(a).connect(b).connect(q.destination); s.start(); const d = (await q.startRendering()).getChannelData(0);
       let best = 0; for (let i = 0; i + 2400 < d.length; i += 2400) { let sum = 0; for (let k = 0; k < 2400; k++) sum += d[i + k] ** 2; best = Math.max(best, sum / 2400); }
@@ -144,21 +145,22 @@ async function saved() {
     window.AudioContext = Live; return list;
   });
   check(run, 'sound', 'Every sound can be heard on small speakers', loud.every((l) => l.level > -33 && l.peak < 1), loud.map((l) => `${l.name} ${l.level} dB`).join(', '));
-  // Render 20 seconds of each piece to memory and measure it. Then use the real switches in Settings.
+  // Render 20 seconds of the music and of the background sounds of each place to memory, and measure them. Then use the real switches in Settings.
   const music = await ev(async () => {
     const Live = window.AudioContext, out = {};
-    for (const mood of ['village', 'under', 'combat', 'off']) {
+    for (const [name, chapter, place, fighting] of [['village', 1, 'surface', false], ['tunnels', 1, 'tunnels', false], ['sanctuary', 1, 'sanctuary', false], ['fight1', 1, 'surface', true], ['mountain', 2, 'mountain', false], ['fight2', 2, 'mountain', true], ['off', 1, 'surface', false]]) for (const part of ['music', 'nature']) {
       const line = new OfflineAudioContext(1, 32000 * 20, 32000); window.AudioContext = function () { return line; };
-      const a = new game.audio.constructor(); a.volume = 0; a.musicOn = mood !== 'off'; a.start(); a.music.setMood(mood === 'off' ? 'village' : mood); a.music.tick(20);
-      const d = (await line.startRendering()).getChannelData(0); let sum = 0, peak = 0; for (const x of d) { sum += x * x; peak = Math.max(peak, Math.abs(x)); } out[mood] = { level: Math.round(10 * Math.log10(sum / d.length + 1e-12)), peak: +peak.toFixed(2) };
+      const a = new game.audio.constructor(); a.volume = 0; a.musicOn = part === 'music' && name !== 'off'; a.natureVolume = part === 'nature' && name !== 'off' ? 0.5 : 0; a.start(); a.setPlace(chapter, place, fighting); a.music.tick(20); a.nature.tick(20);
+      const d = (await line.startRendering()).getChannelData(0).subarray(32000 * 4); let sum = 0, peak = 0; for (const x of d) { sum += x * x; peak = Math.max(peak, Math.abs(x)); } (out[name] ??= {})[part] = { level: Math.round(10 * Math.log10(sum / d.length + 1e-12)), peak: +peak.toFixed(2) };
     }
     window.AudioContext = Live; return out;
   });
   await ev(() => click('Settings')); await shot('settings');
   const row = (name) => g.page.locator('.menu label', { hasText: name }).locator('input').first();
-  await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5');
+  await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); await row('Nature sounds volume').fill('0.3'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.natureVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5'); await row('Nature sounds volume').fill('0.5');
   await ev(() => click('Back'));
-  check(run, 'music', 'Music plays in each place, and can be switched off or turned down on its own', ['village', 'under', 'combat'].every((m) => music[m].level > -36 && music[m].level < -14 && music[m].peak < 0.95) && music.off.level < -90 && quiet.join() === 'false,0.2,0.7' && loudAgain, JSON.stringify(music));
+  const { off, ...places } = music;
+  check(run, 'music', 'Every place has its own music and background sounds, and each can be turned down on its own', Object.values(places).every((p) => p.music.level > -36 && p.music.level < -14 && p.music.peak < 0.95 && p.nature.level > -46 && p.nature.level < -20 && p.nature.peak < 0.95) && off.music.level < -90 && off.nature.level < -90 && quiet.join() === 'false,0.2,0.3,0.7' && loudAgain, JSON.stringify(music));
   await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
@@ -595,7 +597,7 @@ async function mountain() {
   const run = 'mountain', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
   // A finished Chapter One is put in its place, so that carrying Kael over can be tested as well.
   const old = await ev(() => { game.startNew(); Object.assign(game.state.data.flags, { chapter_complete: true, corin_saved: true, trial_light: true }); game.state.data.stats.level = 6; game.state.data.gold = 77; game.inventory.add('shepherd_cloak', 1); game.state.data.built = [['floor', 1, 1, 0, 0]]; game.save(); game.toMenu(); return localStorage.getItem('twin-souls.save.v1'); });
-  const menu = await ev(async () => { const r = [await click('Chapter Two')]; r.push([...document.querySelectorAll('.menu.on button')].map((b) => b.innerText).join(' / ')); return r; }); await shot('menu');
+  const menu = await ev(async () => { const r = [await click('Start at Chapter Two')]; r.push([...document.querySelectorAll('.menu.on button')].map((b) => b.innerText).join(' / ')); return r; }); await shot('menu');
   const start = await ev(async () => { const r = [await click('Start with a ready-made Kael'), await click('Normal')]; await D.advance(1); return { r, mode: game.state.mode, chapter: game.chapter, level: game.stats.level, skills: game.state.data.skills.length, x: game.player.x }; }); await shot('start');
   check(run, 'start', 'Chapter Two starts from the menu with a ready-made Kael', menu[0] === 'ok' && all(start.r) && start.mode === 'explore' && start.chapter === 2 && start.level === 4 && start.skills === 4 && start.x > 900, JSON.stringify({ menu, start }));
 
@@ -620,11 +622,13 @@ async function mountain() {
   check(run, 'fight', 'The two nameless dead fight in the open, and can be beaten', fight.mode === 'combat' && won.beat && won.mode === 'explore', JSON.stringify({ fight, won }));
 
   const ledge = await ev(async () => {
-    const p = game.player, out = {}; game.inventory.add('timber', Math.max(0, 4 - game.inventory.count('timber'))); out.list = [await put('ladder', 988, 31, 0, 3, [991, 50, 31], 50), await put('ladder', 988, 31, 1, 3, [991, 50, 31], 50)]; await D.press('KeyB');
+    const p = game.player, out = {}; game.inventory.add('timber', Math.max(0, 4 - game.inventory.count('timber'))); out.broken = await act('scout_ladder'); out.hint = document.querySelector('.thought').textContent; out.list = [await put('ladder', 988, 31, 0, 3, [991, 50, 31], 50), await put('ladder', 988, 31, 1, 3, [991, 50, 31], 50)]; await D.press('KeyB');
     p.place(990.5, 50, 31, -Math.PI / 2); game.camera.yaw = -Math.PI / 2; D.key('keydown', 'KeyW'); for (let i = 0; i < 260 && !(p.y > 54.9 && p.x < 987); i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); await D.advance(0.3); out.y = p.y; return out;
   }); await shot('ledge');
   const cloak = await ev(async () => { const r = await act('scout_camp'); await D.advance(0.3); const i = game.inventory, out = { r, has: i.has('white_cloak') && i.has('scout_report'), before: game.stats.maxHealth }; out.gone = !game.world.mountain.cloak.isEnabled(); i.equip('white_cloak'); await D.advance(0.2); out.after = game.stats.maxHealth; game.player.place(985, 55, 31, -2.2); game.camera.yaw = 0.9; game.camera.pitch = 0.25; await D.advance(0.8); return out; }); await shot('white-cloak');
-  check(run, 'ledge', 'Two ladders reach the scout, and his white cloak can be worn', all(ledge.list) && Math.abs(ledge.y - 55) < 0.3 && cloak.r === 'ok' && cloak.has && cloak.gone && cloak.after > cloak.before, JSON.stringify({ ledge, cloak }));
+  const sheer = await ev(async () => { const c = game.world.collision, p = game.player, out = []; const jump = async (x, z, yaw) => { p.place(x, 50, z, yaw); game.camera.yaw = yaw; D.key('keydown', 'KeyW'); let top = 0; for (let i = 0; i < 90; i++) { if (i % 15 === 0) D.tap('Space', ' '); await D.advance(1 / 30); if (p.grounded) top = Math.max(top, p.y); } D.key('keyup', 'KeyW'); out.push(Math.round(top * 10) / 10); }; for (const z of [25, 26.5, 28, 36, 37.5, 39]) await jump(990, z, -Math.PI / 2); p.place(985, 55, 31, -2.2); return out; });
+  check(run, 'sheer', 'The rock beside the ledge cannot be climbed by jumping, and does not pretend otherwise', sheer.every((y) => y < 53), JSON.stringify(sheer));
+  check(run, 'ledge', 'The broken ladder says what is needed. Two ladders reach the scout, and his white cloak can be worn', ledge.broken === 'ok' && /two ladders/.test(ledge.hint) && all(ledge.list) && Math.abs(ledge.y - 55) < 0.3 && cloak.r === 'ok' && cloak.has && cloak.gone && cloak.after > cloak.before, JSON.stringify({ ledge, cloak }));
 
   const gate = await ev(async () => { game.player.place(996, 50, 38, 0); const w = await D.walk(1001, 54, 58, 0.8); const out = { w, mode: game.state.mode }; await D.advance(1); return out; }); await shot('kerrow');
   const talk = await ev(async () => { await D.talk(['Ninth', 'Why?', 'Here', "scout's report", 'would not speak', 'What are the lights', 'May I come in']); await D.advance(0.3); const f = game.state.data.flags; return { named: f.m_named, told: f.roll_told, wick: f.scout_named, in: f.m_admitted, mode: game.state.mode }; });
@@ -633,9 +637,8 @@ async function mountain() {
   check(run, 'kerrow', 'Sergeant Kerrow takes his name, hears of her scout, and opens the gate', gate.mode === 'dialogue' && talk.named === 'ninth' && talk.told && talk.wick && await ev(() => game.state.has('m_admitted')), JSON.stringify({ gate, talk }));
 
   const boots = await ev(async () => { await D.advance(4); return act('boot_mat'); });
-  const end = await ev(async () => { const w = await D.walk(1001, 54, 74, 0.8); for (let i = 0; i < 60 && !document.querySelector('.menu.on.ending'); i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.2); } return { w, text: document.querySelector('.menu.on.ending')?.innerText.replace(/\n+/g, ' | ') }; }); await shot('part-end');
-  const after = await ev(async () => { const r = [await click('Keep exploring')]; await D.advance(0.5); return [...r, game.state.mode, await act('inner_door')]; });
-  check(run, 'yard', 'The gate opens, and the part ends in the yard', boots === 'ok' && /To be continued/.test(end.text) && after[0] === 'ok' && after[1] === 'explore' && after[2] === 'ok', JSON.stringify({ boots, end, after }));
+  const end = await ev(async () => { const w = await D.walk(1001, 54, 74, 0.8); if (game.state.mode === 'dialogue') await D.talk(); await D.advance(4); return { w, arrived: game.state.has('m_arrived'), ward: await go(1001, 54, 92, 0.8), quest: document.querySelector('.objective').innerText }; }); await shot('ward');
+  check(run, 'yard', 'The gate opens, and the inner door after it', boots === 'ok' && end.arrived && end.ward === 'arrived' && /Quartermaster/.test(end.quest), JSON.stringify({ boots, end }));
   await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
 
   const saved2 = await ev(async () => { game.save(); return { gold: game.state.data.gold, built: game.state.data.built.length, one: localStorage.getItem('twin-souls.save.v1') }; });
@@ -648,7 +651,63 @@ async function mountain() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated, side, features, pad, building, crossing, mountain };
+/** Cairnhold itself: its people, their stories, the climbs, the gear, and the roll. It begins in the yard, with the ravine already crossed. */
+async function fortress() {
+  const run = 'fortress', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  await ev(async () => { game.startChapterTwo(false); for (const f of ['m_ravine', 'm_timber', 'm_crossed', 'm_challenged', 'm_named', 'm_admitted', 'm_arrived', 'seen_m_yard', 'taught_open', 'taught_piece']) game.state.set(f); game.player.place(1001, 54, 75, 0); game.world.sync(true); game.inventory.addGold(40); await D.advance(1); }); await ev(builderHands);
+  const pell = await ev(async () => { const r = [await go(1001, 54, 93, 0.8)], gold = game.inventory.gold, wood = game.inventory.count('timber'); r.push(await go(1012.8, 54, 91.5, 0.3)); await D.advance(0.3); await D.press('KeyE'); await D.talk(['go up and look', 'what you sell', 'Five timber', 'That is all', 'people talk', 'the General', 'keep my money', 'counting', 'Nothing today']); await D.advance(0.3); const f = game.state.data.flags; return { r, met: f.m_pell_met, asked: f.pell_asked, rumour: f.rumour_high, spent: gold - game.inventory.gold, wood: game.inventory.count('timber') - wood }; }); await shot('pell');
+  check(run, 'trade', 'Quartermaster Pell gives the errand, and sells timber and a rumour for gold', pell.met && pell.asked && pell.rumour && pell.spent === 18 && pell.wood === 5, JSON.stringify(pell));
+  const poor = await ev(async () => { const gold = game.state.data.gold; game.state.data.gold = 3; const ok = game.consequences.allowed([{ gold: 4 }]); game.state.data.gold = gold; return ok; });
+  check(run, 'purse', 'Nothing can be bought without the gold for it', poor === false);
+
+  const letter = await ev(async () => { const r = [await act('ansel_letter'), await meet('ansel', ['Have you family', 'Take out his letter', 'Break the seal', 'Not now'])]; await D.advance(0.3); return { r, end: game.state.data.flags.ansel_settled, gone: !game.inventory.has('ansel_letter') }; });
+  check(run, 'letter', 'Ansel gets his letter, and the choice is remembered', all(letter.r) && letter.end === 'read' && letter.gone && await ev(() => game.state.data.decisions.some((d) => d.id === 'ansel_letter')), JSON.stringify(letter));
+
+  await ev(async () => { game.inventory.add('timber', 80); await D.advance(0.1); });
+  const loft = await ev(async () => {
+    const out = {}; out.list = [await put('ladder', 1014, 119, 0, 1, [1011, 54, 119], 54)]; await D.press('KeyB'); out.up = await climb(1012.2, 54, 119, Math.PI / 2, (p) => p.y > 56.4 && p.x > 1015); out.page = await act('ledger_page'); game.player.place(1009, 54, 119, 0); await D.advance(0.3);
+    out.pell = await (async () => { await go(1012.8, 54, 91.5, 0.3); await D.advance(0.3); await D.press('KeyE'); await D.talk(['page from his ledger', 'Give him the page', 'Nothing today']); await D.advance(0.3); return game.state.data.flags.pell_settled; })(); return out;
+  });
+  check(run, 'page', 'One ladder reaches the loft of the granary, and Pell can be shown the page', all(loft.list) && loft.up && loft.page === 'ok' && loft.pell === 'shown', JSON.stringify(loft));
+
+  const wall = await ev(async () => { const r = [await go(981.5, 54, 88.5, 0.6), await go(981.5, 59, 101.5, 0.6), await go(978, 59, 104, 0.6)], stand = await act('mail_stand'); game.inventory.equip('garrison_mail'); await D.advance(0.3); return { r, stand, armour: game.stats.armour, model: game.kael.look.model }; }); await shot('west-wall');
+  check(run, 'mail', 'The stair leads up to the west wall, where the garrison mail stands. Kael can be seen wearing it', wall.r.every((x) => x === 'arrived') && wall.stand === 'ok' && wall.model === 'kaelMail', JSON.stringify(wall));
+  const fight = await ev(async () => { const w = await D.walk(980, 59, 128, 0.8), out = { w, mode: game.state.mode }; for (let i = 0; i < 60 && !document.querySelector('.combat button'); i++) await D.advance(0.1); await D.advance(1.5); out.at = D.pos(); return out; }); await shot('bastion');
+  const won = await ev(async () => { const r = await settle('plain'); await D.advance(0.5); const stair = await act('broken_stair'); return { r, stair, found: game.state.has('m_watch_found'), health: game.stats.health }; });
+  check(run, 'bastion', 'Two nameless dead are waiting on the bastion, well out in the open, and the watch is gone', fight.mode === 'combat' && fight.at[2] > 124 && won.found && won.stair === 'ok', JSON.stringify({ fight, won }));
+
+  const twins = await ev(async () => {
+    const out = {}; out.list = [await put('ladder', 988, 131, 0, 1, [985, 59, 131], 59), await put('ladder', 988, 131, 1, 1, [985, 59, 131], 59)]; await D.press('KeyB'); out.up = await climb(986.4, 59, 131, Math.PI / 2, (p) => p.y > 63.9 && p.x > 989); out.jem = await meet('jem', ['called across']); out.early = game.state.has('towers_bridged');
+    for (let i = 0; i < 4; i++) out.list.push(await put('bridge', 997 + i * 2, 131, 0, 1, [994.6 + (i ? i * 2 - 0.4 : 0), i ? 64.12 : 64, 131], 64)); await D.press('KeyB'); out.ring = await act('roll_ring'); return out;
+  }); await shot('twins');
+  const meeting = await ev(async () => { for (let i = 0; i < 40 && game.state.mode === 'explore' && !game.state.has('towers_met'); i++) await D.advance(0.1); const out = { mode: game.state.mode }; await D.advance(1.5); return out; }); await shot('towers-meet');
+  const met = await ev(async () => { for (let i = 0; i < 30 && !game.state.has('towers_met'); i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.2); } await D.advance(2); const at = (id) => game.story.people.find((p) => p.id === id).actor; return { met: game.state.has('towers_met'), gap: at('jem').distanceTo(at('piers').x, at('piers').z), piers: await meet('piers') }; });
+  check(run, 'towers', 'Two ladders and four decks join the towers. The watchmen meet, and the ring is found on the way', all(twins.list) && twins.up && twins.jem === 'ok' && !twins.early && twins.ring === 'ok' && meeting.mode === 'dialogue' && met.met && met.gap < 3 && met.piers === 'ok', JSON.stringify({ twins, meeting, met }));
+
+  const east = await ev(async () => {
+    const out = { list: [] }, p = game.player; p.place(1024, 59, 95, 0); await D.advance(0.3); out.list.push(await put('ramp', 1025, 105, 0, 0, [1025, 59, 102.4], 59)); for (let i = 0; i < 2; i++) out.list.push(await put('bridge', 1025, 107 + i * 2, 0, 0, [1025, 60 + 0.1, 105.6 + i * 2], 60)); await D.press('KeyB');
+    p.place(1025, 59, 102, 0); out.walk = await climb(1025, 59, 102, 0, (q) => q.z > 111.4); out.y = p.y; out.glass = await act('dawnglass'); game.inventory.equip('dawnglass_pommel'); await D.advance(0.3); out.hilt = game.state.data.equipment.solaraFitting; out.lit = game.scene.meshes.some((m) => m.name === 'dawnglass'); return out;
+  }); await shot('east-tower');
+  check(run, 'east', 'A ramp and two decks reach the east tower. The dawnglass fits Solara\'s hilt and can be seen there', all(east.list) && east.walk && Math.abs(east.y - 60) < 0.2 && east.glass === 'ok' && east.hilt === 'dawnglass_pommel' && east.lit, JSON.stringify(east));
+  const high = await ev(async () => {
+    const out = { list: [] }, p = game.player; for (let i = 0; i < 2; i++) out.list.push(await put('bridge', 1025, 119 + i * 2, 0, 0, [1025, 60 + (i ? 0.12 : 0), 116.4 + i * 2], 60)); await D.press('KeyB'); out.over = await climb(1025, 60, 116.6, 0, (q) => q.z > 122.8);
+    for (let i = 0; i < 4; i++) out.list.push(await put('ladder', 1025, 126, i, 0, [1025, 60, 122.9], 60)); await D.press('KeyB'); out.up = await climb(1025, 60, 124.2, 0, (q) => q.y > 69.9 && q.z > 127); out.plate = await act('old_plate'); game.inventory.equip('thrale_plate'); await D.advance(0.3); out.model = game.kael.look.model; out.armour = game.stats.armour; p.place(1024.4, 70, 128, 3.6); game.camera.yaw = 0.5; game.camera.pitch = 0.1; await D.advance(1); return out;
+  }); await shot('high-tower');
+  check(run, 'high', 'The longest climb ends at the general\'s old plate, which Kael can be seen wearing', all(high.list) && high.over && high.up && high.plate === 'ok' && high.model === 'kaelPlate', JSON.stringify(high));
+
+  const roll = await ev(async () => { game.player.place(1001, 54, 98, 0); await D.advance(1); game.story.refresh(); const out = { kerrow: await meet('kerrow', ['took off their helmets']) }; await D.advance(0.3); out.told = game.state.has('m_reported'); out.sit = await (async () => { await go(1001, 54, 111, 0.8); game.player.place(1001, 54, 110.2, Math.PI); await D.advance(0.2); await D.press('KeyE'); await D.advance(2); return game.state.mode; })(); return out; }); await shot('roll');
+  const end = await ev(async () => { for (let i = 0; i < 80 && !document.querySelector('.menu.on.ending'); i++) { if (document.querySelector('.dialogue.on button')) await D.talk(); await D.advance(0.2); } return document.querySelector('.menu.on.ending')?.innerText.replace(/\n+/g, ' | '); }); await shot('part-end');
+  check(run, 'roll', 'The roll is called at the fire, the dead below answer, and the part ends', roll.kerrow === 'ok' && roll.told && roll.sit === 'dialogue' && /To be continued/.test(end) && /4 of 5/.test(end), JSON.stringify({ roll, end }));
+  const after = await ev(async () => { const r = await click('Keep exploring'); await D.advance(0.5); game.save(); return [r, game.state.mode, game.state.data.built.length]; });
+  await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
+  await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+  const again = await ev(async () => { [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue Chapter Two'))?.click(); await D.advance(1); const at = (id) => game.story.people.find((p) => p.id === id).actor; return { built: game.build.plan.pieces.length, model: game.kael.look.model, kerrow: at('kerrow').z > 100, piers: at('piers').x < 1000 }; });
+  check(run, 'save', 'Everything built, worn and settled is the same after closing the page', after[0] === 'ok' && after[1] === 'explore' && again.built === after[2] && again.built === 16 && again.model === 'kaelPlate' && again.kerrow && again.piers, JSON.stringify({ after, again }));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated, side, features, pad, building, crossing, mountain, fortress };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();

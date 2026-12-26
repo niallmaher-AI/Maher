@@ -4,13 +4,14 @@ import { PIECES } from '../data/buildables';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { GATE, halfWidth, LEDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
+import { CAIRNHOLD } from '../world/CairnholdShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
 type Level = 'surface' | 'under' | 'mountain';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
-  surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 4.5, x: 1001, z: -4, name: 'Cairn Pass' },
+  surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
 };
 const CELL = 8;
 /** The same yellow star as on the compass: where the story goes next. */
@@ -97,6 +98,6 @@ export class MapUI {
     c.strokeStyle = '#3a2a1c'; c.lineWidth = 3; for (const s of [-1, 1]) { c.beginPath(); line((z) => s * halfWidth(z)); c.stroke(); }
     this.drawBuilt(c, X, Y, scale);
     c.fillStyle = '#9a8a6a'; c.lineWidth = 2; const box = (x0: number, x1: number, z0: number, z1: number) => { c.fillRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); c.strokeRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); };
-    box(LEDGE.minX, LEDGE.maxX, LEDGE.minZ, LEDGE.maxZ); c.fillStyle = '#7d6a4d'; box(990, GATE.x - 2, GATE.z - 1.5, GATE.z + 1.5); box(GATE.x + 2, 1012, GATE.z - 1.5, GATE.z + 1.5); box(990, 1012, 81.7, 84.7);
+    box(LEDGE.minX, LEDGE.maxX, LEDGE.minZ, LEDGE.maxZ); c.fillStyle = '#7d6a4d'; box(990, GATE.x - 2, GATE.z - 1.5, GATE.z + 1.5); box(GATE.x + 2, 1012, GATE.z - 1.5, GATE.z + 1.5); for (const p of Object.values(CAIRNHOLD)) box(p.minX, p.maxX, p.minZ, p.maxZ); box(978, 1022, 136, 140);
   }
 }
