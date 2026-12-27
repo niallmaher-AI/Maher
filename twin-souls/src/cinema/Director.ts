@@ -56,7 +56,7 @@ export class Director {
   /** Is the camera in the director's hands? */
   get filming(): boolean { return !!this.now?.take || !!this.opening; }
   /** Whoever the scene's own list says is speaking, for those whose names the game does not know. */
-  speaker(who: string | undefined): Actor | null { const id = who && this.now?.plan.cast?.[who]; return id ? this.person(id) : null; }
+  speaker(who: string | undefined): Actor | null { const now = this.now; if (!who || !now) return null; const id = now.plan.cast?.[who]; return id ? this.person(id) : this.game.story.people.find((p) => p.name === who)?.actor ?? null; }
   /** `guard#1` is the second of those whom the story calls `guard`. */
   private person(id: string): Actor | null { const [name, n = '0'] = id.split('#'); return this.game.story.people.filter((p) => p.id === name)[Number(n)]?.actor ?? null; }
 
@@ -131,7 +131,7 @@ export class Director {
     return { x: head.x, y: a.y, z: head.z, yaw: a.yaw, height: model.height, eyes: head.y };
   }
   /** Whoever Kael is with. */
-  private other(): Actor | null { const { plan } = this.now!, id = plan.cast && Object.values(plan.cast)[0]; return this.game.facing ?? (id ? this.person(id) : null); }
+  private other(): Actor | null { const { plan } = this.now!, id = plan.with ?? (plan.cast && Object.values(plan.cast)[0]); return this.game.facing ?? (id ? this.person(id) : null); }
   /** The side of the line between Kael and somebody that the story's own picture was taken from. */
   private sideOf(a: Actor): number { const p = this.game.player, f = this.game.camera.framed; if (!f) return 1; const fx = a.x - p.x, fz = a.z - p.z; return (f.position.x - p.x) * fz - (f.position.z - p.z) * fx >= 0 ? 1 : -1; }
   private others(...not: Who[]): Point[] { const { story, player } = this.game, all = story.people.filter((q) => !not.includes(q.actor) && q.actor.distanceTo(player.x, player.z) < 14).map((q) => q.actor as Point); if (story.ally && !not.includes(story.ally)) all.push(story.ally); if (!not.includes('kael')) all.push(player); return all; }
@@ -165,6 +165,6 @@ export class Director {
   private light(take: Take, v: View): void {
     const { atmosphere } = this.game.world, who = take.who; if (!who || !take.lit) { if (this.lamp) this.lamp.enabled = false; return; }
     this.lamp ??= atmosphere.addLight(0, 0, 0, new Color3(), 0, 6, false); const l = this.lamp, dx = v.look.x - v.eye.x, dz = v.look.z - v.eye.z, d = Math.hypot(dx, dz) || 1;
-    l.enabled = true; l.x = v.eye.x + dz / d * 0.9; l.y = v.eye.y + 0.7; l.z = v.eye.z - dx / d * 0.9; l.range = 4 + d; l.intensity = 3.6 * d * (1 - Math.min(1, atmosphere.sunshine * 1.4)); l.colour.set(...FACE_LIGHT[this.now?.plan.mood ?? 'candle']);
+    l.enabled = true; l.x = v.eye.x + dz / d * 0.9; l.y = v.eye.y + 0.7; l.z = v.eye.z - dx / d * 0.9; l.range = 4 + d; l.intensity = 2.8 * d * (1 - Math.min(1, atmosphere.sunshine * 1.4)); l.colour.set(...FACE_LIGHT[this.now?.plan.mood ?? 'candle']);
   }
 }

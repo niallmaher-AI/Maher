@@ -1,5 +1,5 @@
 /**
- * Music for the great moments of the story, whichever chapter they are in. Because the same six pieces come back from the
+ * Music for the great moments of the story, whichever chapter they are in. Because the same five pieces come back from the
  * first chapter to the last, the player learns what they mean. The scenes are chosen in data/scenes.ts.
  *
  * They are slower than anything else in the game and leave a great deal of space, because people are speaking.
