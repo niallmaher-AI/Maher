@@ -161,7 +161,8 @@ export class Finale {
     const column: Actor[] = []; let walking = true, leader!: Actor;
     /** They come out of the gate, go by and are lost in the snow, and then come out of the gate again. */
     const step = () => { for (const a of column) { a.model.speed = 1.5; let z = a.z - 1.5 / 30; if (z < 22) z += 44; a.place(a.x, y(z), z, Math.PI); } };
-    const walk = async () => { while (walking) { let before = g.clock.now; await g.clock.tween(1, () => { const dt = g.clock.now - before; before = g.clock.now; for (let i = 0; i < Math.round(dt * 30); i++) step(); }); } };
+    let owed = 0; // Parts of a step, so that they march at the same pace on every screen.
+    const walk = async () => { while (walking) { let before = g.clock.now; await g.clock.tween(1, () => { owed += (g.clock.now - before) * 30; before = g.clock.now; for (; owed >= 1; owed--) step(); }); } };
     await g.fade(async () => {
       this.dismiss('extra'); this.dismiss('thrale'); for (const id of MARCHERS) this.dismiss(id);
       for (let i = 0; i < 11; i++) for (const s of [-1, 1]) column.push(this.extra('garrison', 1001 + s * 0.8, y(24 + i * 4), 24 + i * 4 + (s > 0 ? 0.5 : 0), Math.PI));

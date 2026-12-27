@@ -6,6 +6,14 @@ import { newGame, type Chapter, type SaveData } from './GameState';
 /** One place for each chapter, so that starting one can never overwrite another. */
 const KEYS: Record<Chapter, string> = { 1: 'twin-souls.save.v1', 2: 'twin-souls.chapter-two.v1', 3: 'twin-souls.chapter-three.v1', 4: 'twin-souls.chapter-four.v1', 5: 'twin-souls.chapter-five.v1', 6: 'twin-souls.chapter-six.v1', 7: 'twin-souls.chapter-seven.v1', 8: 'twin-souls.chapter-eight.v1', 9: 'twin-souls.chapter-nine.v1', 10: 'twin-souls.chapter-ten.v1' };
 
+/**
+ * Beside each saved chapter lie two older copies of it, for when the newest is damaged or was made in a bad place. They move
+ * down one step every few minutes, so the oldest is always from a while ago, and never from the moment before.
+ */
+const RECENT = '.recent', OLDER = '.older';
+/** How long a step is, in milliseconds. */
+export const OLDER_BY = 3 * 60 * 1000;
+
 /** Marks a file as one of ours. */
 const BACKUP_MARK = 'the-twin-souls';
 
@@ -26,16 +34,27 @@ export class SaveManager {
   save(data: SaveData): boolean {
     if (!this.store) return false;
     try {
-      data.savedAt = Date.now();
-      this.store.setItem(KEYS[data.chapter], JSON.stringify(data));
+      data.savedAt = Date.now(); const text = JSON.stringify(data);
+      // A save that could not be opened again must never take the place of one that can.
+      if (!parseSave(text)) return false;
+      this.keepOlder(data.chapter);
+      try { this.store.setItem(KEYS[data.chapter], text); } catch { this.forgetOlder(data.chapter); this.store.setItem(KEYS[data.chapter], text); } // No room for all three
       return true;
     } catch { return false; }
   }
 
-  load(chapter: Chapter): SaveData | null {
-    const raw = this.store?.getItem(KEYS[chapter]), data = raw ? parseSave(raw) : null;
+  load(chapter: Chapter): SaveData | null { return this.read(chapter, '') ?? this.read(chapter, RECENT) ?? this.read(chapter, OLDER); }
+  /** The oldest copy of a chapter that there is: usually three to six minutes behind. */
+  earlier(chapter: Chapter): SaveData | null { return this.read(chapter, OLDER) ?? this.read(chapter, RECENT); }
+  private read(chapter: Chapter, copy: string): SaveData | null {
+    const raw = this.store?.getItem(KEYS[chapter] + copy), data = raw ? parseSave(raw) : null;
     return data?.chapter === chapter ? data : null;
   }
+  private keepOlder(chapter: Chapter): void {
+    const now = this.read(chapter, ''), recent = this.read(chapter, RECENT); if (!now || (recent && Math.abs(now.savedAt - recent.savedAt) < OLDER_BY)) return;
+    try { if (recent) this.store!.setItem(KEYS[chapter] + OLDER, JSON.stringify(recent)); this.store!.setItem(KEYS[chapter] + RECENT, JSON.stringify(now)); } catch { /* no room for them */ }
+  }
+  private forgetOlder(chapter: Chapter): void { for (const copy of [RECENT, OLDER]) this.store?.removeItem(KEYS[chapter] + copy); }
 
   /**
    * A copy of every saved chapter, as text for a file. Browsers can delete what a page has stored (Safari does after seven
@@ -47,10 +66,10 @@ export class SaveManager {
   }
   /** Puts the chapters in a backup back. Chapters that are not in it stay as they are. */
   restore(saves: SaveData[]): boolean {
-    try { for (const s of saves) this.store!.setItem(KEYS[s.chapter], JSON.stringify(s)); return true; } catch { return false; }
+    try { for (const s of saves) { this.store!.setItem(KEYS[s.chapter], JSON.stringify(s)); this.forgetOlder(s.chapter); } return true; } catch { return false; }
   }
 
-  clear(chapter: Chapter): void { this.store?.removeItem(KEYS[chapter]); }
+  clear(chapter: Chapter): void { this.store?.removeItem(KEYS[chapter]); this.forgetOlder(chapter); }
 }
 
 /** Reads a backup file. Returns null unless every save in it is sound, so that a wrong file can never spoil a good save. */

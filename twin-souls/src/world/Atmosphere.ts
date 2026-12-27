@@ -67,7 +67,7 @@ export class Atmosphere {
   private flameLook: ShaderMaterial | null = null;
   private occlusion: SSAO2RenderingPipeline | null = null;
   private readonly embers: ParticleSystem;
-  private readonly flames: { node: InstancedMesh; seed: number; size: number }[] = [];
+  private readonly flames: { node: InstancedMesh; seed: number; size: number; light: LightSource | null }[] = [];
   private readonly smokes: { system: ParticleSystem; x: number; z: number }[] = [];
   private time = 0;
   private depth = 0;
@@ -127,8 +127,8 @@ export class Atmosphere {
     }
     const node = this.flame.createInstance('flame-card');
     node.position.set(x, y + size * 0.4, z); node.billboardMode = Mesh.BILLBOARDMODE_Y; node.parent = parent; node.isPickable = false;
-    this.flames.push({ node, seed: this.flames.length * 1.7, size });
-    return { light: lit ? this.addLight(x, y + 0.35, z, new Color3(1, 0.55, 0.24), 7 * Math.min(1.6, 0.7 + size * 0.7), 9 + size * 3) : null, mesh: node };
+    const light = lit ? this.addLight(x, y + 0.35, z, new Color3(1, 0.55, 0.24), 7 * Math.min(1.6, 0.7 + size * 0.7), 9 + size * 3) : null;
+    this.flames.push({ node, seed: this.flames.length * 1.7, size, light }); return { light, mesh: node };
   }
 
   removeFlame(f: { light: LightSource | null; mesh: InstancedMesh }): void {
@@ -225,6 +225,17 @@ export class Atmosphere {
     const gone = new Set(meshes);
     for (let i = this.casters.length - 1; i >= 0; i--) if (gone.has(this.casters[i])) this.casters.splice(i, 1);
     meshes.forEach((m) => this.shadows?.removeShadowCaster(m, false));
+  }
+
+  /** The lights and smokes that there are now. */
+  get lit(): [lights: LightSource[], smokes: { system: ParticleSystem }[]] { return [[...this.sources], [...this.smokes]]; }
+  /** A place has been taken down: forgets its flames, its shadows, and these lights and smokes. */
+  leave([lights, smokes]: Atmosphere['lit']): void {
+    const drop = <T>(list: T[], gone: (t: T) => boolean) => { for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1); };
+    const old = new Set(lights), systems = new Set(smokes.map((s) => s.system));
+    for (const f of this.flames) if (f.light && f.node.isDisposed()) old.add(f.light);
+    drop(this.flames, (f) => f.node.isDisposed()); drop(this.sources, (s) => old.has(s)); drop(this.smokes, (s) => systems.has(s.system)); systems.forEach((s) => s.dispose(false)); // Every smoke shares one picture.
+    this.removeCasters(this.casters.filter((m) => m.isDisposed()));
   }
 
   setQuality(q: Quality): void { this.setPicture(PICTURES[q]); }

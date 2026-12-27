@@ -16,6 +16,7 @@ import { canCarryOver, chapterAfter } from '../game/Chapters';
 import { SECRETS } from '../data/finds';
 import { DIFFICULTY, TIMING_HELP, type Difficulty, type TimingHelp } from '../data/balance';
 import { parseBackup } from '../game/SaveManager';
+import { ago } from '../game/Trouble';
 import { here, NOTE_KINDS, notesFile, type NoteKind } from '../game/Notes';
 import type { Chapter, SaveData } from '../game/GameState';
 import { storySoFar } from '../story/Recap';
@@ -126,7 +127,8 @@ export class PauseMenu {
   /** One chapter: go on where it was left, or begin it with the Kael who finished the one before, or with a ready-made one. */
   private startAt(chapter: Chapter): void {
     const g = this.game, { word, title, about, ready } = CHAPTERS[chapter], again = () => this.startAt(chapter), saved = g.saves.load(chapter);
-    const top = [el('h1', { text: `Chapter ${word}` }), el('p', { class: 'sub', text: about ? `${title}. ${about}` : `${title}.` }), ...(saved ? [this.item('Go on where I left off', () => g.continueGame(chapter)), el('p', { class: 'sub about', text: `Level ${saved.stats.level}, ${minutes(saved)}.` })] : [])], back = this.item('Back', () => this.chapters());
+    const older = g.saves.earlier(chapter), earlier = older && older.savedAt !== saved?.savedAt ? [this.item('Open an earlier save', () => g.loadEarlier(chapter)), el('p', { class: 'sub about', text: `Level ${older.stats.level}, ${minutes(older)}.` })] : [];
+    const top = [el('h1', { text: `Chapter ${word}` }), el('p', { class: 'sub', text: about ? `${title}. ${about}` : `${title}.` }), ...(saved ? [this.item('Go on where I left off', () => g.continueGame(chapter)), el('p', { class: 'sub about', text: `Level ${saved.stats.level}, ${minutes(saved)}.` })] : []), ...earlier], back = this.item('Back', () => this.chapters());
     if (chapter === 1) { this.show('pause', ...top, this.item('Begin a new game', () => this.newGame(again)), back); return; }
     const before = CHAPTERS[(chapter - 1) as Chapter].word, old = g.saves.load((chapter - 1) as Chapter), mine = canCarryOver(old);
     const begin = (own: boolean) => { const go = () => this.chooseDifficulty(() => g.startChapter(chapter, own), again); if (saved) this.confirm(`Start again? Your saved game of Chapter ${word} will be replaced. Your other chapters are not affected.`, go, again); else go(); };
@@ -147,11 +149,23 @@ export class PauseMenu {
       ...(g.canSave && g.again.possible ? [this.item('Start this puzzle again', () => { g.resume(); g.again.run(); })] : []),
       this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
       this.item('Load last save', () => g.continueGame(), !g.saves.load(g.state.data.chapter)),
+      this.item('I am stuck', () => this.stuck()),
       this.item('The story so far', () => this.storySoFar('Back', () => this.pause())),
       this.item('Write a note', () => this.writeNote(() => this.pause())), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(() => this.pause()))] : []),
       this.item('Settings', () => this.settings(() => this.pause())), this.item('Controls', () => this.controls(() => this.pause())),
       this.item('Return to main menu', () => { if (g.canSave) g.save(); g.toMenu(); }), ...(g.canSave ? [] : [el('p', { class: 'sub', text: 'You cannot save in the middle of a fight or conversation.' })]));
   }
+  /** Ways out for a player who cannot go on. None of them loses more than it says. */
+  private stuck(): void {
+    const g = this.game, { chapter } = g.state.data, last = g.saves.load(chapter), older = g.saves.earlier(chapter), about = (text: string) => el('p', { class: 'sub about', text });
+    this.show('pause', el('h1', { text: 'I am stuck' }),
+      ...(g.canUnstick ? [this.item('Kael cannot move', () => g.unstick()), about('Puts him back where he last walked freely. Choose it again to go further back. Nothing is lost.')] : []),
+      ...(last ? [this.item('Load last save', () => g.continueGame()), about(`Made ${ago(last.savedAt)}.`)] : []),
+      ...(older && older.savedAt !== last?.savedAt ? [this.item('Load an earlier save', () => g.loadEarlier(chapter)), about(`Made ${ago(older.savedAt)}.`)] : []),
+      about(controls.fill('If you do not know what to do next, stand still and press {listen}: the swords pull towards the objective.')), this.item('Back', () => this.pause()));
+  }
+  /** The game has mended itself, and says so. */
+  fault(text: string, on: () => void): void { this.show('pause', el('h1', { text: 'Something went wrong' }), el('p', { class: 'sub', text }), el('p', { class: 'sub', text: 'What happened has been added to My notes. Save them to a file from there, so that it can be put right.' }), this.item('Carry on', on)); }
   private note(text: string): void { this.root.firstElementChild!.append(el('p', { class: 'sub', text })); }
   private confirm(text: string, yes: () => void, no: () => void, go = 'Start again', stay = 'Keep my game'): void { this.show('pause', el('h1', { text: 'Are you sure?' }), el('p', { class: 'sub', text }), this.item(stay, no), this.item(go, yes)); }
 

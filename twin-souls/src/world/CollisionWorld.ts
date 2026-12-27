@@ -29,6 +29,8 @@ export interface Hole { minX: number; maxX: number; minZ: number; maxZ: number; 
 /** Something to climb. dx, dz point from the climber into the wall behind it, and x, z is the foot of that wall. */
 export interface Ladder { x: number; z: number; dx: number; dz: number; bottom: number; top: number }
 
+type Solid = Box | Floor | Ladder | Hole;
+
 const CELL = 6;
 
 export class CollisionWorld {
@@ -57,10 +59,13 @@ export class CollisionWorld {
     return box;
   }
 
-  /** Takes boxes and floors away again, for things Kael builds and dismantles. */
-  remove(parts: (Box | Floor | Ladder)[]): void {
-    const gone = new Set<Box | Floor | Ladder>(parts), keep = <T extends Box | Floor | Ladder>(list: T[]) => { for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1); };
-    keep(this.boxes); keep(this.floors); keep(this.ladders); for (const cell of this.grid.values()) keep(cell);
+  /** Everything that has been added since `before` was taken with this same function. */
+  since(before?: number[]): { count: number[]; parts: Solid[] } { const lists: Solid[][] = [this.boxes, this.floors, this.ladders, this.holes]; return { count: lists.map((l) => l.length), parts: before ? lists.flatMap((l, i) => l.slice(before[i])) : [] }; }
+  /** Takes boxes and floors away again, for things Kael builds and dismantles, and for a place that he has left. */
+  remove(parts: Solid[]): void {
+    const gone = new Set<Solid>(parts), keep = <T extends Solid>(list: T[]) => { for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1); };
+    keep(this.boxes); keep(this.floors); keep(this.ladders); keep(this.holes);
+    for (const [key, cell] of this.grid) { keep(cell); if (!cell.length) this.grid.delete(key); }
   }
 
   /** Does any box that `counts` overlap this upright, unrotated area? Used to decide whether there is room to build. */

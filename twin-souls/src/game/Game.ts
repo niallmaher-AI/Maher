@@ -63,13 +63,15 @@ import { travelTo } from './Travel';
 import { AutoQuality, LAST_STEP, STEPS } from './AutoQuality';
 import { Clock } from './Clock';
 import { SpeedTest } from './SpeedTest';
-import { Notes } from './Notes';
+import { here, Notes } from './Notes';
 import { Gamepad } from './Gamepad';
 import { isBelow, regionAt } from '../world/VaultShape';
 import { GameState, newGame, type Attribute, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 import { SwordsPull } from './SwordsPull';
+import { ago, Trouble } from './Trouble';
+import { Steps } from './Steps';
 
 /** A closer lens for conversations, so that faces can be read. */
 const TALK_LENS = 0.47;
@@ -215,6 +217,7 @@ export class Game {
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
     window.addEventListener('beforeunload', () => { if (this.canSave) this.save(); });
+    this.watchForTrouble();
   }
   private refreshPeople = false;
   /** Tells the player when a deed has been noticed, and when it has changed what Kael is known for. */
@@ -244,8 +247,9 @@ export class Game {
 
   protected begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
+    this.playing = null; this.nextScenes.length = 0; this.steps.clear(); this.input.release();
     this.lookAway(); this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
-    this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
+    this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.world.tidy(); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore(); this.campLife.reset(); this.archiveLife.reset(); this.moorLife.reset();
@@ -254,9 +258,9 @@ export class Game {
   }
   /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
   passHours(hours: number): void { const { sky } = this.state.data; sky.hour = (sky.hour + hours) % 24; }
-  startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; }
+  startNew(): void { this.saves.clear(1); this.begin(newGame()); this.save(); this.state.mode = 'explore'; }
   /** A later chapter, with the Kael who finished the one before or with a ready-made one. The earlier chapter's own save stays as it is. */
-  startChapter(chapter: Chapter, own: boolean): void { const old = chapter > 1 ? this.saves.load((chapter - 1) as Chapter) : null; this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade(chapter)); this.save(); this.state.mode = 'explore'; }
+  startChapter(chapter: Chapter, own: boolean): void { const old = chapter > 1 ? this.saves.load((chapter - 1) as Chapter) : null; this.saves.clear(chapter); this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade(chapter)); this.save(); this.state.mode = 'explore'; }
   continueGame(chapter: Chapter = this.state.data.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded');
     if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
   }
@@ -276,9 +280,20 @@ export class Game {
 
   /** During scenes the position is still safe to store, because scenes save only at points that can be resumed. */
   save(): boolean {
-    const p = this.player; this.state.data.player = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
-    this.autosaveIn = 30; return this.saves.save(this.state.data);
+    const p = this.player; if ([p.x, p.y, p.z, p.yaw].every(Number.isFinite)) this.state.data.player = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+    this.autosaveIn = 30; const kept = this.saves.save(this.state.data);
+    // Said once, or the player would find out only when it is too late.
+    if (!kept && !this.toldNotKept && this.state.mode !== 'menu') { this.toldNotKept = true; this.hud.notice('This browser is not keeping your saved game. Pause, return to the main menu and choose Back up my progress'); }
+    return kept;
   }
+  private toldNotKept = false;
+  /** Helps a player whose keys work against each other, or who has been walled in. */
+  private watchSteps(dt: number): void {
+    const held = (a: 'forward' | 'back' | 'left' | 'right') => this.input.isHeld(a), why = this.steps.trying(dt, { forward: held('forward'), back: held('back'), left: held('left'), right: held('right') }, this.camera.yaw, this.player);
+    if (why === 'keys') this.input.release(); else if (why === 'caught') this.hud.notice('Can Kael not get out? Press Esc and choose I am stuck');
+  }
+  /** Just before something happens that may take long or go wrong, so that nothing done until now can be lost. */
+  protected saveFirst(): void { if (this.canSave && this.autosaveIn < 27) this.save(); }
   /** After a small change worth keeping: save within a few seconds, so that many changes make one save. */
   saveSoon(): void { this.autosaveIn = Math.min(this.autosaveIn, 3); }
   pause(): void { const m = this.state.mode; if (m === 'menu' || m === 'paused' || this.menu.isOpen) return; this.pausedFrom = m; this.state.mode = 'paused'; this.menu.pause(); }
@@ -298,12 +313,69 @@ export class Game {
 
   // --- Tools for the story ---------------------------------------------------
 
-  /** Runs a scene. The player loses direct control until it finishes. */
-  async playScene(scene: () => Promise<void>): Promise<void> {
-    this.player.stop(); this.hud.setPrompt(null); this.state.mode = 'dialogue';
-    await scene();
-    this.camera.frame(null); this.lookAway(); this.state.mode = 'explore';
+  /**
+   * Runs a scene. The player loses direct control until it finishes. A scene that is begun during another, for example by an
+   * answer in a conversation, follows it: two at once would take the words out of each other's mouths, and one would never end.
+   */
+  playScene(scene: () => Promise<void>): Promise<void> {
+    if (this.playing) return new Promise((done) => { this.nextScenes.push({ scene, done }); });
+    return this.runScene(scene);
+  }
+  private async runScene(scene: () => Promise<void>): Promise<void> {
+    const mark = this.playing = {}; this.player.stop(); this.hud.setPrompt(null); this.state.mode = 'dialogue';
+    try { await scene(); } catch (error) { if (this.playing === mark) this.goBack('during a scene', error); else this.noteTrouble('in a scene that was over', error); }
+    // Another game has been loaded since, and with it everything here.
+    if (this.playing !== mark) return new Promise(() => {});
+    this.camera.frame(null); this.lookAway();
+    const next = this.nextScenes.shift(); if (next) { void this.runScene(next.scene).then(next.done); return; }
+    this.playing = null; this.state.mode = 'explore';
     this.input.endFrame(); // The key that closed the conversation must not start another.
+  }
+  /** The scene that is running, so that one from before a game was loaded knows that it is over. */
+  private playing: object | null = null;
+  private readonly nextScenes: { scene: () => Promise<void>; done: () => void }[] = [];
+
+  // --- When something goes wrong (see Trouble.ts) ------------------------------
+
+  private readonly trouble = new Trouble();
+  /** Where Kael has walked lately, for a player who cannot get out of a corner. */
+  readonly steps = new Steps();
+
+  private watchForTrouble(): void {
+    // Something that failed outside a scene. Whatever was waiting for it is found by `trouble.forgotten`.
+    window.addEventListener('unhandledrejection', (e) => this.noteTrouble('in the background', e.reason));
+    window.addEventListener('error', (e) => { if (e.error) this.noteTrouble('in the background', e.error); });
+    const lost = el('div', { class: 'loading fault' }); let slow: ReturnType<typeof setTimeout> | undefined;
+    this.engine.onContextLostObservable.add(() => {
+      if (this.canSave) this.save(); this.pause();
+      lost.replaceChildren(el('p', { text: 'The computer has taken the graphics away for a moment. Your game is saved. Please wait.' })); document.body.append(lost);
+      slow = setTimeout(() => lost.append(el('button', { text: 'Start the game again', onclick: () => location.reload() })), 8000);
+    });
+    this.engine.onContextRestoredObservable.add(() => { clearTimeout(slow); lost.remove(); });
+  }
+  /** Writes a fault down among the player's own notes, where it can be passed on. */
+  protected noteTrouble(when: string, error: unknown): void {
+    console.error(error); const text = this.trouble.report(when, error); if (!text) return;
+    try { this.notes.add(here(this, 'bug', text)); } catch { /* the place cannot be described */ }
+  }
+  /** Something cannot go on. Writes it down, and goes back to the last save. */
+  protected goBack(when: string, error: unknown): void {
+    this.noteTrouble(when, error); if (this.state.mode === 'menu') return;
+    const chapter = this.state.data.chapter, often = !this.trouble.mayGoBack(performance.now() / 1000), data = this.saves.load(chapter);
+    if (often || !data) { this.toMenu(); this.menu.fault('The game has met the same fault several times, and has stopped here so that it does not go round in circles. Your saved games are safe. Choose Load saved game, and then the chapter: it offers an earlier save as well.', () => this.menu.main()); return; }
+    this.openSave(data); this.pausedFrom = 'explore'; this.state.mode = 'paused';
+    this.menu.fault(`The game met a fault and could not go on, so it has gone back to your save from ${ago(data.savedAt)}. Nothing from before then is lost.`, () => this.resume());
+  }
+  private openSave(data: SaveData): void { this.begin(data); this.state.mode = 'explore'; }
+  /** The older copy of this chapter's save. */
+  loadEarlier(chapter: Chapter): void { const data = this.saves.earlier(chapter); if (!data) return; this.openSave(data); this.hud.notice(`Loaded the save from ${ago(data.savedAt)}`); }
+  /** Is Kael the player's to move, apart from the pause? */
+  get canUnstick(): boolean { return this.state.mode === 'paused' && this.pausedFrom === 'explore'; }
+  /** For a player who cannot move: lets go of every key, and puts Kael where he last walked freely, or where the chapter began. */
+  unstick(): void {
+    if (!this.canUnstick) return; this.resume(); const p = this.player, c = this.world.collision; this.input.release(); this.build.close();
+    const at = this.steps.last(p, (s) => !c.push(s.x, s.z, s.y, 0.3).hit && Math.abs(c.groundAt(s.x, s.z, s.y + 0.3) - s.y) < 0.6);
+    if (at) p.place(at.x, at.y, at.z); else this.toSafety(); this.camera.snap(); this.hud.notice(at ? 'Back to where you last walked freely' : 'Back to where this chapter begins. Nothing else has changed');
   }
   /** Something small that happens to whoever is walking here, and to nobody else, such as a foot in the bog. */
   aside(scene: () => Promise<void>): Promise<void> { return this.playScene(scene); }
@@ -373,9 +445,20 @@ export class Game {
   start(): void {
     this.engine.runRenderLoop(() => {
       const real = this.engine.getDeltaTime() / 1000, dt = Math.min(0.05, real);
-      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real); this.speedTest.frame(real);
+      this.frame(dt, real);
     });
   }
+
+  /** One picture. Babylon stops for good if anything fails in here, so nothing may. One bad picture is hardly seen: the next one usually works. */
+  private frame(dt: number, real: number): void {
+    try { this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real); this.speedTest.frame(real); this.trouble.goodFrame(); }
+    catch (error) {
+      this.input.endFrame(); this.noteTrouble('while drawing', error);
+      if (this.trouble.badFrame()) try { this.goBack('while drawing', error); } catch (worse) { this.noteTrouble('while going back', worse); }
+    }
+  }
+  /** In a scene or a fight: is nothing at all being waited for? */
+  protected get idle(): boolean { return ['dialogue', 'combat', 'scripted'].includes(this.state.mode) && this.clock.idle && !this.dialogueUI.busy && !this.menu.isOpen && !this.combatUI.waiting && !this.cinema.playing; }
 
   /** Automatic quality: a little less when the game runs slowly, and a little more when it has run well for a while. Any other choice in Settings is left alone. */
   private auto = new AutoQuality();
@@ -394,6 +477,7 @@ export class Game {
     const { state, player: p, input } = this, mode = state.mode;
     if (mode === 'paused') { this.input.takeLook(); this.input.endFrame(); return; }
     this.clock.advance(dt);
+    if (this.trouble.forgotten(this.idle, dt)) { this.goBack('because a scene had stopped', new Error(`Nothing left to wait for in ${mode}`)); return; }
     const look = input.takeLook();
     if (mode === 'explore') {
       state.data.playSeconds += dt;
@@ -401,15 +485,17 @@ export class Game {
       p.update(dt, this.camera.yaw, this.souls.canUse('umbra_dash') && !this.mountainLife.dashBlocked);
       this.energy.whileExploring(dt);
       this.mapUI.explore();
-      this.story.update(dt); this.life.update(dt); this.mountainLife.update(dt); this.cityLife.update(dt);
+      // Any of these can begin a scene, and the rest of them then wait until it is over.
+      for (const part of [this.story, this.life, this.mountainLife, this.cityLife]) if (state.mode === 'explore') part.update(dt);
       if (state.mode === 'explore') {
         this.build.update(); this.pull.update(dt);
         const story = this.story.nearest(), near = this.build.active ? null : story && !story.quiet ? story : this.gathering.nearest() ?? story; // The dog waits her turn
         this.hud.setPrompt(near?.prompt ?? null);
-        if (near && input.wasPressed('interact')) this.useOffer(near);
+        if (near && input.wasPressed('interact')) { this.saveFirst(); this.useOffer(near); }
       }
       this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
-      if (p.y < -60) this.toSafety(); // Safety net: never fall forever.
+      if (p.y < -60 || !Number.isFinite(p.x + p.y + p.z)) this.toSafety(); // Safety net: never fall forever.
+      this.steps.walked(p); if (state.mode === 'explore') this.watchSteps(dt);
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     Detail.of(this.scene).closeness = this.cinema.playing ? 2.5 : mode === 'explore' || mode === 'menu' ? 1 : 1.6; // Films, fights and conversations look closely at people.

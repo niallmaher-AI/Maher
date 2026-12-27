@@ -29,6 +29,8 @@ export class DialogueUI {
     });
   }
   get open(): boolean { return this.options.length > 0; }
+  /** Is there anything on the screen to read or to answer, even if it cannot be answered yet? */
+  get busy(): boolean { return this.root.classList.contains('on') || this.paper.classList.contains('on'); }
 
   /** The line on the screen, or an empty text outside conversations. */
   get saying(): string { return this.root.classList.contains('on') ? this.history.at(-1)?.text ?? '' : ''; }

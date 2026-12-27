@@ -51,6 +51,10 @@ const MOOR_ROOFS: Roof[] = [BOTHY, PEAT, WAYHOUSE, SMITHY, LODGE].map((h) => ({ 
 const QUIET_ROOFS: Roof[] = [EDDA, VOSS, ANNIS, FERRY, MUSTER, PORTERS_LODGE].map((h) => ({ ...h, w: 4.8, d: 4.8, turn: 0, top: 4 }));
 const BEAM_HEIGHT = HALL_Y + 1.62;
 
+/** The places away from Harrowmere, by the names that they have in World, and which of them each chapter is set in. */
+type Land = 'mountain' | 'city' | 'fallen' | 'older' | 'camp' | 'archive' | 'moor' | 'quiet' | 'last';
+const LANDS: Record<number, Land[]> = { 2: ['mountain'], 3: ['city'], 4: ['older'], 5: ['camp'], 6: ['archive'], 7: ['moor'], 8: ['quiet'], 9: ['city', 'fallen'], 10: ['last'] };
+
 export class World {
   readonly collision = new CollisionWorld();
   readonly atmosphere: Atmosphere;
@@ -105,19 +109,45 @@ export class World {
   /** Shows the part of the world a chapter is set in, and hides the others. Chapter Eight also calls it for the two scenes that it plays in the quarry. */
   enter(chapter: number): void {
     this.chapter = chapter;
-    if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 3 || chapter === 9) this.city ??= buildCity(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 9) this.fallen ??= buildFallen(this.scene, this.materials, this.collision, this.atmosphere, this.city!);
+    for (const land of LANDS[chapter] ?? []) this.raise(land);
     this.fallen?.show(chapter === 9);
-    if (chapter === 4) this.older ??= buildUnderCity(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 5) this.camp ??= buildCamp(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 6) this.archive ??= buildArchive(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 7) this.moor ??= buildMoor(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 8) this.quiet ??= buildQuiet(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 10) this.last ??= buildLast(this.scene, this.materials, this.collision, this.atmosphere);
     this.last?.root.setEnabled(chapter === 10); this.quiet?.root.setEnabled(chapter === 8); this.archive?.root.setEnabled(chapter === 6); this.moor?.root.setEnabled(chapter === 7); this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
     const climate = climateOf(chapter);
     this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3 || chapter === 9); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
+  }
+
+  /** Builds a place, and notes what belongs to it outside its own root, so that all of it can be taken down again. */
+  private raise(land: Land): void {
+    if (this[land]) return;
+    const { scene, materials, collision, atmosphere } = this, solid = collision.since().count, [lights, smokes] = atmosphere.lit.map((l) => new Set<unknown>(l));
+    switch (land) {
+      case 'mountain': this.mountain = buildMountain(scene, materials, collision, atmosphere); break;
+      case 'city': this.city = buildCity(scene, materials, collision, atmosphere); break;
+      case 'fallen': this.fallen = buildFallen(scene, materials, collision, atmosphere, this.city!); break;
+      case 'older': this.older = buildUnderCity(scene, materials, collision, atmosphere); break;
+      case 'camp': this.camp = buildCamp(scene, materials, collision, atmosphere); break;
+      case 'archive': this.archive = buildArchive(scene, materials, collision, atmosphere); break;
+      case 'moor': this.moor = buildMoor(scene, materials, collision, atmosphere); break;
+      case 'quiet': this.quiet = buildQuiet(scene, materials, collision, atmosphere); break;
+      case 'last': this.last = buildLast(scene, materials, collision, atmosphere); break;
+    }
+    const [l, s] = atmosphere.lit; this.raised.set(land, { solid: collision.since(solid).parts, lit: [l.filter((x) => !lights.has(x)), s.filter((x) => !smokes.has(x))] });
+  }
+  private readonly raised = new Map<Land, { solid: ReturnType<CollisionWorld['since']>['parts']; lit: Atmosphere['lit'] }>();
+  /**
+   * Takes down the places that this chapter does not need. Each holds up to 60 MB, and a long evening passes through many.
+   * They are built again when somebody goes back. Call it only between scenes, because a scene may be holding on to something.
+   */
+  tidy(): void {
+    const needed: Land[] = this.chapter === 8 ? ['quiet', 'moor'] : LANDS[this.chapter] ?? [];
+    // The newest first, because what Chapter Nine added stands inside the city.
+    for (const land of [...this.raised.keys()].reverse()) if (!needed.includes(land)) this.drop(land);
+  }
+  private drop(land: Land): void {
+    const { solid, lit } = this.raised.get(land)!, parts = this[land]!; this.raised.delete(land);
+    if (land === 'archive' && this.beacon) { this.atmosphere.removeFlame(this.beacon); this.beacon = null; }
+    if (land === 'moor' && this.forge) { this.atmosphere.removeFlame(this.forge); this.forge = null; }
+    parts.root.dispose(); this.collision.remove(solid); this.atmosphere.leave(lit); this[land] = null;
   }
 
   /** Grass makes way for the floors and fires that Kael builds, wherever he is. */

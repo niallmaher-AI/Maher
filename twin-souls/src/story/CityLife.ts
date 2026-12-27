@@ -69,7 +69,7 @@ export class CityLife {
     if (!this.cat) { this.cat = new Cat(g.scene, ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes.filter((m) => m.name !== 'catWhisker')); }
     this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false; this.petting = this.slipping = null; this.cat.scared = false;
     if (!this.here) { this.bringCat(); return; }
-    if (!this.kings.length) {
+    if (!this.kings.length || this.kings[0].model.root.isDisposed()) { // The city is taken down while Kael is somewhere else.
       const { root } = g.world.city!;
       this.kings = STATUES.map((at) => { const a = g.story.person('king', at.x, PLINTH_TOP, at.z, 0); a.model.root.parent = root; return a; });
       this.hearth = g.world.atmosphere.addFlame(HEARTH[0], HEARTH[1], HEARTH[2], 0.55, root);

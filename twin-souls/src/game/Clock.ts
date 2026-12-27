@@ -27,6 +27,8 @@ export class Clock {
       if (k >= 1) { this.tweens.splice(this.tweens.indexOf(t), 1); t.resolve(); }
     }
   }
+  /** Is nobody waiting for anything? */
+  get idle(): boolean { return !this.waiters.length && !this.tweens.length; }
   /** Drops everything pending, for example when a save is loaded in the middle of a sequence. */
   clear(): void { this.waiters = []; this.tweens = []; }
 }

@@ -267,7 +267,7 @@ export class TwinGame extends Game {
   private async stageScene(scene: () => Promise<void>): Promise<void> {
     const { epoch } = pact, here = () => epoch === pact.epoch, never = new Promise<void>(() => {});
     this.sceneOn = true; this.closePanels(); this.build.close(); this.hud.setPrompt(null); this.walkers.forEach((p) => p.stop()); this.state.mode = 'dialogue'; this.wear(0); this.souls = this.all; this.friend.forget(); this.gather();
-    const n = this.scenes; await scene(); if (!here() || n !== this.scenes) return here() ? undefined : never; // The place has changed, and with it everything here.
+    const n = this.scenes; try { await scene(); } catch (error) { if (here() && n === this.scenes) this.goBack('during a scene', error); return never; } if (!here() || n !== this.scenes) return here() ? undefined : never; // The place has changed, and with it everything here.
     this.camera.frame(null); this.lookAway();
     const next = this.nested.shift();
     if (next) { void (async () => { await new Promise((r) => setTimeout(r, 0)); if (!here() || n !== this.scenes) return; this.sceneOn = false; await this.stageScene(next.scene); next.done(); })(); return; }
@@ -290,6 +290,11 @@ export class TwinGame extends Game {
     if (!this.ready || this.resting) { super.revive(fraction); return; }
     this.heroes.forEach(({ stats }, w) => { stats.heal(Math.max(0, Math.round(stats.maxHealth * fraction) - stats.health)); if (w) this.twin.second.health = Math.max(this.twin.second.health, Math.round(stats.maxHealth * fraction)); this.figures[w].clear(); });
   }
+
+  /** A scene may be waiting for the friend, and the server watches over that. */
+  protected override get idle(): boolean { return !this.ready || !this.begun ? super.idle : false; }
+  /** Something cannot go on here. The server takes both back to the last save together. */
+  protected override goBack(when: string, error: unknown): void { if (!this.ready || !pact.epoch) { super.goBack(when, error); return; } this.noteTrouble(when, error); wire.say({ t: 'fault', epoch: pact.epoch, why: `${when}: ${error instanceof Error ? error.message : String(error)}` }); }
 
   // --- Beginning and saving -----------------------------------------------------------
 

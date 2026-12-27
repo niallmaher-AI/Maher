@@ -34,8 +34,15 @@ export class InputManager {
       if (!e.repeat) this.pressed.add(e.code);
       this.held.add(e.code);
     });
-    window.addEventListener('keyup', (e) => this.held.delete(e.code));
-    window.addEventListener('blur', () => { this.held.clear(); this.dragging = false; });
+    // Heard before anything on the page can keep it to itself, such as the box for a name: a key that is let go must always be let go.
+    window.addEventListener('keyup', (e) => {
+      this.held.delete(e.code);
+      // On a Mac the browser never reports a key that is let go while Command is down, so it would seem to be held for ever, and
+      // the opposite key would then only bring Kael to a stop. Whatever is really still down reports itself again.
+      if (/^(Meta|OS)/.test(e.code) || e.key === 'Meta') this.release();
+    }, true);
+    window.addEventListener('blur', () => this.release());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
     canvas.addEventListener('mousedown', (e) => { if (e.button !== 0) return; this.dragging = true;
       // A click counts at once while the mouse is captured. Otherwise wait for the release, to tell a click from a drag.
       if (this.locked) this.clicked = true; else { this.pressedAt = { x: e.clientX, y: e.clientY }; if (this.wantsLock()) this.lock(); }
@@ -68,6 +75,9 @@ export class InputManager {
     try { Promise.resolve(this.canvas.requestPointerLock?.()).catch(() => { /* refused: dragging still works */ }); } catch { /* same */ }
   }
   unlock(): void { if (this.locked) { this.releasing = true; document.exitPointerLock(); } }
+
+  /** Lets go of every key and button, for when the browser may have missed that the player did. */
+  release(): void { this.held.clear(); this.dragging = false; this.stick = { x: 0, y: 0 }; }
 
   isHeld(action: Action): boolean { return [...this.held].some((c) => controls.matches(action, c)); }
   wasPressed(action: Action): boolean { return [...this.pressed].some((c) => controls.matches(action, c)); }

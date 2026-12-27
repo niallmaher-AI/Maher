@@ -42,7 +42,7 @@ export class CombatUI {
       if (!this.keys.length || e.repeat || !this.listening()) return;
       const n = Number(e.key);
       if (n >= 1 && n <= this.keys.length) this.keys[n - 1]();
-      if (controls.matches('target', e.code) && this.combat) { const c = this.combat; let t = this.target; do t = (t + 1) % c.enemies.length; while (!c.alive(t)); this.select(t); }
+      if (controls.matches('target', e.code) && this.combat) { const c = this.combat, n = c.enemies.length, next = c.enemies.map((_e, i) => (this.target + 1 + i) % n).find((i) => c.alive(i)); if (next !== undefined) this.select(next); }
     });
   }
 
@@ -71,6 +71,8 @@ export class CombatUI {
     if (!this.combat?.alive(i)) return;
     this.target = i; this.foeBars.forEach((f, k) => f.root.classList.toggle('selected', k === i && this.foeBars.length > 1));
   }
+  /** Is it the player's turn to do something: to choose, or to time a blow? */
+  get waiting(): boolean { return this.keys.length > 0 || this.onPress !== null; }
   get selected(): number { return this.target; }
 
   intents(): void {
