@@ -232,6 +232,10 @@ A 3D picture is triangles (the shape), materials (what the surface is like) and 
 - **People.** A body is one skin of triangles stretched over 25 invisible *joints*. Moving a joint pulls the skin with it, which is called skinning. `Poses.ts` says how the joints turn in a walk or a sword blow, `PersonModel.ts` blends between those poses, and `Gear.ts` adds swords and cloaks. `Appearance.ts` says who wears what.
 - **The cat.** `tools/art/cat.py` models her from about sixty soft shapes that melt together, like clay, and paints her coat. Her fur is the same skin drawn sixteen more times, each a little larger, and only where the hairs are long enough to reach (`world/Cat.ts`). She moves from the paws up: `world/CatMoves.ts` says where each paw should be, and the leg is bent to meet it. That is called *inverse kinematics*, and it is why her paws stay put on the ground while her body passes over them. To use her elsewhere, create a `Cat`, call `update()` every frame, and tell her where to go with `walk()`.
 
+- **Detail.** A person close to the camera has up to 100,000 triangles, and somebody across a square needs fewer than 5,000. So each figure has three lists of triangles over the same points, and `world/Detail.ts` chooses one by distance. This is called *level of detail*. Shadows always use a simpler list, and leave out whatever cannot throw a shadow where it is being drawn. In Chapter Five this removed 85% of the work.
+- **Quality.** `game/AutoQuality.ts` watches how many pictures a second the computer draws. It has eight steps, and gives up sharpness first, then shadows, then detail in the distance. After 40 smooth seconds it tries one step better, and waits twice as long each time that fails. It is only arithmetic, so the tests try it on pretend computers. `game/SpeedTest.ts` is the button in Settings.
+- **Style.** `world/Style.ts` holds a sample of three looks, chosen with `?style=painted` or `?style=bold` in the address. `tools/art/paint.py` paints over the scanned surfaces.
+
 The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
 
 ### The time of day and the weather
@@ -316,7 +320,9 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Which choices open the hopeful ending | `src/data/legacy.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
-| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
+| How far away people become simpler | `REACH` in `src/world/Detail.ts` |
+| What automatic quality gives up, and in which order | `STEPS` in `src/game/AutoQuality.ts` |
 | Light, fog and sky at each hour, and how long a day lasts | `src/world/DayNight.ts` |
 | Which weather comes, how often, and how thick it is | `src/world/Weather.ts` |
 | Light in the tunnels and the Sanctuary | `DEEP` in `src/world/Atmosphere.ts` |

@@ -348,6 +348,20 @@ async function features() {
   await ev(() => click('Back')); await ev(() => click('Back')); await ev(() => click('Resume')); await ev(() => D.advance(0.2)); await shot('large-hud');
   check(run, 'comfort', 'Text can be larger and plain, and the camera can be kept still', Math.abs(big.size / small - 1.4) < 0.01 && !/Cinzel/.test(big.font) && big.shake < 0.01, JSON.stringify({ small, ...big }));
 
+  // Automatic quality is the default and gives something up when the game is slow. A choice in Settings is left alone.
+  const quality = await ev(() => {
+    const slow = () => { for (let i = 0; i < 400; i++) game.watchSpeed(1 / 20); return game.graphics; }, base = () => game.world.atmosphere.picture.base, set = (q) => { game.settings.quality = q; game.applySettings(); };
+    const first = game.graphics, later = slow(), given = game.world.atmosphere.picture.sharp; set('medium'); const chosen = `${slow()} ${base()}`; game.settings.autoStep = 0; set('auto'); return { first, later, given, chosen, back: game.graphics };
+  });
+  check(run, 'quality', 'Graphics quality looks after itself, and leaves a choice alone', quality.first.includes('step 1') && !quality.later.includes('step 1 ') && quality.given < 1 && quality.chosen === 'medium medium' && quality.back.includes('step 1'), JSON.stringify(quality));
+  // The speed test hides what it draws, can be stopped, and touches no saved game.
+  const speed = await ev(async () => {
+    const saves = () => Object.keys(localStorage).filter((k) => /save|chapter/.test(k)).map((k) => localStorage.getItem(k)).join(), here = [game.player.x, game.player.z], turn = async () => { for (let i = 0; i < 40; i++) { game.speedTest.frame(0.1); await D.real(1); } };
+    game.save(); const before = saves(); game.toMenu(); await click('Settings'); const opened = await click('Test this Mac'); await turn(); const running = game.speedTest.running, title = document.querySelector('.menu.testing h1')?.innerText; await click('Stop'); for (let i = 0; i < 100 && game.speedTest.running; i++) { await turn(); await D.real(100); }
+    const out = { opened, running, title, stopped: !game.speedTest.running, same: before === saves(), film: !!game.camera.film }; await D.real(50); game.continueGame(1); game.camera.snap(); await D.advance(0.5); return { ...out, back: Math.hypot(game.player.x - here[0], game.player.z - here[1]) < 0.5 && game.state.mode === 'explore' };
+  });
+  check(run, 'speed test', 'The speed test can be stopped and changes no saved game', speed.opened === 'ok' && speed.running && speed.title && speed.stopped && speed.same && !speed.film && speed.back, JSON.stringify(speed));
+
   // The yellow star turns with the camera, and waits at the edge when the way is behind.
   const star = await ev(async () => { const m = document.querySelector('.marker'), at = async (turn) => { const t = game.quests.target, p = game.player; game.camera.yaw = Math.atan2(t[0] - p.x, t[2] - p.z) + turn; await D.advance(1 / 30); return parseFloat(m.style.left); }; return { ahead: await at(0), left: await at(0.6), behind: await at(2.5), colour: getComputedStyle(m, '::before').backgroundColor, name: m.title }; });
   await ev(() => { game.settings.textSize = 1; game.settings.plainText = false; game.applySettings(); game.camera.yaw = 0; return D.advance(0.1); }); await shot('star');

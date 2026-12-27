@@ -9,6 +9,7 @@ import { Color3, Constants, DynamicTexture, PBRMaterial, Texture, type Scene } f
 import { asset } from '../game/Assets';
 import { hash } from './Noise';
 import { WeatherPlugin } from './Shaders';
+import { PAINTED, STYLE } from './Style';
 
 export type MaterialKey =
   | 'masonry' | 'plaster' | 'wood' | 'charred' | 'thatch' | 'planks' | 'flagstone' | 'rock' | 'ancient' | 'dirt' | 'bark'
@@ -62,13 +63,13 @@ export class Materials implements Surfaces {
     if (key === 'black') m.albedoColor = new Color3(0.01, 0.01, 0.012);
     return m;
   }
-  private deeper(normal: Texture, level: number): Texture { const t = normal.clone(); t.level = level; return t; }
+  private deeper(normal: Texture, level: number): Texture { const t = normal.clone(); t.level = level * STYLE.relief; return t; }
 
   private readonly loaded = new Map<string, { colour: Texture; normal: Texture; detail: Texture }>();
   textures(name: string): { colour: Texture; normal: Texture; detail: Texture } {
     let t = this.loaded.get(name);
     if (!t) {
-      const load = (suffix: string) => { const x = new Texture(asset(`materials/${name}${suffix}.webp`), this.scene); x.anisotropicFilteringLevel = 8; return x; };
+      const load = (suffix: string) => { const x = new Texture(asset(`${PAINTED && suffix !== '_o' ? 'painted' : 'materials'}/${name}${suffix}.webp`), this.scene); x.anisotropicFilteringLevel = 8; return x; };
       t = { colour: load(''), normal: load('_n'), detail: load('_o') }; this.loaded.set(name, t);
     }
     return t;
