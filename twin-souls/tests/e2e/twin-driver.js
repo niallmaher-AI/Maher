@@ -64,10 +64,11 @@
   D.release = () => D.friend(() => { D.held = false; return 'ok'; });
 
   const use = D.use; D.use = async (id, answers) => {
+    await D.settled(0);
     const gate = gateOf(g, `i:${id}`), other = g.slot ? 0 : 1; if (gate?.hold && gate.only !== undefined && gate.only !== g.slot) { const r = await D.walk(...gate.hold.at, 0.5); if (r !== 'arrived') return `plate: ${r}`; await D.advance(0.4); }
     if (gate?.only === other) { const r = await D.friend(async (x) => { const r = await act(x); if (r === 'ok') return r; game.goToFriend(); await D.advance(0.3); return act(x); }, id); await D.settled(200); return r; }
     if (gate?.hold) { const r = await D.hold(gate.hold.at); if (r !== 'ok') return `plate: ${r}`; } if (gate?.near) await D.beside(gate.near); await D.advance(0.4);
-    const r = await use(id, answers); if (gate?.hold) await D.release(); return r;
+    const r = await use(id, answers); if (gate?.hold) await D.release(); await D.settled(0); return r;
   };
 
   /** Finishes a fight, with both playing in the same way. Points are spent as deeds, or the two would differ. */
@@ -84,7 +85,7 @@
   const prepare = (f) => (...a) => { desk.on = D.halt = true; return f(...a); };
   const begun = () => { desk.title?.remove(); desk.title = null; };
   g.startChapter = prepare((c, own) => { begun(); base.startChapter.call(g, c, own); }); g.startNew = prepare(() => { begun(); base.startNew.call(g); }); const begin = g.begin.bind(g); let loading = false; const tell = wire.onTell;
-  wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading && !(g.deed && g.performed)) desk.on = D.halt = true; begin(data, keep); };
+  wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading && !/\/assets\/|\/src\//.test(new Error().stack.split('\n')[2] ?? '')) desk.on = D.halt = true; begin(data, keep); };
   g.toMenu = prepare(() => { desk.title?.remove(); desk.title = document.createElement('div'); desk.title.className = 'menu on coop'; desk.title.style.display = 'none'; desk.title.innerText = 'Title'; const sub = document.createElement('p'); sub.className = 'sub'; desk.title.append(sub); document.body.append(desk.title); }); g.pause = () => {};
   desk.commit = async () => {
     desk.title?.remove(); desk.title = null; const { epoch } = pact, data = structuredClone(g.state.data), { x, y, z, yaw } = g.player; Object.assign(data.player, { x, y, z, yaw }); if (data.second) Object.assign(data.second, { x, y, z, yaw }); out({ t: 'save', epoch, data }); out({ t: 'back', on: true }); void D.friend(() => { wire.say({ t: 'back', on: true }); });

@@ -24,7 +24,7 @@ Open **http://localhost:5173/** in Chrome. The main menu offers both campaigns: 
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 847 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 857 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
 | `npm run test:coop` | Plays the Beacon Night from beginning to end in two real browsers. Run `npm run build:all` first |
 | `npm run test:twins` | Plays the first chapter for two in two real browsers, with a refresh, a cut line and a restarted host. `TWINS=1 node tests/e2e/playthrough.mjs city`, or the name of any other run below, plays that run with two browsers. Run `npm run build:all` first |

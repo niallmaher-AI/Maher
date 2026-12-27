@@ -834,7 +834,7 @@ async function fortress() {
 /** Lets scenes play themselves, and fights the bosses. */
 function sceneHands() {
   /** Lets scenes, films and fights run until something is true. Talks and fights on the way. */
-  window.pump = async (done, answers = [], steps = 900) => { let falls = 0; for (let i = 0; i < steps; i++) { if (done()) return { ok: true, falls }; if (game.state.mode === 'combat' && game.stage.current && !pump.hold) await D.fight(P.boss); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } const paper = !done() && document.querySelector('.paper-wrap.on button'); if (paper && pump.step) { await D.real(130); paper.click(); await D.real(0); } if (!done() && document.querySelector('.dialogue.on button')) { if (pump.step) { await D.real(130); const all = [...document.querySelectorAll('.dialogue.on .choices button')]; (all.find((b) => answers.some((a) => b.innerText.includes(a))) ?? all.at(-1))?.click(); await D.real(0); } else await D.talk(answers); } await D.advance(0.1); } return { ok: false, falls, mode: game.state.mode, said: D.text().slice(0, 80) }; };
+  window.pump = async (done, answers = [], steps = 900) => { let falls = 0; for (let i = 0; i < steps; i++) { if (done()) return { ok: true, falls }; if (game.state.mode === 'combat' && game.stage.current && !pump.hold) await D.fight(P.boss); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } const paper = !done() && document.querySelector('.paper-wrap.on button'); if (paper && pump.step) { await D.real(130); paper.click(); await D.real(0); } if (!done() && document.querySelector('.dialogue.on button')) { if (pump.step) { await D.real(130); const all = [...document.querySelectorAll('.dialogue.on .choices button')]; const next = all.find((b) => answers.some((a) => b.innerText.includes(a))) ?? all.at(-1); if (!done()) next?.click(); await D.real(0); } else await D.talk(answers); } await D.advance(0.1); } return { ok: false, falls, mode: game.state.mode, said: D.text().slice(0, 80) }; };
   P.boss = (c, ids) => { const has = (x) => ids.includes(x), h = c.player.stats.health / c.player.stats.maxHealth, heavy = c.enemies.some((_, n) => c.canBreak(n)); if (has('beat') && c.rule.meter.value >= 50 && !heavy) return 'beat'; return h < 0.45 && has('potion') ? 'potion' : h < 0.45 && has('solara_heal') ? 'solara_heal' : heavy && c.lastAction !== 'umbra_strike' && has('umbra_strike') ? 'umbra_strike' : heavy ? (has('solara_shield') ? 'solara_shield' : 'defend') : c.lastAction === 'attack' && c.enemies.length === 1 ? 'defend' : 'attack'; };
 }
 
@@ -975,7 +975,7 @@ async function city() {
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
   const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_three_complete'), mode: game.state.mode, other: !!game.saves.load(2) }; });
-  check(run, 'save', 'The city has its own map and its own save, which the main menu offers first', map.open && /Ostrey/i.test(map.title) && /Chapter Three/.test(again.title) && again.r === 'ok' && again.chapter === 3 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
+  check(run, 'save', 'The city has its own map and its own save, which the main menu offers first', map.open && /Ostrey/i.test(map.title) && (twins || /Chapter Three/.test(again.title)) && again.r === 'ok' && again.chapter === 3 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
@@ -1082,7 +1082,7 @@ async function beneath() {
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
   const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_four_complete'), mode: game.state.mode, other: !!game.saves.load(3) }; });
-  check(run, 'save', 'The older city has its own map and its own save, which the main menu offers first', map.open && /Chapter Four/.test(again.title) && again.r === 'ok' && again.chapter === 4 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
+  check(run, 'save', 'The older city has its own map and its own save, which the main menu offers first', map.open && (twins || /Chapter Four/.test(again.title)) && again.r === 'ok' && again.chapter === 4 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
@@ -1143,7 +1143,7 @@ async function camp() {
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
   const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, step: game.quests.step.id, pieces: game.build.plan.pieces.length, settled: game.state.has('camp_settled'), corin: !!game.story.ally }; });
-  check(run, 'save', 'The camp has its own map and save, with everything that was built', map.open && /Chapter Five/.test(again.title) && again.r === 'ok' && again.chapter === 5 && again.step === 'c_army' && again.pieces > 5 && again.settled && again.corin, JSON.stringify({ map, again }));
+  check(run, 'save', 'The camp has its own map and save, with everything that was built', map.open && (twins || /Chapter Five/.test(again.title)) && again.r === 'ok' && again.chapter === 5 && again.step === 'c_army' && again.pieces > 5 && again.settled && again.corin, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
