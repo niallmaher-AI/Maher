@@ -337,6 +337,16 @@ Finished pieces are joined into one object for each 12 metre square, for the rea
 
 The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` alone knows which key means sprint. That is why the player can change every key without any other file changing.
 
+### A fault must never cost the player anything
+
+Babylon draws the next picture only after the last one has succeeded, so a single error used to freeze the game for good. An error inside a scene used to leave the game in the mode for conversations, in which Kael cannot be moved. `Game.frame` and `Game.runScene` now catch both, and `Trouble.ts` decides what to do: carry on, go back to the last save, or, if the same thing happens again and again, stop at the main menu. A scene that waits for nothing at all for five seconds counts as a fault too (`Game.idle`). Anything new that a scene can wait for must therefore be added to `idle`.
+
+Every fault is written among the player's own notes. `Steps.ts` remembers where Kael has walked, as a way out of a corner. `tests/e2e/trouble.mjs` causes each of these faults and checks what follows.
+
+### Places are taken down again
+
+Each place away from Harrowmere is built when it is first needed (`World.raise`) and taken down when a game is begun or loaded somewhere else (`World.tidy`). So nothing outside `World` may keep hold of a wall, a light or a mesh of a place from one visit to the next. Look it up again in `reset()`.
+
 ### Waiting uses game time
 
 `Clock.ts` provides `wait(0.3)`. It pauses when the game pauses, unlike the browser's own timer. It also lets the robot player run faster than real time.

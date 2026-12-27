@@ -290,8 +290,10 @@ export class Game {
   /** Helps a player whose keys work against each other, or who has been walled in. */
   private watchSteps(dt: number): void {
     const held = (a: 'forward' | 'back' | 'left' | 'right') => this.input.isHeld(a), why = this.steps.trying(dt, { forward: held('forward'), back: held('back'), left: held('left'), right: held('right') }, this.camera.yaw, this.player);
-    if (why === 'keys') this.input.release(); else if (why === 'caught') this.hud.notice('Can Kael not get out? Press Esc and choose I am stuck');
+    if (why === 'keys') this.input.release(); else if (why === 'caught' && this.wayOut) this.hud.notice(this.wayOut);
   }
+  /** What to tell somebody who has been walled in, if there is a way out to tell them of. */
+  protected get wayOut(): string | null { return 'Can Kael not get out? Press Esc and choose I am stuck'; }
   /** Just before something happens that may take long or go wrong, so that nothing done until now can be lost. */
   protected saveFirst(): void { if (this.canSave && this.autosaveIn < 27) this.save(); }
   /** After a small change worth keeping: save within a few seconds, so that many changes make one save. */

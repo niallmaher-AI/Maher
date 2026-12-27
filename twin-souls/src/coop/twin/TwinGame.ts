@@ -293,6 +293,8 @@ export class TwinGame extends Game {
 
   /** A scene may be waiting for the friend, and the server watches over that. */
   protected override get idle(): boolean { return !this.ready || !this.begun ? super.idle : false; }
+  /** The pause page for two has other ways out. */
+  protected override get wayOut(): null { return null; }
   /** Something cannot go on here. The server takes both back to the last save together. */
   protected override goBack(when: string, error: unknown): void { if (!this.ready || !pact.epoch) { super.goBack(when, error); return; } this.noteTrouble(when, error); wire.say({ t: 'fault', epoch: pact.epoch, why: `${when}: ${error instanceof Error ? error.message : String(error)}` }); }
 
