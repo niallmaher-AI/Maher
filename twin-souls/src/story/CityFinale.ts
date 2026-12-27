@@ -40,11 +40,11 @@ export class CityFinale {
     const g = this.game, s = g.state; if (s.has('cat_fate')) return;
     await g.playScene(async () => {
       if (last) s.set('cat_pressed');
-      await g.fade(async () => { this.arrive(CX + 27, 0, CISTERN.minZ - 1.9, 0.35); g.camera.frame(new Vector3(CX + 25.6, 2.9, CISTERN.minZ - 2.4), new Vector3(CX + 28.6, -1.3, -19.8)); }); g.audio.play('mew');
+      await g.fade(async () => { g.hud.hush(); this.arrive(CX + 26.6, 0, CISTERN.minZ - 1.9, 0.35); g.camera.frame(new Vector3(CX + 27.3, 1.75, CISTERN.minZ - 0.45), new Vector3(CX + 28.6, -1.2, -19.7)); }); g.audio.play('mew');
       await g.dialogue.run('cat_meet');
       if (s.data.flags.cat_fate === 'saved') {
         g.audio.play('stone'); g.audio.play('crumble');
-        await g.fade(async () => { this.arrive(CX + 25, 0, -26.4, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; g.camera.frame(new Vector3(c.x - 1.5, 0.95, c.z - 1.3), new Vector3(c.x + 0.1, 0.2, c.z)); });
+        await g.fade(async () => { this.arrive(CX + 25, 0, -26.4, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; c.turn(-0.4, 1); c.resting = true; g.camera.frame(new Vector3(c.x + 0.75, 0.62, c.z + 1.25), new Vector3(c.x - 0.12, 0.3, c.z)); });
         g.cityLife.purr(); await g.dialogue.run('cat_keep');
         if (s.has('cat_with')) await g.cityLife.nameCat(); else await g.fade(async () => { g.cityLife.reset(); });
       } else if (s.data.flags.cat_fate === 'lost') { await g.fade(async () => { this.arrive(last ? CX + 6.8 : CX + 27, 0, last ? -16 : CISTERN.minZ - 2, last ? 0 : Math.PI); }); }

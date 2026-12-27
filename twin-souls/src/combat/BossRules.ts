@@ -13,7 +13,7 @@ export const BOSS = {
   /** What is left of an attack that General Thrale has just seen, and the share of health at which he stops being polite. */
   seenBefore: 0.35, inEarnest: 0.5, earnestPower: 1.3,
   /** A fallen warden is rung up again after this many rounds, with this share of its health, and no more than this many times in all. */
-  tollAfter: 2, tollWith: 0.4, tolls: 3,
+  tollAfter: 2, tollWith: 0.5, tolls: 2,
   /** What is left of the power of a sword that the Herald has just called by name, and how much the other one gains. */
   called: 0.2, uncalled: 1.35,
   /** Below this share of his health the Herald uses every voice at once. */
@@ -88,7 +88,7 @@ export function heraldRule(): EncounterRule {
   /** Umbra is called in odd rounds and Solara in even ones. */
   const umbra = (c: CombatManager) => c.round % 2 === 1;
   return {
-    status: (c) => (umbra(c) ? 'He has called Umbra by name. Shadow hardly answers you this round. Trust Solara, or plain steel.' : 'He has called Solara by name. Her light hardly burns this round. Trust Umbra, or plain steel.'),
+    status: (c) => (umbra(c) ? 'He has called Umbra by name. Shadow hardly answers you this round. Trust Solara, and plain steel.' : 'He has called Solara by name. Her light hardly burns this round. Umbra is angry, and strikes harder.'),
     modifyDamage: (c, _t, damage, kind) => (kind !== 'light' && kind !== 'shadow' ? damage : damage * ((kind === 'shadow') === umbra(c) ? BOSS.called : BOSS.uncalled)),
     endOfRound: (c) => {
       const e = c.enemies[0]; if (e.health <= 0) return;

@@ -8,9 +8,10 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { captainRule, firstRankRule, thraleRule } from '../../src/combat/BossRules';
+import { captainRule, firstRankRule, heraldRule, thraleRule, wardensRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
+import { CITY_PATROLS } from '../../src/data/city';
 import { PATROLS } from '../../src/data/enemies';
 import { MOUNTAIN_PATROLS } from '../../src/data/mountain';
 import { GameState, newGame } from '../../src/game/GameState';
@@ -36,6 +37,8 @@ export const KAELS = {
   thorough: { level: 6, might: 8, vigour: 7, spirit: 4, guard: 1, gear: { ...twins, armour: 'hauberk', trinket: 'healers_charm', cloak: 'white_cloak' }, potions: 4, powers: true, flags: ['blades_sharpened', 'shrine_blessed'] },
   vault: { level: 7, might: 9, vigour: 8, spirit: 4, guard: 1, gear: { ...twins, armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' }, potions: 4, powers: true, flags: ['blades_sharpened'] },
   ending: { level: 8, might: 10, vigour: 9, spirit: 4, guard: 1, gear: { ...twins, armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' }, potions: 3, powers: true, flags: ['blades_sharpened'] },
+  city: { level: 8, might: 9, vigour: 8, spirit: 5, guard: 2, gear: { ...twins, armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' }, potions: 4, powers: true },
+  cityEnd: { level: 9, might: 10, vigour: 9, spirit: 5, guard: 2, gear: { ...twins, armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -57,7 +60,10 @@ const sensible: Plan = (c, can) => {
 const plain: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : 'attack');
 /** Never makes the same attack twice running, because General Thrale remembers. */
 const varied: Plan = (c, can) => { const id = sensible(c, can); return id !== c.lastAction || !['attack', 'umbra_strike'].includes(id) ? id : id === 'attack' && can('umbra_strike') ? 'umbra_strike' : id === 'umbra_strike' && !c.enemies[0].intent.heavy ? 'attack' : can('solara_shield') ? 'solara_shield' : 'defend'; };
+/** Saves Umbra for the rounds in which the Herald has called Solara. */
+const deaf: Plan = (c, can) => { const id = sensible(c, can); if (c.round % 2 === 0 || id !== 'umbra_strike') return id; return c.enemies[0].intent.heavy ? (can('solara_shield') ? 'solara_shield' : 'defend') : 'attack'; };
 export const plans: Record<string, Plan> = {
+  deaf,
   sensible, varied,
   corin: (c, can) => (low(c) && can('potion') ? 'potion' : ['keepsake', 'umbra_whisper', 'solara_whisper', 'appeal'].find((id) => can(id) && !(id === 'umbra_whisper' && c.enemies[0].health < 40)) ?? 'defend'),
   vigil: (c, can) => (c.enemies[0].intent.heavy && can('solara_shield') ? 'solara_shield' : low(c, 0.6) && can('solara_heal') ? 'solara_heal' : low(c) && can('potion') ? 'potion' : 'defend'),
@@ -67,13 +73,13 @@ export const plans: Record<string, Plan> = {
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
-export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number }; times?: number } = {}): Result {
+export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number }; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean } = {}): Result {
   const [perfect, good] = PLAYERS[player], times = o.times ?? 1500; let won = 0, cost = 0, rounds = 0, seed = 7;
   const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   for (let n = 0; n < times; n++) {
     const p = make(kael), c = new CombatManager(enemies, p, o.rule?.() ?? {}, random, o.ally, () => difficulty); let hurt = 0;
     while (c.outcome === 'ongoing' && c.round < 60) {
-      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => a.h - b.h)[0].i;
+      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => (o.even ? b.h - a.h : a.h - b.h))[0].i;
       const before = c.player.stats.health; let healed = 0;
       for (const e of c.act(id, heavy >= 0 ? heavy : weakest, () => { const r = random(); return (r < perfect ? 'perfect' : r < perfect + good ? 'good' : 'ordinary') as Grade; })) if (e.t === 'playerHeal') healed += e.amount;
       hurt += before + healed - c.player.stats.health;
@@ -84,7 +90,7 @@ export function measure(enemies: string[], kael: Kael, player: Player, difficult
 }
 
 const at: Record<string, keyof typeof KAELS> = { lone_soldier: 'village', field_forsaken: 'village', kings_patrol: 'village', tunnel_dead: 'tunnels' };
-export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number } }[] = [
+export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number }; even?: boolean }[] = [
   { name: 'Corin, saving him', enemies: ['corin'], kael: 'village', plan: plans.corin, rule: () => lostVillagerRule({ startingGrip: 100, hasKeepsake: true }) },
   ...PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: at[p.id] ?? 'village' as const })),
   { name: 'kings_patrol, level 1, no powers', enemies: ['kingsman', 'kingsman'], kael: 'first', plan: plain }, { name: 'tunnel_dead, no powers', enemies: ['forsaken_soldier', 'forsaken_villager'], kael: 'tunnels', plan: plain },
@@ -94,4 +100,7 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   { name: 'General Thrale', enemies: ['thrale'], kael: 'ending', rule: thraleRule, plan: varied }, { name: 'General Thrale, repeating', enemies: ['thrale'], kael: 'ending', rule: thraleRule },
   { name: 'The vanguard', enemies: ['kings_guard', 'kings_guard', 'kings_guard'], kael: 'ending', ally: { name: 'Jem', power: 10 } },
   { name: 'The King\'s captain', enemies: ['kings_guard', 'kings_captain', 'kings_guard'], kael: 'ending', rule: () => captainRule(), ally: { name: 'Jem', power: 10 } },
+  ...CITY_PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: 'city' as const })),
+  { name: 'The wardens, evenly', enemies: ['bell_warden', 'bell_warden'], kael: 'city', rule: wardensRule, even: true }, { name: 'The wardens, one at a time', enemies: ['bell_warden', 'bell_warden'], kael: 'city', rule: wardensRule },
+  { name: 'The Herald', enemies: ['herald'], kael: 'cityEnd', rule: heraldRule, plan: deaf }, { name: 'The Herald, not listening', enemies: ['herald'], kael: 'cityEnd', rule: heraldRule },
 ];

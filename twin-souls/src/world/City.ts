@@ -51,9 +51,9 @@ export function buildCity(scene: Scene, materials: Materials, collision: Collisi
 /** Still, dark water. The sky does most of the work. */
 function waterSurface(scene: Scene, root: TransformNode, area: Rect, name: string): Mesh {
   let m = scene.getMaterialByName('canal-water') as PBRMaterial | null;
-  if (!m) { m = new PBRMaterial('canal-water', scene); m.albedoColor = new Color3(0.03, 0.05, 0.05); m.metallic = 0; m.roughness = 0.09; m.maxSimultaneousLights = MAX_LIGHTS; m.alpha = 0.93; }
+  if (!m) { m = new PBRMaterial('canal-water', scene); m.albedoColor = new Color3(0.006, 0.011, 0.011); m.metallic = 0; m.roughness = 0.12; m.environmentIntensity = 0.55; m.maxSimultaneousLights = MAX_LIGHTS; m.alpha = 0.93; }
   const mesh = CreateGround(name, { width: area.maxX - area.minX, height: area.maxZ - area.minZ }, scene);
-  mesh.material = m; mesh.parent = root; mesh.position.set((area.minX + area.maxX) / 2, 0, (area.minZ + area.maxZ) / 2); mesh.isPickable = false; return mesh;
+  mesh.material = m; mesh.receiveShadows = true; mesh.parent = root; mesh.position.set((area.minX + area.maxX) / 2, 0, (area.minZ + area.maxZ) / 2); mesh.isPickable = false; return mesh;
 }
 
 /** The ground: pale flags everywhere except where the canal and the cistern are cut into it. */
@@ -213,7 +213,10 @@ function locks(b: Builder, scene: Scene, materials: Materials, root: TransformNo
   const g = new Builder(scene, materials, b.collision, b.atmosphere, node), bx = (BARGE.minX + BARGE.maxX) / 2, half = (BARGE.maxX - BARGE.minX) / 2; g.random = randomFrom(5);
   // Drawn with its deck at height 0, and moved up and down with the water.
   g.box('planks', bx, -0.12, mid, half * 2 - 0.1, 0.12, wide - 0.1, { tint: 0.7, tile: 2.2 }); for (const s of [-1, 1]) { g.box('planks', bx + s * (half - 0.05), -1.25, mid, 0.14, 1.45, wide - 0.3, { tint: 0.45 }); g.box('planks', bx, -1.25, mid + s * (wide / 2 - 0.12), half * 2 - 0.2, 1.2, 0.14, { tint: 0.45 }); }
-  for (const z of [-3.6, 0.2, 3.4]) g.box('thatch', bx + 1.1, 0, mid + z, 0.7, 0.5, 1, { ry: z, tint: 0.7, rough: 0.05 }); g.build('barge', scene, materials, node, false);
+  for (const z of [-3.6, 0.2, 3.4]) g.box('thatch', bx + 1.1, 0, mid + z, 0.7, 0.5, 1, { ry: z, tint: 0.7, rough: 0.05 }); 
+  // A rail along each side, so that nobody steps off by cutting a corner.
+  for (const s of [-1, 1]) { for (const z of [-5.4, -1.8, 1.8, 5.4]) g.beam('wood', [bx + s * (half - 0.08), 0, mid + z], [bx + s * (half - 0.08), 0.85, mid + z], 0.1, { tint: 0.5 }); g.beam('wood', [bx + s * (half - 0.08), 0.82, mid - 5.5], [bx + s * (half - 0.08), 0.82, mid + 5.5], 0.08, { tint: 0.5 }); b.blocker(bx + s * (half - 0.05), -0.3, mid, 0.14, 1.4, wide - 0.2); }
+  g.build('barge', scene, materials, node, false);
   const deck = b.collision.addFloor(BARGE.minX, BARGE.maxX, BARGE.minZ, BARGE.maxZ, deckAt(1));
   return { pounds, barge: { node, deck } };
 }
@@ -235,7 +238,7 @@ function oldCistern(b: Builder, scene: Scene, materials: Materials, root: Transf
   b.box('rock', x, bed - 0.2, z, w, 0.25, d, { tint: 0.3 }); b.beam('wood', [minX + 0.1, -1.72, z + 1], [maxX - 0.1, -1.45, z + 0.7], 0.3, { tint: 0.55 });
   // The winch.
   for (const s of [-1, 1]) b.beam('wood', [x + 1.6 + s * 0.8, 0.6, minZ - 0.1], [x + 1.6, 2.7, z - 0.9], 0.14, { tint: 0.5 }); b.beam('wood', [x + 1.6, 0.6, z + 2.6], [x + 1.6, 2.7, z - 0.9], 0.14, { tint: 0.5 }); b.cylinder('metal', x + 1.6, 2.35, z - 0.9, 0.3, 0.12, { rx: Math.PI / 2, tint: 0.25 });
-  wheel(b, x - 2, minZ - 1.1); b.finish('cistern', true);
+  wheel(b, x - 2, minZ - 1.1); brazier(b, x - 4.6, minZ - 1.6, 0, 0.8); b.finish('cistern', true);
   const box = new TransformNode('strongbox', scene); box.parent = root; const g = new Builder(scene, materials, b.collision, b.atmosphere, box);
   g.box('planks', x + 1.6, -2.3, z - 0.9, 0.95, 0.6, 0.65, { tint: 0.55 }); for (const s of [-0.3, 0.3]) g.box('metal', x + 1.6 + s, -2.32, z - 0.9, 0.08, 0.64, 0.69, { tint: 0.3 }); g.beam('metal', [x + 1.6, -1.7, z - 0.9], [x + 1.6, 2.35, z - 0.9], 0.05, { tint: 0.25 }); g.build('strongbox', scene, materials, box, false);
   return { water: waterSurface(scene, root, CISTERN, 'cistern-water'), box };

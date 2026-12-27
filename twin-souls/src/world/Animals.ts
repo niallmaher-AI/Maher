@@ -7,6 +7,8 @@ import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { MeshBatch } from './MeshBatch';
 
+/** How far back a sitting cat leans, in radians. */
+const SIT = 0.55;
 export type AnimalKind = 'dog' | 'ewe' | 'deer' | 'hen' | 'crow' | 'cat';
 type Rgb = [number, number, number];
 
@@ -35,14 +37,14 @@ const SHAPES: Record<AnimalKind, Shape> = {
     b.box('cloth', 0, 0.38, 0.12, 0.014, 0.045, 0.07, { tint: [0.5, 0.03, 0.02] }); b.box('gold', 0, 0.325, 0.18, 0.02, 0.02, 0.045, { tint: 0.8 }); for (const s of [-1, 1]) b.box('gold', s * 0.04, 0, 0, 0.014, 0.13, 0.014, { tint: 0.7 });
   } },
   // Black, with a white face, chest and feet.
-  cat: { hip: 0.17, stride: 13, legs: { x: 0.042, front: 0.105, back: -0.115, thick: 0.034, tint: CAT, feet: CAT_WHITE }, body: (b) => {
-    b.ball('cloth', 0, 0.205, 0.06, 0.125, 0.145, 0.21, { tint: CAT }); b.ball('cloth', 0, 0.205, -0.09, 0.13, 0.145, 0.22, { tint: CAT }); b.ball('cloth', 0, 0.19, 0.135, 0.085, 0.125, 0.09, { tint: CAT_WHITE }); b.ball('cloth', 0, 0.15, 0.02, 0.085, 0.06, 0.2, { tint: CAT_WHITE });
-    b.beam('cloth', [0, 0.23, 0.12], [0, 0.31, 0.175], 0.075, { tint: CAT }); b.ball('cloth', 0, 0.335, 0.195, 0.118, 0.105, 0.11, { tint: CAT }); b.ball('cloth', 0, 0.312, 0.238, 0.062, 0.05, 0.05, { tint: CAT_WHITE }); b.ball('cloth', 0, 0.35, 0.236, 0.022, 0.07, 0.03, { tint: CAT_WHITE }); b.ball('black', 0, 0.322, 0.263, 0.014, 0.01, 0.01);
+  cat: { hip: 0.17, stride: 13, legs: { x: 0.042, front: 0.105, back: -0.115, thick: 0.042, tint: CAT, feet: CAT_WHITE }, body: (b) => {
+    b.ball('hair', 0, 0.205, 0.06, 0.125, 0.145, 0.21, { tint: CAT }); b.ball('hair', 0, 0.205, -0.09, 0.13, 0.145, 0.22, { tint: CAT }); b.ball('hair', 0, 0.19, 0.135, 0.085, 0.125, 0.09, { tint: CAT_WHITE }); b.ball('hair', 0, 0.15, 0.02, 0.085, 0.06, 0.2, { tint: CAT_WHITE });
+    b.beam('hair', [0, 0.22, 0.11], [0, 0.285, 0.165], 0.095, { tint: CAT }); b.ball('hair', 0, 0.305, 0.195, 0.142, 0.125, 0.128, { tint: CAT }); b.ball('hair', 0, 0.278, 0.243, 0.08, 0.062, 0.058, { tint: CAT_WHITE }); b.ball('hair', 0, 0.32, 0.243, 0.026, 0.08, 0.034, { tint: CAT_WHITE }); b.ball('black', 0, 0.29, 0.272, 0.016, 0.01, 0.01);
     for (const s of [-1, 1]) {
-      b.cylinder('cloth', s * 0.036, 0.37, 0.185, 0.026, 0.055, { sides: 4, top: 0.05, rz: s * -0.18, tint: CAT }); b.ball('gold', s * 0.03, 0.346, 0.242, 0.02, 0.018, 0.012, { tint: [0.75, 1, 0.3] }); b.ball('black', s * 0.03, 0.346, 0.2475, 0.007, 0.016, 0.006);
-      for (let i = -1; i <= 1; i++) b.beam('paper', [s * 0.028, 0.31 + i * 0.005, 0.25], [s * 0.095, 0.314 + i * 0.014, 0.24], 0.0025, { tint: 1.2 });
+      b.cylinder('hair', s * 0.045, 0.35, 0.185, 0.032, 0.062, { sides: 4, top: 0.05, rz: s * -0.18, tint: CAT }); b.ball('gold', s * 0.036, 0.318, 0.25, 0.026, 0.023, 0.014, { tint: [0.75, 1, 0.3] }); b.ball('black', s * 0.036, 0.318, 0.2565, 0.009, 0.02, 0.006);
+      for (let i = -1; i <= 1; i++) b.beam('paper', [s * 0.034, 0.276 + i * 0.006, 0.26], [s * 0.115, 0.28 + i * 0.016, 0.25], 0.0025, { tint: 1.2 });
     }
-    b.beam('cloth', [0, 0.24, -0.18], [0, 0.31, -0.27], 0.032, { tint: CAT }); b.beam('cloth', [0, 0.305, -0.265], [0.015, 0.42, -0.29], 0.028, { tint: CAT }); b.beam('cloth', [0.015, 0.415, -0.29], [0.03, 0.47, -0.25], 0.026, { tint: CAT_WHITE });
+    b.beam('hair', [0, 0.24, -0.18], [0, 0.31, -0.27], 0.032, { tint: CAT }); b.beam('hair', [0, 0.305, -0.265], [0.015, 0.42, -0.29], 0.028, { tint: CAT }); b.beam('hair', [0.015, 0.415, -0.29], [0.03, 0.47, -0.25], 0.026, { tint: CAT_WHITE });
   } },
   crow: { hip: 0.1, stride: 14, body: (b) => {
     b.ball('cloth', 0, 0.14, 0, 0.11, 0.12, 0.25, { tint: CROW }); b.ball('cloth', 0, 0.22, 0.11, 0.08, 0.08, 0.09, { tint: CROW }); b.box('black', 0, 0.205, 0.18, 0.02, 0.024, 0.07); b.box('cloth', 0, 0.12, -0.17, 0.07, 0.02, 0.14, { rx: -0.15, tint: CROW });
@@ -72,13 +74,14 @@ export class Animal {
     const { legs, hip } = this.shape;
     if (legs) for (const [s, z, phase] of [[-1, legs.front, 0], [1, legs.front, Math.PI], [-1, legs.back, Math.PI], [1, legs.back, 0]] as const) {
       const node = new TransformNode(`${kind}:leg`, scene); node.parent = this.body; node.position.set(s * legs.x, hip, z);
-      part(node, (b) => { b.cylinder('cloth', 0, -hip, 0, legs.thick * 0.75, hip + Math.min(0.08, hip * 0.25), { sides: 7, top: 1.6, tint: legs.tint }); if (legs.feet) b.ball('cloth', 0, -hip + 0.018, 0.012, legs.thick * 1.25, 0.05, legs.thick * 1.7, { tint: legs.feet }); }); this.limbs.push({ node, phase });
+      part(node, (b) => { b.cylinder(legs.feet ? 'hair' : 'cloth', 0, -hip, 0, legs.thick * 0.75, hip + Math.min(0.08, hip * 0.25), { sides: 7, top: 1.6, tint: legs.tint }); if (legs.feet) b.ball('hair', 0, -hip + 0.018, 0.012, legs.thick * 1.25, 0.05, legs.thick * 1.7, { tint: legs.feet }); }); this.limbs.push({ node, phase });
     }
     if (kind === 'crow') for (const side of [-1, 1]) {
       const node = new TransformNode('crow:wing', scene); node.parent = this.body; node.position.set(side * 0.04, 0.17, 0.01);
       part(node, (b) => b.box('cloth', side * 0.15, 0, -0.02, 0.3, 0.014, 0.14, { tint: CROW })); this.wings.push({ node, side });
     }
     this.meshes.forEach((m) => { m.isPickable = false; });
+    if (kind === 'cat') this.root.scaling.setAll(1.25); // A big cat, so that the player can find it in a street.
     this.show();
   }
 
@@ -100,12 +103,14 @@ export class Animal {
   update(dt: number): void {
     this.time += dt; this.stride += dt * this.shape.stride * Math.min(1.6, this.speed / 2.4);
     const moving = this.speed > 0.1, swing = moving ? Math.min(0.75, 0.25 + this.speed * 0.09) : 0;
-    for (const l of this.limbs) { const want = this.resting ? (l.node.position.z > 0 ? -1.35 : 1.35) : Math.sin(this.stride + l.phase) * swing; l.node.rotation.x += (want - l.node.rotation.x) * Math.min(1, dt * 12); }
-    const low = this.resting ? -this.shape.hip * 0.72 : moving ? Math.abs(Math.sin(this.stride)) * 0.03 : Math.sin(this.time * 2) * 0.004;
+    // A cat sits up, with its hind legs folded under it. The others lie down.
+    const sits = this.resting && this.kind === 'cat';
+    for (const l of this.limbs) { const front = l.node.position.z > 0, want = sits ? (front ? SIT : SIT - 1.45) : this.resting ? (front ? -1.35 : 1.35) : Math.sin(this.stride + l.phase) * swing; l.node.rotation.x += (want - l.node.rotation.x) * Math.min(1, dt * 12); }
+    const low = sits ? -0.035 : this.resting ? -this.shape.hip * 0.72 : moving ? Math.abs(Math.sin(this.stride)) * 0.03 : Math.sin(this.time * 2) * 0.004;
     this.body.position.y += (low - this.body.position.y) * Math.min(1, dt * 8);
     // Small birds dip to peck when they are standing still.
     const peck = !this.limbs.length && !moving && !this.flying && Math.sin(this.time * 0.9) > 0.55 ? 0.5 + Math.sin(this.time * 9) * 0.25 : 0;
-    this.body.rotation.x += (peck - this.body.rotation.x) * Math.min(1, dt * 10);
+    this.body.rotation.x += ((sits ? -SIT : peck) - this.body.rotation.x) * Math.min(1, dt * 10);
     for (const w of this.wings) { w.node.rotation.z = this.flying ? w.side * Math.sin(this.time * 24) * 0.9 : w.side * -1.25; w.node.scaling.x = this.flying ? 1.25 : 0.6; }
   }
   setVisible(on: boolean): void { if (this.root.isEnabled() !== on) this.root.setEnabled(on); }
