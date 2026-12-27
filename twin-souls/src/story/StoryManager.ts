@@ -4,7 +4,7 @@
  */
 import { CHAPTERS } from '../data/chapters';
 import { ENEMIES, PATROLS, type PatrolDef } from '../data/enemies';
-import type { InteractionDef } from '../data/interactions';
+import type { InteractionDef, TriggerDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
 import { KERROW_FIRE, RESIDENTS } from '../data/cairnhold';
 import { KERROW, MOUNTAIN_PATROLS } from '../data/mountain';
@@ -16,6 +16,7 @@ import type { Game } from '../game/Game';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../combat/EncounterRules';
 import { giveSpear } from '../player/Extras';
 import { createCharacter, type LookId } from '../player/PersonModel';
+import type { PlayerController } from '../player/PlayerController';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
 import type { Onward } from '../ui/PauseMenu';
@@ -37,7 +38,10 @@ import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 import { notice, slip, suspect, type Slip } from './Watch';
 
-interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
+export interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
+/** Something that can be used. The key names it, so that two computers can speak of the same thing. */
+export interface Offer { key: string; prompt: string; use: () => void; quiet?: boolean }
+interface Place extends Offer { x: number; y: number; z: number; radius: number; last?: number; /** Offered only if nothing else is in reach. */ idle?: boolean }
 const OBELISK_SECONDS = 22;
 /** What there is to do in Harrowmere once the story is over. */
 const HOME_AT_LAST = CHAPTERS[10].interactions.filter((i) => i.id.startsWith('ln_h_'));
@@ -59,7 +63,7 @@ export class StoryManager {
   private allyId = '';
   private corinStep = 0;
   patrols: Patrol[] = [];
-  private obeliskTimer = 0;
+  protected obeliskTimer = 0;
   private corinTalked = false;
   private readonly finale: Finale;
   private readonly city: CityFinale;
@@ -70,7 +74,7 @@ export class StoryManager {
   private readonly quiet: QuietFinale;
   private readonly fallen: FallenFinale;
   private readonly last: LastFinale;
-  constructor(private readonly game: Game) { this.finale = new Finale(game, this); this.city = new CityFinale(game, this); this.under = new UnderFinale(game, this); this.camp = new CampFinale(game, this); this.archive = new ArchiveFinale(game, this); this.moor = new MoorFinale(game, this); this.quiet = new QuietFinale(game, this); this.fallen = new FallenFinale(game, this); this.last = new LastFinale(game, this); }
+  constructor(protected readonly game: Game) { this.finale = new Finale(game, this); this.city = new CityFinale(game, this); this.under = new UnderFinale(game, this); this.camp = new CampFinale(game, this); this.archive = new ArchiveFinale(game, this); this.moor = new MoorFinale(game, this); this.quiet = new QuietFinale(game, this); this.fallen = new FallenFinale(game, this); this.last = new LastFinale(game, this); }
 
   // --- Setting the scene from the story flags ------------------------------
 
@@ -98,7 +102,7 @@ export class StoryManager {
   private get home(): boolean { return this.game.state.data.visiting === 1 && this.game.state.has('ln_home'); }
   private visited: { place: number; list: InteractionDef[] } | null = null;
   /** What happened here has happened. Nothing in a place that Kael comes back to starts by itself. */
-  private get triggers() { return this.game.state.data.visiting ? [] : CHAPTERS[this.game.chapter].triggers; }
+  protected get triggers() { return this.game.state.data.visiting ? [] : CHAPTERS[this.game.chapter].triggers; }
 
   /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
   reset(): void {
@@ -206,33 +210,39 @@ export class StoryManager {
     if (this.game.state.mode === 'explore') this.checkTriggers();
   }
 
-  private checkTriggers(): void {
+  protected checkTriggers(): void {
     const g = this.game, p = g.player;
     for (const t of this.triggers) {
-      if (Math.abs(p.y - t.at[1]) > 2.5 || Math.hypot(p.x - t.at[0], p.z - t.at[2]) > t.radius || g.state.has(`seen_${t.id}`) || !g.consequences.allowed(t.if)) continue;
-      // Triggers that start a scene mark themselves done through the scene's own flag, so that a retry is possible.
-      if (!t.do?.some((e) => 'run' in e)) g.state.set(`seen_${t.id}`);
-      if (t.thought) g.hud.think(t.thought);
-      g.consequences.apply(t.do);
+      if (Math.abs(p.y - t.at[1]) > 2.5 || Math.hypot(p.x - t.at[0], p.z - t.at[2]) > t.radius || !this.waiting(t)) continue;
+      this.setOff(t);
       if (g.state.mode !== 'explore') return;
     }
+  }
+  /** Has this not happened yet, and may it happen now? */
+  protected waiting(t: TriggerDef): boolean { return !this.game.state.has(`seen_${t.id}`) && this.game.consequences.allowed(t.if); }
+  protected setOff(t: TriggerDef): void {
+    const g = this.game;
+    // Triggers that start a scene mark themselves done through the scene's own flag, so that a retry is possible.
+    if (!t.do?.some((e) => 'run' in e)) g.state.set(`seen_${t.id}`);
+    if (t.thought) g.hud.think(t.thought);
+    g.consequences.apply(t.do);
   }
 
   /** Whoever stands beside Kael in a fight: his ally, or Corin once he walks with him. */
   get companion(): Actor | null { return this.ally ?? (this.game.state.has('corin_saved') ? this.corin : null); }
-  private moveCompanion(dt: number): void {
+  protected moveCompanion(dt: number): void {
     const c = this.corin, g = this.game, p = g.player, s = g.state;
     if (!c || !s.has('corin_saved')) return;
     if (!s.has('hatch_open')) {
       // Leading: walk to the next point, but wait if Kael falls behind.
       const [x, z] = CORIN_ROUTE[this.corinStep], last = this.corinStep === CORIN_ROUTE.length - 1;
       if (c.distanceTo(p.x, p.z) > 11) { c.stand(); c.face(p.x, p.z, dt); return; }
-      if (c.walk(x, z, c.distanceTo(p.x, p.z) < 3 ? 3.6 : 3, dt, g.world.collision) < 0.5) { if (!last) this.corinStep++; else { c.stand(); c.face(p.x, p.z, dt); if (!this.corinTalked && c.distanceTo(p.x, p.z) < 4) { this.corinTalked = true; void g.playScene(async () => { await g.dialogue.run('corin_hatch'); }); } } }
+      if (c.walk(x, z, c.distanceTo(p.x, p.z) < 3 ? 3.6 : 3, dt, g.world.collision) < 0.5) { if (!last) this.corinStep++; else { c.stand(); c.face(p.x, p.z, dt); if (!this.corinTalked && c.distanceTo(p.x, p.z) < 4) { this.corinTalked = true; this.run('corin_hatch'); } } }
       return;
     }
     this.follow(c, dt);
   }
-  private follow(c: Actor, dt: number): void {
+  protected follow(c: Actor, dt: number): void {
     const g = this.game, p = g.player, d = c.distanceTo(p.x, p.z);
     if (d > 12 || Math.abs(c.y - p.y) > 4.5) { if (p.grounded) this.beside(c, p); return; }
     // The camera looks over Kael's shoulder, so nobody who walks with him stops straight behind him.
@@ -240,21 +250,25 @@ export class StoryManager {
     if (d > 2.6 || behind) c.walk(x, z, d > 5 ? 6.4 : 3.2, dt, g.world.collision); else c.stand();
   }
   /** Puts somebody at Kael's side, or behind him where there is a wall in the way. */
-  private beside(c: Actor, p: { x: number; y: number; z: number; yaw: number }): void {
+  protected beside(c: Actor, p: { x: number; y: number; z: number; yaw: number }): void {
     const x = p.x + Math.cos(p.yaw) * 1.5, z = p.z - Math.sin(p.yaw) * 1.5, free = !this.game.world.collision.push(x, z, p.y, 0.4).hit;
     c.place(free ? x : p.x - Math.sin(p.yaw) * 1.6, p.y, free ? z : p.z - Math.cos(p.yaw) * 1.6);
   }
 
-  private movePatrols(dt: number): void {
-    const g = this.game, p = g.player;
+  /** Whom these are after: Kael, or with two players whoever they notice first. */
+  protected prey(_patrol: Patrol): PlayerController { return this.game.player; }
+  /** They have caught up with somebody. */
+  protected meet(patrol: Patrol): void { void this.fightPatrol(patrol); }
+  protected movePatrols(dt: number): void {
+    const g = this.game;
     for (const patrol of this.patrols) {
-      const lead = patrol.actors[0]; patrol.calm -= dt;
-      if (patrol.def.ambush) { if (this.springs(patrol)) { g.hud.think(patrol.def.bark); void this.fightPatrol(patrol); return; } continue; }
+      const lead = patrol.actors[0], p = this.prey(patrol); patrol.calm -= dt;
+      if (patrol.def.ambush) { if (this.springs(patrol, p)) { g.hud.think(patrol.def.bark); this.meet(patrol); return; } continue; }
       const far = Math.abs(p.y - patrol.def.y) > 3, d = lead.distanceTo(p.x, p.z);
       if (far || d > 80) { patrol.alert = false; patrol.suspicion = 0; patrol.slip = null; continue; }
       // Told once, the first time there is somebody to avoid.
       if (!patrol.alert && d < 20 && d > SNEAK.walking + 2 && !g.state.has('taught_sneak')) { g.state.set('taught_sneak'); g.hud.think('Somebody ahead, and they have not seen me. I could go round them quietly ({sneak}). Or find something to say.'); }
-      const sees = patrol.calm <= 0 && this.notices(patrol, d, dt);
+      const sees = patrol.calm <= 0 && this.notices(patrol, p, d, dt);
       if (patrol.alert) patrol.slip = null; else { const go = slip(patrol.slip, d, Math.atan2(p.x - lead.x, p.z - lead.z), p.sneaking); patrol.slip = go.slip; if (go.past) { this.earn(patrol.def, 'You slipped past them'); g.saveSoon(); } }
       if (sees && !patrol.alert) { patrol.alert = true; g.hud.think(patrol.def.bark); }
       if (!sees && d > 14) patrol.alert = false;
@@ -263,13 +277,13 @@ export class StoryManager {
         else if (patrol.suspicion > SNEAK.halt) a.stand(); // They stop and listen.
         else { const [x, z] = patrol.def.route[patrol.next]; const left = a.walk(x + i * 1.1, z + i * 0.7, patrol.def.speed, dt, g.world.collision); if (i === 0 && left < 0.6) patrol.next = (patrol.next + 1) % patrol.def.route.length; }
       });
-      if (patrol.alert && d < 2.8) { void this.fightPatrol(patrol); return; }
+      if (patrol.alert && d < 2.8) { this.meet(patrol); return; }
     }
   }
 
   /** Kael is low while he sneaks, so a wall that would not hide him standing up can hide him now. */
-  private notices(patrol: Patrol, distance: number, dt: number): boolean {
-    const g = this.game, p = g.player, reach = patrol.alert ? SNEAK.chase : SNEAK.walking; let rate = 0;
+  private notices(patrol: Patrol, p: PlayerController, distance: number, dt: number): boolean {
+    const g = this.game, reach = patrol.alert ? SNEAK.chase : SNEAK.walking; let rate = 0;
     if (distance < reach + 2) for (const a of patrol.actors) {
       const clear = g.world.collision.ray(a.x, a.y + 1.4, a.z, p.x, p.y + (p.sneaking ? 0.8 : 1.4), p.z) === 1;
       rate = Math.max(rate, notice({ distance: a.distanceTo(p.x, p.z), bearing: Math.atan2(p.x - a.x, p.z - a.z), facing: a.yaw, clear, sneaking: p.sneaking, alert: patrol.alert }));
@@ -305,14 +319,14 @@ export class StoryManager {
     const { hide, area } = patrol.def.ambush!, x = (area.minX + area.maxX) / 2, z = (area.minZ + area.maxZ) / 2; patrol.wary = true;
     patrol.actors.forEach((a, i) => { const [hx, hz] = hide[i % hide.length]; a.place(hx, patrol.def.y, hz, Math.atan2(x - hx, z - hz)); a.model.guard = false; a.model.play('kneel'); });
   }
-  private springs(patrol: Patrol): boolean {
-    const p = this.game.player, { minX, maxX, minZ, maxZ } = patrol.def.ambush!.area;
+  private springs(patrol: Patrol, p: PlayerController): boolean {
+    const { minX, maxX, minZ, maxZ } = patrol.def.ambush!.area;
     const inside = Math.abs(p.y - patrol.def.y) < 1 && p.x > minX && p.x < maxX && p.z > minZ && p.z < maxZ;
     if (!inside) patrol.wary = false;
     return inside && !patrol.wary && p.grounded;
   }
 
-  private async fightPatrol(patrol: Patrol): Promise<void> {
+  protected async fightPatrol(patrol: Patrol): Promise<void> {
     const g = this.game, { def } = patrol;
     await g.playScene(async () => {
       if (await this.parley(patrol)) return;
@@ -339,20 +353,27 @@ export class StoryManager {
 
   // --- Things Kael can use --------------------------------------------------
 
+  /** Everything that can be used in this chapter at this moment, wherever Kael is. */
+  protected offers(): Place[] {
+    const g = this.game, list: Place[] = [], offer = (key: string, x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false, last = 0) => { list.push({ key, x, y, z, radius, prompt, use, quiet, last }); };
+    for (const i of this.interactions) if (this.available(i)) offer(`i:${i.id}`, ...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
+    for (const q of this.people) if (q.talk) offer(`p:${q.id}`, q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
+    for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(`q:${q.def.id}`, q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
+    if (this.corin && g.state.has('corin_saved')) offer('p:corin', this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
+    const who = this.ally && allyWith(g.state.data.flags, g.chapter); if (who) offer('p:ally', this.ally!.x, this.ally!.y, this.ally!.z, 1.4, `Talk to ${who.name}`, () => { void g.playScene(async () => { g.focusOn(this.ally!); await g.dialogue.run(who.talks?.[g.chapter] ?? who.talk); }).then(() => g.save()); }, true, 4);
+    const lives = [...g.life.offers(), ...g.cityLife.offers(), ...g.underLife.offers(), ...g.campLife.offers(), ...g.archiveLife.offers(), ...g.moorLife.offers(), ...g.quietLife.offers(), ...g.fallenLife.offers(), ...g.lastLife.offers(), ...[this.moor.smithWaits, this.quiet.kerrowWaits, this.fallen.idonyWaits].filter((o) => o !== null)], seen = new Map<string, number>();
+    // The same words can be offered in several places, always listed in the same order.
+    for (const o of lives) { const n = seen.get(o.prompt) ?? 0; seen.set(o.prompt, n + 1); list.push({ ...o, key: `o:${o.prompt}:${n}`, idle: o.quiet }); }
+    return list;
+  }
   /** The best thing within reach, preferring what is closest and in front. */
-  nearest(): { prompt: string; use: () => void; quiet?: boolean } | null {
-    const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void; quiet: boolean } | null = null;
-    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false, last = 0) => {
-      const d = Math.hypot(x - p.x, z - p.z); if (d > radius || Math.abs(y - p.y) > 2) return;
-      const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6 + last;
-      if (!best || score < best.score) best = { score, prompt, use, quiet };
-    };
-    for (const i of this.interactions) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
-    for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
-    for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
-    if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
-    const who = this.ally && allyWith(g.state.data.flags, g.chapter); if (who) offer(this.ally!.x, this.ally!.y, this.ally!.z, 1.4, `Talk to ${who.name}`, () => { void g.playScene(async () => { g.focusOn(this.ally!); await g.dialogue.run(who.talks?.[g.chapter] ?? who.talk); }).then(() => g.save()); }, true, 4);
-    for (const o of [...g.life.offers(), ...g.cityLife.offers(), ...g.underLife.offers(), ...g.campLife.offers(), ...g.archiveLife.offers(), ...g.moorLife.offers(), ...g.quietLife.offers(), ...g.fallenLife.offers(), ...g.lastLife.offers(), ...[this.moor.smithWaits, this.quiet.kerrowWaits, this.fallen.idonyWaits].filter((o) => o !== null)]) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
+  nearest(): Offer | null {
+    const p = this.game.player; let best: (Offer & { score: number }) | null = null;
+    for (const o of this.offers()) {
+      const { x, y, z } = o, d = Math.hypot(x - p.x, z - p.z); if (o.idle && best || d > o.radius || Math.abs(y - p.y) > 2) continue;
+      const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6 + (o.last ?? 0);
+      if (!best || score < best.score) best = { score, key: o.key, prompt: o.prompt, use: o.use, quiet: !!o.quiet };
+    }
     return best;
   }
   available(i: InteractionDef): boolean { if (this.game.chapter === 10 && i.id.startsWith('ln_h_')) return false; if (this.game.state.data.visiting && !this.interactions.includes(i)) return false; return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
@@ -384,9 +405,11 @@ export class StoryManager {
     if (kind === 'king' && Number(id) >= 0) return g.cityLife.turnKing(Number(id));
     const actions: Record<string, () => void> = {
       meet_corin: () => { void this.meetCorin(); },
+      corin_hatch: () => { this.corinTalked = true; void g.playScene(() => g.dialogue.run('corin_hatch')); },
       corin_vents: () => { void g.playScene(() => g.dialogue.run('corin_vents')); },
       corin_farewell: () => { void this.corinFarewell(); },
       door_hurt: () => { g.stats.damage(Math.min(10, g.stats.health - 1)); g.hud.hurt(); g.audio.play('hurt'); g.camera.bump(0.2); },
+      obelisks_mend: () => { this.obeliskTimer = 0; [0, 1, 2].forEach((i) => g.world.setObelisk(i, false)); g.hud.setTimer(null); g.audio.play('shadow'); g.hud.think('The stones have mended themselves. Faster.'); },
       fight_light: () => { void this.trialOfLight(); },
       shadow_intro: () => { if (!g.state.has('shadow_told')) { g.state.set('shadow_told'); g.souls.lend(['umbra_dash']); void g.playScene(() => g.dialogue.run('trial_shadow_intro')); } else g.souls.lend(['umbra_dash']); },
       fight_shadow: () => { void this.trialOfShadow(); },
@@ -523,11 +546,11 @@ export class StoryManager {
     if (w.broken.every(Boolean)) { this.obeliskTimer = 0; g.hud.setTimer(null); g.state.set('shadow_solved'); void this.trialOfShadow(); }
     else if (this.obeliskTimer <= 0) this.obeliskTimer = OBELISK_SECONDS;
   }
-  private runTimer(dt: number): void {
+  protected runTimer(dt: number): void {
     const g = this.game;
     if (this.obeliskTimer > 0) {
       this.obeliskTimer -= dt; g.hud.setTimer(Math.max(0, this.obeliskTimer));
-      if (this.obeliskTimer <= 0) { [0, 1, 2].forEach((i) => g.world.setObelisk(i, false)); g.hud.setTimer(null); g.audio.play('shadow'); g.hud.think('The stones have mended themselves. Faster.'); }
+      if (this.obeliskTimer <= 0) this.run('obelisks_mend');
     }
     // Falling into the chasm costs a little health and returns Kael to the edge.
     const p = g.player, pit = g.world.under.pit;

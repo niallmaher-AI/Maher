@@ -48,8 +48,7 @@ export class HUD {
     this.watch.className = `watch${watch && (low || watch.seen) ? ' on' : ''}${watch?.seen ? ' seen' : watch && watch.suspicion > 0 ? ' unsure' : ''}`;
     if (watch) { this.watch.firstElementChild!.textContent = watch.seen ? 'Seen' : watch.suspicion > 0 ? 'They have noticed something' : watch.near ? 'Hidden' : 'Sneaking'; (this.watch.lastElementChild as HTMLElement).style.width = `${(watch.seen ? 1 : watch.suspicion) * 100}%`; }
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
-    // At the very end of the story it may be somebody else who walks through Harrowmere.
-    const f = this.game.state.data.flags, who = f.ln_home && f.last_end === 'hold' ? 'Wren' : 'Kael'; if (this.who.textContent !== who) this.who.textContent = who;
+    const who = this.game.heroName; if (this.who.textContent !== who) this.who.textContent = who;
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
     const goal = controls.fill(quests.objective);
     if (this.objectiveText !== goal) { this.objectiveText = this.objective.textContent = goal; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }

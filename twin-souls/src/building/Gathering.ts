@@ -9,6 +9,7 @@ import type { Game } from '../game/Game';
 import { MeshBatch } from '../world/MeshBatch';
 import { MOUNTAIN_EDGE } from '../world/MountainShape';
 import { randomFrom } from '../world/Noise';
+import type { Offer } from '../story/StoryManager';
 import type { Tree } from '../world/Terrain';
 import type { Area } from './BuildPlan';
 
@@ -51,13 +52,15 @@ export class Gathering {
   covers(a: Area): boolean { return this.piles.some((p) => a.bottom < p.y + 0.8 && a.top > p.y - 0.5 && p.mesh.isEnabled(false) && p.x > a.minX - 0.5 && p.x < a.maxX + 0.5 && p.z > a.minZ - 0.5 && p.z < a.maxZ + 0.5); }
 
   /** The nearest thing to gather, in the same form as the story's own prompts. */
-  nearest(): { prompt: string; use: () => void } | null {
+  nearest(): Offer | null {
     const g = this.game, p = g.player; if (!g.canBuild || g.clock.now < this.rest) return null;
-    let best = 1.9, found: { prompt: string; use: () => void } | null = null;
-    for (const q of this.piles) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && Math.abs(p.y - q.y) < 1 && q.mesh.isEnabled(false)) { best = d; found = { prompt: `Gather ${q.material}`, use: () => this.pickUp(q) }; } }
-    for (const t of g.world.vegetation.trees) { if (Math.abs(t.x - p.x) > 2 || Math.abs(t.z - p.z) > 2 || INTERACTIONS.some((i) => Math.hypot(i.at[0] - t.x, i.at[2] - t.z) < 0.6)) continue; /* The hollow tree is a hiding place, not timber. */ const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < best && Math.abs(g.world.collision.terrain(t.x, t.z) - p.y) < 1.5 && !g.world.vegetation.isFelled(t)) { best = d; found = { prompt: 'Cut the tree', use: () => this.chop(t) }; } }
+    let best = 1.9, found: Offer | null = null;
+    for (const q of this.piles) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < best && Math.abs(p.y - q.y) < 1 && q.mesh.isEnabled(false)) { best = d; found = { key: `g:${q.id}`, prompt: `Gather ${q.material}`, use: () => this.pickUp(q) }; } }
+    for (const t of g.world.vegetation.trees) { if (Math.abs(t.x - p.x) > 2 || Math.abs(t.z - p.z) > 2 || INTERACTIONS.some((i) => Math.hypot(i.at[0] - t.x, i.at[2] - t.z) < 0.6)) continue; /* The hollow tree is a hiding place, not timber. */ const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < best && Math.abs(g.world.collision.terrain(t.x, t.z) - p.y) < 1.5 && !g.world.vegetation.isFelled(t)) { best = d; found = { key: `g:${t.id}`, prompt: 'Cut the tree', use: () => this.chop(t) }; } }
     return found;
   }
+  /** Gathers from the tree or the heap with this name. */
+  gather(id: string): void { const pile = this.piles.find((p) => p.id === id), tree = this.game.world.vegetation.trees.find((t) => t.id === id); if (this.done.includes(id)) return; if (pile) this.pickUp(pile); else if (tree) this.chop(tree); }
   private pickUp(p: Pile): void { this.game.kael.play('reach'); p.mesh.setEnabled(false); this.finish(p.id, p.material, p.material === 'timber' ? GATHERING.timberPile.timber : GATHERING.stonePile.stone); }
   private chop(tree: Tree): void {
     const g = this.game, p = g.player;

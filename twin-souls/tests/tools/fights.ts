@@ -32,8 +32,8 @@ import { PlayerStats } from '../../src/player/PlayerStats';
 
 /** Chance of a perfect and of a good press. */
 export const PLAYERS = { beginner: [0.03, 0.27], ordinary: [0.12, 0.48], good: [0.4, 0.5], skilled: [0.65, 0.32] } as const;
-type Player = keyof typeof PLAYERS;
-interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[]; /** The sword that has gone. */ left?: 'solara' | 'umbra'; /** Both are back, and Eclipse with them. */ eclipse?: boolean }
+export type Player = keyof typeof PLAYERS;
+export interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[]; /** The sword that has gone. */ left?: 'solara' | 'umbra'; /** Both are back, and Eclipse with them. */ eclipse?: boolean }
 const steel = { mainHand: 'steel_sword', offHand: 'steel_sword', armour: 'leather_armour' }, twins = { mainHand: 'umbra', offHand: 'solara', armour: 'brigandine' };
 /** Kael as he usually is at each point: with the gear lying near the path, and points spread between attack and health. */
 export const KAELS = {
@@ -69,23 +69,23 @@ export const KAELS = {
   lastEnd: { level: 23, might: 23, vigour: 22, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'sea_shell', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'candle_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
-function make(k: Kael): CombatPlayer {
+export function make(k: Kael): CombatPlayer & { state: GameState } {
   const state = new GameState(); state.data = newGame(); const d = state.data, inventory = new Inventory(state); state.set('swords_stirred'); k.flags?.forEach((f) => state.set(f));
   d.stats.level = k.level; d.stats.attributes = { might: k.might, vigour: k.vigour, spirit: k.spirit, guard: k.guard }; d.stats.energy = 60; d.inventory = { potion: k.potions }; for (const id of Object.values(k.gear)) d.inventory[id] = 2;
   d.equipment = { ...k.gear } as typeof d.equipment; if (k.powers) d.skills = [...BASIC_ABILITIES]; if (k.left) state.set('sword_left', k.left); if (k.eclipse) d.skills.push('eclipse');
-  const stats = new PlayerStats(state, inventory); stats.restore(); if (k.eclipse) d.stats.energy = 150; return { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
+  const stats = new PlayerStats(state, inventory); stats.restore(); if (k.eclipse) d.stats.energy = 150; return { state, stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
 }
-type Plan = (c: CombatManager, can: (id: string) => boolean) => string;
+export type Plan = (c: CombatManager, can: (id: string) => boolean) => string;
 const low = (c: CombatManager, share = 0.35) => c.player.stats.health < c.player.stats.maxHealth * share;
 /** Breaks a heavy attack if possible, heals when low, and otherwise hits the weakest enemy as hard as it can. */
-const sensible: Plan = (c, can) => {
+export const sensible: Plan = (c, can) => {
   const heavy = c.enemies.some((e) => e.health > 0 && e.intent.heavy), big = can('umbra_strike') ? 'umbra_strike' : can('umbra_whisper') ? 'umbra_whisper' : '';
   if (low(c) && can('potion')) return 'potion'; if (low(c, 0.5) && can('solara_heal')) return 'solara_heal';
   if (heavy) return c.enemies.some((_, i) => c.canBreak(i)) && big ? big : can('solara_shield') ? 'solara_shield' : 'defend';
   return big && c.player.energy.current >= 50 ? big : 'attack';
 };
 /** Never uses the swords' powers: attacks, and defends against heavy blows. */
-const plain: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : 'attack');
+export const plain: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : c.enemies.some((e) => e.health > 0 && e.intent.heavy) ? 'defend' : 'attack');
 /** Never makes the same attack twice running, because General Thrale remembers. */
 const varied: Plan = (c, can) => { const id = sensible(c, can); return id !== c.lastAction || !['attack', 'umbra_strike'].includes(id) ? id : id === 'attack' && can('umbra_strike') ? 'umbra_strike' : id === 'umbra_strike' && !c.enemies[0].intent.heavy ? 'attack' : can('solara_shield') ? 'solara_shield' : 'defend'; };
 /** Saves Umbra for the rounds in which the Herald has called Solara. */

@@ -12,7 +12,7 @@ interface Walker { next: number; wait: number; stuck: number }
 
 export class VillageLife {
   dog!: Animal;
-  private ewe!: Animal;
+  ewe!: Animal;
   private hens: { animal: Animal; home: [number, number]; to: [number, number]; wait: number }[] = [];
   private crows: Bird[] = [];
   private deer: Bird[] = [];
@@ -93,7 +93,7 @@ export class VillageLife {
   update(dt: number): void {
     if (this.away) return;
     const p = this.game.player; if (p.y < -3) { this.since.forEach((t, k) => this.since.set(k, t + dt)); return; }
-    this.moveDog(dt); this.moveHens(dt); this.scatter(dt); this.moveEwe(dt); this.moveWalkers(dt); this.speak(dt); this.listen(dt);
+    this.moveHens(dt); this.scatter(dt); if (this.game.leads) { this.moveDog(dt); this.moveEwe(dt); this.moveWalkers(dt); } this.speak(dt); this.listen(dt);
   }
 
   private moveDog(dt: number): void {

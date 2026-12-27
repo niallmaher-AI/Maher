@@ -40,12 +40,12 @@ const minutes = (s: SaveData): string => { const n = Math.max(1, Math.round(s.pl
 export type Onward = 'begin' | 'return' | 'stay';
 
 export class PauseMenu {
-  private readonly root = el('div', { class: 'menu' });
-  constructor(private readonly game: Game, layer: HTMLElement) { layer.append(this.root); }
+  protected readonly root = el('div', { class: 'menu' });
+  constructor(protected readonly game: Game, layer: HTMLElement) { layer.append(this.root); }
   get isOpen(): boolean { return this.root.classList.contains('on'); }
   close(): void { this.root.className = 'menu'; this.root.replaceChildren(); }
-  private show(kind: string, ...children: HTMLElement[]): void { this.root.className = `menu on ${kind}`; this.root.replaceChildren(el('div', { class: 'menu-box' }, ...children)); (this.root.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true }); }
-  private item(text: string, action: () => void, disabled = false): HTMLElement { return el('button', { text, disabled, onclick: () => { this.game.audio.start(); this.game.audio.play('click'); action(); } }); }
+  protected show(kind: string, ...children: HTMLElement[]): void { this.root.className = `menu on ${kind}`; this.root.replaceChildren(el('div', { class: 'menu-box' }, ...children)); (this.root.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true }); }
+  protected item(text: string, action: () => void, disabled = false): HTMLElement { return el('button', { text, disabled, onclick: () => { this.game.audio.start(); this.game.audio.play('click'); action(); } }); }
 
   /**
    * The first page: one game with two campaigns, which are kept apart. The game for two is a page of its own (coop.html), and
@@ -299,7 +299,7 @@ export class PauseMenu {
     const now = this.game.state.data.chapter, next = CHAPTERS[chapterAfter(now)!], { road, land } = CHAPTERS[now];
     return this.onward([el('h1', { text: road }), el('p', { class: 'sub', text: `Chapter ${next.word}: ${next.title}. Kael keeps his level, his gold and everything he carries. You can come back to ${land} from the main menu.` })]);
   }
-  private onward(top: HTMLElement[]): Promise<Onward> {
+  protected onward(top: HTMLElement[]): Promise<Onward> {
     const now = this.game.state.data.chapter, next = chapterAfter(now), begun = next && this.game.saves.load(next), stay = `Keep exploring ${now === 8 ? 'the moor' : CHAPTERS[now].land}`;
     return new Promise((r) => { const pick = (text: string, choice: Onward) => this.item(text, () => { this.close(); r(choice); });
       this.show('ending', ...top, ...this.notesButton(), ...(!next ? [] : [...(begun ? [pick(`Return to ${CHAPTERS[next].land} where you left it`, 'return')] : []), pick(begun ? `Begin Chapter ${CHAPTERS[next].word} again with this Kael` : CHAPTERS[next].follow, 'begin')]), pick(stay, 'stay')); });

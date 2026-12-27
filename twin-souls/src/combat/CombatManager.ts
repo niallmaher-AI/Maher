@@ -28,15 +28,15 @@ export class CombatManager {
   round = 1;
 
   // Temporary effects on Kael. Each lasts until his next turn, except the strike bonus.
-  private defending = false;
-  private shield = 0;
-  private evading = false;
-  private strikeBonus = 0;
+  protected defending = false;
+  protected shield = 0;
+  protected evading = false;
+  protected strikeBonus = 0;
   /** True while Kael is acting. Light thrown back by the Dawn Shield comes too late to break the blow that struck it. */
-  private kaelActs = false;
+  protected kaelActs = false;
 
-  private events: CombatEvent[] = [];
-  private currentAction = '';
+  protected events: CombatEvent[] = [];
+  protected currentAction = '';
   /** What Kael chose this turn, for rules that remember it. */
   get lastAction(): string { return this.currentAction; }
   /** True while Kael himself is striking, and false when light is thrown back at an attacker. */
@@ -44,15 +44,15 @@ export class CombatManager {
   /** True while an ally is striking, for rules about how Kael himself fights. */
   allyActs = false;
   /** The share of the next heavy blow that an ally will take, and the rounds from which each of their two helps is ready again. */
-  private cover = 0; private tendFrom = 1; private coverFrom = 1;
+  protected cover = 0; protected tendFrom = 1; protected coverFrom = 1;
   /** Multiplies what an enemy's blows do. A rule may change it during a fight. */
   readonly power: number[] = [];
   /** How well Kael's current blow was timed. */
   strikeGrade: Grade = 'ordinary';
 
-  constructor(enemyIds: string[], readonly player: CombatPlayer, readonly rule: EncounterRule = {}, private readonly random: () => number = Math.random,
+  constructor(enemyIds: string[], readonly player: CombatPlayer, readonly rule: EncounterRule = {}, protected readonly random: () => number = Math.random,
     /** A companion fighting beside Kael. */ readonly ally?: Ally,
-    /** Asked for each blow, so that a change in Settings counts at once. */ private readonly difficulty: () => Difficulty = () => 'normal') {
+    /** Asked for each blow, so that a change in Settings counts at once. */ protected readonly difficulty: () => Difficulty = () => 'normal') {
     this.enemies = enemyIds.map((id) => {
       const def = ENEMIES[id];
       if (!def) throw new Error(`Unknown enemy "${id}"`);
@@ -98,9 +98,9 @@ export class CombatManager {
   }
 
   /** Hands out everything that has happened since the last time. */
-  private *flush(): Generator<CombatEvent, void, Grade | undefined> { const list = this.events; this.events = []; for (const e of list) yield e; }
+  protected *flush(): Generator<CombatEvent, void, Grade | undefined> { const list = this.events; this.events = []; for (const e of list) yield e; }
   /** Hands out a blow that is about to land, and returns how well the player timed the key. */
-  private *ask(event: CombatEvent): Generator<CombatEvent, Grade, Grade | undefined> { yield* this.flush(); return (yield event) ?? 'ordinary'; }
+  protected *ask(event: CombatEvent): Generator<CombatEvent, Grade, Grade | undefined> { yield* this.flush(); return (yield event) ?? 'ordinary'; }
 
   *turn(actionId: string, target = 0): Generator<CombatEvent, void, Grade | undefined> {
     if (this.outcome !== 'ongoing') return;
@@ -130,7 +130,7 @@ export class CombatManager {
     yield* this.flush();
   }
 
-  private *playerTurn(action: ActionView, target: number): Generator<CombatEvent, void, Grade | undefined> {
+  protected *playerTurn(action: ActionView, target: number): Generator<CombatEvent, void, Grade | undefined> {
     const { stats, energy, inventory, souls } = this.player;
     if (this.rule.perform?.(this, action.id, target)) return;
 
@@ -183,7 +183,7 @@ export class CombatManager {
    */
   /** For a rule in which breaking one spoils it for the others. */
   throwOff(index: number): void { const e = this.enemies[index]; if (e.health <= 0 || !e.intent.heavy || e.interrupted) return; e.interrupted = 'weakened'; this.push({ t: 'interrupted', enemy: index, how: 'weakened' }); }
-  private interrupt(target: number, kind: 'steel' | 'light' | 'shadow'): void {
+  protected interrupt(target: number, kind: 'steel' | 'light' | 'shadow'): void {
     if (!this.kaelActs || !this.canBreak(target) || (kind === 'steel' && this.strikeGrade !== 'perfect')) return;
     const enemy = this.enemies[target]; if (enemy.braced && kind === 'steel') return;
     const how = kind === 'steel' || enemy.braced ? 'weakened' : 'broken';
@@ -192,11 +192,11 @@ export class CombatManager {
     if (how === 'broken' && enemy.braced) this.say(`${enemy.def.name} will not be caught like that again.`);
   }
 
-  private get rules(): DifficultyDef { return DIFFICULTY[this.difficulty()]; }
+  protected get rules(): DifficultyDef { return DIFFICULTY[this.difficulty()]; }
   /** One of a group has fallen, and the rest are fighting harder for it. */
   get furious(): boolean { return this.rule.fury !== false && this.rules.fury > 1 && this.enemies.some((e) => e.health <= 0) && this.enemies.some((e) => e.health > 0); }
 
-  private allyTurn(): void {
+  protected allyTurn(): void {
     const { ally, player: { stats } } = this; if (!ally) return;
     const { tends, covers } = ally;
     if (tends && this.round >= this.tendFrom && stats.health < stats.maxHealth * tends.below) {
@@ -212,7 +212,7 @@ export class CombatManager {
     this.checkEnd();
   }
 
-  private *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {
+  protected *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {
     for (const [index, enemy] of this.enemies.entries()) {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent, { interrupted } = enemy;
@@ -230,7 +230,7 @@ export class CombatManager {
   }
 
   /** An enemy attack lands on Kael (or does not). */
-  private receive(enemy: number, power: number, heavy: boolean, grade: Grade): void {
+  protected receive(enemy: number, power: number, heavy: boolean, grade: Grade): void {
     const { stats, energy } = this.player;
     if (this.evading) {
       this.evading = false;
@@ -287,9 +287,9 @@ export class CombatManager {
   push(event: CombatEvent): void { this.events.push(event); }
   emitEnergy(): void { this.push({ t: 'energy', energy: this.player.energy.current }); }
 
-  private vary(power: number): number { return power * (0.9 + this.random() * 0.2); }
+  protected vary(power: number): number { return power * (0.9 + this.random() * 0.2); }
 
-  private checkEnd(): void {
+  protected checkEnd(): void {
     if (this.outcome !== 'ongoing') return;
     const special = this.rule.outcome?.(this);
     if (this.player.stats.health <= 0) this.outcome = 'defeat';

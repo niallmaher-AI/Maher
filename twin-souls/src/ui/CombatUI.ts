@@ -6,20 +6,20 @@ import { bar, el, fixedKey } from './dom';
 import { TimingRing } from './TimingRing';
 
 export class CombatUI {
-  private readonly root = el('div', { class: 'combat' });
-  private readonly foes = el('div', { class: 'foes' });
-  private readonly status = el('div', { class: 'status' });
-  private readonly log = el('div', { class: 'log' });
-  private readonly actions = el('div', { class: 'actions' });
-  private readonly hint = el('p', { class: 'hint' });
-  private readonly numbers = el('div', { class: 'numbers' });
-  private readonly health = bar('health', 'Health');
-  private readonly energy = bar('energy', 'Spirit Energy');
-  private readonly meter = bar('meter', '');
-  private foeBars: { root: HTMLElement; set: (v: number, m: number) => void }[] = [];
-  private target = 0;
-  private combat: CombatManager | null = null;
-  private keys: (() => void)[] = [];
+  protected readonly root = el('div', { class: 'combat' });
+  protected readonly foes = el('div', { class: 'foes' });
+  protected readonly status = el('div', { class: 'status' });
+  protected readonly log = el('div', { class: 'log' });
+  protected readonly actions = el('div', { class: 'actions' });
+  protected readonly hint = el('p', { class: 'hint' });
+  protected readonly numbers = el('div', { class: 'numbers' });
+  protected readonly health = bar('health', 'Health');
+  protected readonly energy = bar('energy', 'Spirit Energy');
+  protected readonly meter = bar('meter', '');
+  protected foeBars: { root: HTMLElement; set: (v: number, m: number) => void }[] = [];
+  protected target = 0;
+  protected combat: CombatManager | null = null;
+  protected keys: (() => void)[] = [];
   readonly ring = new TimingRing();
   /** Set while a blow is about to land. Called once, with the first press. */
   onPress: (() => void) | null = null;
@@ -39,7 +39,7 @@ export class CombatUI {
     });
   }
 
-  private press(): void { const act = this.onPress; this.onPress = null; act?.(); }
+  protected press(): void { const act = this.onPress; this.onPress = null; act?.(); }
 
   begin(combat: CombatManager): void {
     this.combat = combat; this.target = 0; this.log.replaceChildren();
@@ -60,7 +60,7 @@ export class CombatUI {
   }
   end(): void { this.onPress = null; this.ring.hide(); this.root.classList.remove('on'); this.foes.replaceChildren(); this.actions.replaceChildren(); this.numbers.replaceChildren(); this.status.textContent = ''; this.keys = []; this.combat = null; }
 
-  private select(i: number): void {
+  protected select(i: number): void {
     if (!this.combat?.alive(i)) return;
     this.target = i; this.foeBars.forEach((f, k) => f.root.classList.toggle('selected', k === i && this.foeBars.length > 1));
   }

@@ -14,6 +14,7 @@ import { ENEMIES } from '../data/enemies';
 import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { allyWith } from '../data/allies';
 import { VISITS } from '../data/visits';
+import type { EquipSlot } from '../data/items';
 import type { InteractionDef } from '../data/interactions';
 import { MANNERS, type Manner } from '../data/reputation';
 import { Cinema } from '../cinema/Cinema';
@@ -42,7 +43,7 @@ import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
 import { knownFor } from '../story/Reputation';
 import { speakerOf } from '../story/Speaker';
-import { StoryManager } from '../story/StoryManager';
+import { StoryManager, type Offer } from '../story/StoryManager';
 import { BuildUI } from '../ui/BuildUI';
 import { VillageLife } from '../story/VillageLife';
 import { CombatUI } from '../ui/CombatUI';
@@ -65,7 +66,7 @@ import { SpeedTest } from './SpeedTest';
 import { Notes } from './Notes';
 import { Gamepad } from './Gamepad';
 import { isBelow, regionAt } from '../world/VaultShape';
-import { GameState, newGame, type Chapter, type SaveData } from './GameState';
+import { GameState, newGame, type Attribute, type Chapter, type SaveData } from './GameState';
 import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 import { SwordsPull } from './SwordsPull';
@@ -81,20 +82,21 @@ export class Game {
   readonly scene: Scene;
   readonly clock = new Clock();
   readonly state = new GameState();
-  readonly saves = new SaveManager();
+  readonly saves: SaveManager = this.newSaves();
   readonly notes = new Notes();
   readonly audio = new AudioManager();
   readonly input: InputManager;
   readonly inventory = new Inventory(this.state);
-  readonly stats = new PlayerStats(this.state, this.inventory);
-  readonly energy = new SpiritEnergy(this.state, this.inventory);
-  readonly souls = new TwinSouls(this.state);
+  stats = new PlayerStats(this.state, this.inventory);
+  energy = new SpiritEnergy(this.state, this.inventory);
+  souls = new TwinSouls(this.state);
   readonly quests = new QuestManager(this.state, this.stats);
   readonly consequences = new ConsequenceManager(this.state, this.inventory, this.stats);
   readonly camera: CameraManager;
   readonly world: World;
-  readonly kael: CharacterModel;
-  readonly player: PlayerController;
+  /** The figure and the controls of whoever acts. With two players these change hands, and so do the health, the energy and the powers. */
+  kael: CharacterModel;
+  player: PlayerController;
   readonly story: StoryManager;
   readonly life: VillageLife;
   readonly mountainLife: MountainLife;
@@ -131,10 +133,10 @@ export class Game {
   readonly combatPlayer: CombatPlayer;
   /** Measures how fast this computer draws the busiest places. */
   readonly speedTest = new SpeedTest(this);
-  private readonly curtain = el('div', { class: 'fade' });
+  protected readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { def: InteractionDef; chapter: Chapter; mesh: InstancedMesh }[] = [];
   private pausedFrom: 'explore' | 'dialogue' | 'combat' | 'scripted' | 'panel' = 'explore';
-  private autosaveIn = 30;
+  protected autosaveIn = 30;
   private burnCooldown = 0;
   private edgeCooldown = 0;
   private quality = '';
@@ -152,16 +154,35 @@ export class Game {
     this.world.atmosphere.castShadow(this.kael.root.getChildMeshes());
     this.player = new PlayerController(this.input, this.world.collision, this.kael);
     this.combatPlayer = { stats: this.stats, energy: this.energy, inventory: this.inventory, souls: this.souls };
-    this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
-    this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
+    this.hud = new HUD(this, layer); this.combatUI = this.newCombatUI(layer); this.dialogueUI = this.newDialogueUI(layer);
+    this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = this.newMenu(layer);
     this.dialogueUI.heard = (who, text) => this.speak(who, text);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = this.newStage(); this.story = this.newStory(); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
     this.loadSettings();
     this.toMenu();
+  }
+
+  // --- Parts that the game for two replaces with its own (see src/coop/twin/) ---
+  protected newSaves(): SaveManager { return new SaveManager(); }
+  protected newCombatUI(layer: HTMLElement): CombatUI { return new CombatUI(layer); }
+  protected newDialogueUI(layer: HTMLElement): DialogueUI { return new DialogueUI(layer); }
+  protected newMenu(layer: HTMLElement): PauseMenu { return new PauseMenu(this, layer); }
+  protected newStage(): CombatStage { return new CombatStage(this); }
+  protected newStory(): StoryManager { return new StoryManager(this); }
+  /** Does this computer move the people and the animals? With two players, only one of the two does. */
+  get leads(): boolean { return true; }
+  /** The name shown beside the health bar. At the very end of the story it may be somebody else who walks through Harrowmere. */
+  get heroName(): string { const f = this.state.data.flags; return f.ln_home && f.last_end === 'hold' ? 'Wren' : 'Kael'; }
+  /** The player uses whatever the prompt offers. */
+  protected useOffer(offer: Offer): void { offer.use(); }
+  /** A change made in the inventory: something put on, taken off or used, or an attribute raised. */
+  manage(what: 'equip' | 'unequip' | 'use' | 'raise', id: string): void {
+    if (what === 'equip') this.inventory.equip(id); else if (what === 'unequip') this.inventory.unequip(id as EquipSlot); else if (what === 'raise') this.stats.spendPoint(id as Attribute); else if (this.stats.consume(id) !== null) this.audio.play('heal');
+    if (what !== 'use') { this.stats.clampHealth(); this.audio.play('click'); }
   }
 
   /** The place Kael is in, named by the chapter that is set there. The chapter of the STORY is state.data.chapter: the two differ only when he has travelled back. */
@@ -221,7 +242,7 @@ export class Game {
 
   // --- Starting, pausing, saving --------------------------------------------
 
-  private begin(data: SaveData, keepMenu = false): void {
+  protected begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
     this.lookAway(); this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
@@ -272,7 +293,7 @@ export class Game {
     if (this.dialogueUI.open || (this.state.mode !== 'explore' && this.state.mode !== 'panel')) return;
     this.closePanels(); if (!wasOpen) { this.state.mode = 'panel'; this.audio.play('page'); panel.open(); }
   }
-  private closePanels(): void { this.inventoryUI.close(); this.mapUI.close(); if (this.state.mode === 'panel') this.state.mode = 'explore'; }
+  protected closePanels(): void { this.inventoryUI.close(); this.mapUI.close(); if (this.state.mode === 'panel') this.state.mode = 'explore'; }
   readFromInventory(title: string, body: string): void { this.audio.play('page'); void this.dialogueUI.read(title, body); }
 
   // --- Tools for the story ---------------------------------------------------
@@ -311,7 +332,7 @@ export class Game {
     this.speaking = model; if (model !== this.kael) { model.watch(this.kael); this.kael.watch(model); } model.say(text);
   }
   /** After a scene, nobody is stared at. */
-  private lookAway(): void { this.facing?.model.watch(null); this.kael.watch(null); this.speaking?.say(''); this.speaking?.watch(null); this.speaking = this.facing = null; }
+  protected lookAway(): void { this.facing?.model.watch(null); this.kael.watch(null); this.speaking?.say(''); this.speaking?.watch(null); this.speaking = this.facing = null; }
   async fade(middle: () => Promise<void>): Promise<void> { this.curtain.classList.add('on'); await this.clock.wait(0.55); await middle(); await this.clock.wait(0.15); this.curtain.classList.remove('on'); await this.clock.wait(0.4); }
 
   private toSafety(): void { const { visiting } = this.state.data, at = visiting ? VISITS[visiting]!.arrive : this.chapter === 1 ? { x: 0, y: 0, z: -4.5 } : startOf(this.chapter); this.player.place(at.x, at.y, at.z); }
@@ -383,7 +404,7 @@ export class Game {
         this.build.update(); this.pull.update(dt);
         const story = this.story.nearest(), near = this.build.active ? null : story && !story.quiet ? story : this.gathering.nearest() ?? story; // The dog waits her turn
         this.hud.setPrompt(near?.prompt ?? null);
-        if (near && input.wasPressed('interact')) near.use();
+        if (near && input.wasPressed('interact')) this.useOffer(near);
       }
       this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
       if (p.y < -60) this.toSafety(); // Safety net: never fall forever.

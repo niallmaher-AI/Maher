@@ -13,8 +13,11 @@ import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import express from 'express';
 import { PORT as USUAL, SESSION } from '../Messages';
-import { HillRoom } from './HillRoom';
+import { HillRoom, ipOf } from './HillRoom';
 import { SaveFile } from './SaveFile';
+import { BookFile } from './BookFile';
+import { TwinRoom } from './TwinRoom';
+import { TWIN } from '../twin/Messages';
 
 const PORT = Number(process.env.PORT) || USUAL, DIST = resolve('dist');
 if (!existsSync(join(DIST, 'coop.html'))) { console.error('The game has not been built yet. Start it with: npm start'); process.exit(1); }
@@ -32,28 +35,29 @@ function allowed(host: string | null | undefined, origin: string | null | undefi
 }
 
 HillRoom.file = new SaveFile(); HillRoom.addresses = addresses; HillRoom.isHost = own;
+TwinRoom.file = new BookFile(); TwinRoom.addresses = addresses; TwinRoom.isHost = (client) => own(ipOf(client));
 const http = createServer(), game = new Server({
   greet: false, gracefullyShutdown: false,
-  transport: new WebSocketTransport({ server: http, maxPayload: 256 * 1024, pingInterval: 3000, pingMaxRetries: 3,
+  transport: new WebSocketTransport({ server: http, maxPayload: 1024 * 1024, pingInterval: 3000, pingMaxRetries: 3,
     beforeUpgrade: (_client: unknown, context: { headers: Headers }) => (allowed(context.headers.get('host'), context.headers.get('origin')) ? undefined : new Response('Not from here', { status: 403 })) } as ConstructorParameters<typeof WebSocketTransport>[0]),
   express: (app) => {
     app.disable('x-powered-by');
     app.use((req, res, next) => { if (allowed(req.headers.host, req.headers.origin)) { res.setHeader('x-content-type-options', 'nosniff'); next(); } else res.status(403).end(); });
     // The page for two players asks this first, to find out whether there is a host at all.
-    app.get('/coop-host', (_req, res) => { res.setHeader('cache-control', 'no-store'); res.json({ game: SESSION }); });
+    app.get('/coop-host', (_req, res) => { res.setHeader('cache-control', 'no-store'); res.json({ game: SESSION, together: TWIN }); });
     app.use(express.static(DIST, { dotfiles: 'ignore', setHeaders: (res, path) => { res.setHeader('cache-control', /[\\/]assets[\\/]/.test(path) ? 'max-age=3600' : 'no-cache'); } }));
   },
 });
-game.define(SESSION, HillRoom);
+game.define(SESSION, HillRoom); game.define(TWIN, TwinRoom);
 
 http.on('error', (e: NodeJS.ErrnoException) => {
   console.error(e.code === 'EADDRINUSE' ? `\n  Something is already running at http://localhost:${PORT}. It is probably the game, in another Terminal window.\n  Close that window, then try again.\n` : e.message); process.exit(1);
 });
-await game.listen(PORT, '0.0.0.0'); await matchMaker.createRoom(SESSION, {});
+await game.listen(PORT, '0.0.0.0'); await matchMaker.createRoom(SESSION, {}); await matchMaker.createRoom(TWIN, {});
 
 // A Mac that falls asleep would end the game for both, so it is kept awake for as long as this program runs.
 if (process.platform === 'darwin') spawn('caffeinate', ['-dims', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {});
-const stop = () => { HillRoom.file.flush(); process.exit(0); }; process.on('SIGINT', stop); process.on('SIGTERM', stop); process.on('SIGHUP', stop);
+const stop = () => { HillRoom.file.flush(); TwinRoom.file.flush(); process.exit(0); }; process.on('SIGINT', stop); process.on('SIGTERM', stop); process.on('SIGHUP', stop);
 
 const [first, ...rest] = addresses();
 console.log(`
@@ -63,5 +67,5 @@ console.log(`
   On the other Mac, open in Chrome:   ${first ?? '(no home network found: is Wi-Fi on?)'}${rest.map((a) => `\n                                 or   ${a}`).join('')}
 
   Leave this window open while you play. To stop, click here and press Control and C.
-  The shared campaign is kept in:     ${HillRoom.file.folder}
+  The shared games are kept in:        ${HillRoom.file.folder}
 `);

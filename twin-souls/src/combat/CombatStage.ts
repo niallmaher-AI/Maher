@@ -29,17 +29,17 @@ interface Mover extends Point { y: number; yaw: number; place(x: number, y: numb
 export class CombatStage {
   /** The fight in progress. Automated tests read this. */
   current: CombatManager | null = null;
-  private forward = { x: 0, z: 1 };
+  protected forward = { x: 0, z: 1 };
   /** Where an enemy stood before a move of several blows, so that it can step back afterwards. */
-  private from: Point | null = null;
-  private wards = { sun: true, moon: true };
+  protected from: Point | null = null;
+  protected wards = { sun: true, moon: true };
   /** What can be seen of a blow, besides the figures themselves. */
   readonly effects: Effects;
   /** Who struck last. Sparks from a block fly back that way. */
-  private striker: Point = { x: 0, z: 0 };
+  protected striker: Point = { x: 0, z: 0 };
   /** What the blow in progress is made of, and whether it is a heavy one. */
-  private heavy = false;
-  constructor(private readonly game: Game) { this.effects = new Effects(game.scene, game.world.atmosphere); }
+  protected heavy = false;
+  constructor(protected readonly game: Game) { this.effects = new Effects(game.scene, game.world.atmosphere); }
 
   async run(o: FightOptions): Promise<Outcome> {
     const g = this.game, ui = g.combatUI, combat = new CombatManager(o.enemies, g.combatPlayer, o.rule, Math.random, o.ally ?? undefined, () => g.settings.difficulty);
@@ -63,7 +63,7 @@ export class CombatStage {
   }
 
   /** Moves everyone to open ground (see Staging.ts), sets the camera, and brings the enemies in. */
-  private async takePositions(actors: Actor[], { entrance, ideal, ally }: FightOptions): Promise<void> {
+  protected async takePositions(actors: Actor[], { entrance, ideal, ally }: FightOptions): Promise<void> {
     const g = this.game, p = g.player, y = p.y, big = Math.max(...actors.map((a) => a.model.height)) > 2.6;
     const middle = (list: Point[]) => list.reduce((m, s) => ({ x: m.x + s.x / list.length, z: m.z + s.z / list.length }), { x: 0, z: 0 });
     const ground = chooseGround(g.world.collision, p, entrance === 'leap' ? middle(actors) : actors[0], actors.length, big, ideal), { kael, foes, angle, forward: f, camera } = ground, m = middle(foes);
@@ -99,13 +99,13 @@ export class CombatStage {
     if (entrance === 'leap') await g.clock.wait(0.35);
   }
 
-  private screen(x: number, y: number, z: number): { x: number; y: number } {
+  protected screen(x: number, y: number, z: number): { x: number; y: number } {
     const cam = this.game.camera.camera, v = Vector3.Project(new Vector3(x, y, z), Matrix.IdentityReadOnly, cam.getTransformationMatrix(), cam.viewport.toGlobal(1, 1));
     return { x: Math.max(0.05, Math.min(0.95, v.x)), y: Math.max(0.12, Math.min(0.66, v.y)) };
   }
-  private float(a: { x: number; y: number; z: number }, height: number, text: string, kind: string): void { const s = this.screen(a.x, a.y + height, a.z); this.game.combatUI.float(s.x + (Math.random() - 0.5) * 0.04, s.y, text, kind); }
+  protected float(a: { x: number; y: number; z: number }, height: number, text: string, kind: string): void { const s = this.screen(a.x, a.y + height, a.z); this.game.combatUI.float(s.x + (Math.random() - 0.5) * 0.04, s.y, text, kind); }
 
-  private async play(e: CombatEvent, actors: Actor[], combat: CombatManager): Promise<Grade | undefined> {
+  protected async play(e: CombatEvent, actors: Actor[], combat: CombatManager): Promise<Grade | undefined> {
     const g = this.game, { clock, combatUI: ui, audio, kael, player: p } = g, atmosphere = g.world.atmosphere, fx = this.effects;
     switch (e.t) {
       case 'text': ui.say(e.text); await clock.wait(0.12); break;
@@ -168,7 +168,7 @@ export class CombatStage {
     }
   }
 
-  private show(at: { x: number; y: number; z: number }, height: number, r: TimingResult): void {
+  protected show(at: { x: number; y: number; z: number }, height: number, r: TimingResult): void {
     if (!r.note) return;
     this.float(at, height, r.note, r.grade === 'ordinary' ? 'miss small' : `${r.grade} timing`);
     if (r.grade !== 'ordinary') this.game.audio.play(r.grade === 'perfect' ? 'perfect' : 'good');
@@ -178,7 +178,7 @@ export class CombatStage {
    * Shows the closing ring, starts the blow so that it lands exactly when the ring meets its target, and returns how well the
    * player pressed the key. Only the first press counts, so pressing over and over does not work.
    */
-  private async timed(kind: 'strike' | 'guard', where: () => { x: number; y: number }, lead: number, blowSeconds: number, blow: () => Promise<void>, onPress: () => void = () => {}): Promise<TimingResult> {
+  protected async timed(kind: 'strike' | 'guard', where: () => { x: number; y: number }, lead: number, blowSeconds: number, blow: () => Promise<void>, onPress: () => void = () => {}): Promise<TimingResult> {
     const { clock, combatUI: ui, settings, audio } = this.game;
     if (settings.timingHelp === 'auto') { // Nothing to press, so there is no ring to wait for. Give the player a moment to see who is moving.
       await clock.wait(0.2); if (kind === 'guard') onPress(); await blow(); return { grade: 'good', note: 'Good' };
@@ -202,7 +202,7 @@ export class CombatStage {
   }
 
   /** Before the very first fight: what the ring means, and three goes at it that cannot hurt. */
-  private async teach(): Promise<void> {
+  protected async teach(): Promise<void> {
     const g = this.game, { state, clock, combatUI: ui, player: p } = g;
     if (state.has('timing_taught') || g.settings.timingHelp === 'auto') return;
     state.set('timing_taught');
@@ -217,7 +217,7 @@ export class CombatStage {
   }
 
   /** Step in, strike, step back. With `stay`, wait there for the next blow; `back` is where to return to in the end. */
-  private async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number, { back = { x: who.x, z: who.z }, stay = false, hold = 0 }: { back?: Point; stay?: boolean; /** Seconds for which everybody stands still as it lands. The clock goes on, so nothing comes later for it. */ hold?: number } = {}): Promise<void> {
+  protected async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number, { back = { x: who.x, z: who.z }, stay = false, hold = 0 }: { back?: Point; stay?: boolean; /** Seconds for which everybody stands still as it lands. The clock goes on, so nothing comes later for it. */ hold?: number } = {}): Promise<void> {
     const { clock } = this.game, d = Math.hypot(at.x - who.x, at.z - who.z), reach = Math.max(0, (d - 1.35) / d), x0 = who.x, z0 = who.z, dx = (at.x - x0) * reach, dz = (at.z - z0) * reach;
     await clock.tween(STEP, (k) => who.move(x0 + dx * k, z0 + dz * k));
     strike(); await clock.wait(contact); this.effects.land(hold);

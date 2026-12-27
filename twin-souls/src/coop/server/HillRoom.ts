@@ -60,4 +60,4 @@ export class HillRoom extends Room<{ state: HillState }> {
   }
 }
 /** Where a browser is calling from. HillRoom only needs to know whether it is this same computer. */
-function ipOf(client: Client): string { const { ref } = client as unknown as { ref?: { _socket?: { remoteAddress?: string } } }; return ref?._socket?.remoteAddress ?? ''; }
+export function ipOf(client: Client): string { const { ref } = client as unknown as { ref?: { _socket?: { remoteAddress?: string } } }; return ref?._socket?.remoteAddress ?? ''; }
