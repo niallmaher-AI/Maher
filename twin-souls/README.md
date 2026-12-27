@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: Chapters One, Two and Three, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: Chapters One to Four, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 261 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 333 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -196,6 +196,33 @@ This part contains spoilers.
 
 **Hidden places:** seven.
 
+## Chapter Four: Beneath the Throne
+
+![The Square of Lamps](docs/images/older-city.jpg)
+
+It opens on the stair where Chapter Three stops. Finish Chapter Three and choose to go on, or choose **Start at Chapter Four** on the main menu to begin with a ready-made Kael at level 10. It has its own save.
+
+This part contains spoilers.
+
+1. Dame Idony follows Kael down. Take her along, or ask her to keep the stair. You can change your mind at any time by speaking to her.
+2. The long street is dry, lit and full of people who believe that they are still waiting. The patrols can be talked to. The lamplighter's house, the House of Rolls and the garden can be entered.
+3. Nan sits in her house on the east side of the square. Speak to her.
+4. Light all five lamps. Each tap turns its own lamp, and the one on either side.
+5. Lay the four things in the children's house on the right beds. The street holds the clues, and so does Nan.
+6. Read the letter, and decide what to tell the swords.
+7. The north gate leads down to the King's guard, who fight as one. Whoever you struck last is ready for you, so strike somebody else.
+8. They yield. Decide what becomes of them, and then go on to the door.
+
+**Hidden places:** eight. The bronze harness, the noon pommel and the moth crossguard can be seen on Kael.
+
+### An ally who fights beside Kael
+
+One ally at a time can come along. Allies act by themselves after Kael's turn: Idony strikes, steps in front of a heavy blow, and binds his wounds when he is badly hurt. She cannot be hurt. The cat never fights.
+
+### Travelling back
+
+The stair in the older city leads back to Harrowmere, Cairnhold and Ostrey, and each of those has a road that leads on again. The people there have something new to say, and it changes once Chapter Four has ended. What was built and found in a place is kept.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -205,7 +232,8 @@ This part contains spoilers.
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
 - Ten side stories, fourteen hidden finds, eleven patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
-- Seven bosses with rules of their own, and short films for the deaths of five of them, which can be skipped.
+- Bosses with rules of their own, and short films for the ends of most of them, which can be skipped.
+- An ally who fights beside Kael, and journeys back to places that have changed.
 - Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, from Chapter Two on, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
@@ -219,9 +247,10 @@ This part contains spoilers.
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris and Captain Verrin were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe and Sir Wystan Holt were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
-| **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The cat, the statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
+| **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
+| **Chapter Four** | Complete from the stair to the last scene. The streets are simple shapes. The baker and the woman with the cart in Ostrey borrow the figures of Lowrie and Hesper. The choices that decide the later chapters are recorded, and have no effect yet |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
@@ -239,7 +268,7 @@ A day in the game lasts about 25 minutes: dawn, day, sunset and a moonlit night.
 ## Known limitations
 
 - **Frame rate has not been measured on a real graphics card.** The game was tested with software rendering only. The new graphics ask far more of the graphics card than the first version. **Settings > Graphics quality** has three levels, and High is the default. If a computer cannot keep up, the game lowers its own graphics setting.
-- The download is about 39 MB. Nearly half of that is the people. The game shows a black screen for a moment while they load.
+- The download is about 45 MB. Nearly half of that is the people. The game shows a black screen for a moment while they load.
 - People and enemies walk in straight lines and slide along walls. They do not plan routes, so a patrol can be shaken off behind a building.
 - Sound starts with the first click or key press, because browsers require one. **Settings > Test sound** checks it.
 - Clearing the browser's site data deletes the save, and Safari can delete it after seven days without a visit. **Back up my progress**, on the main menu, saves it to a file.

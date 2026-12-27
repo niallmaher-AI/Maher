@@ -129,6 +129,18 @@ The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` run
 
 The cat follows a trail of points that Kael has walked through. If it falls too far behind, it appears beside him again, so it can never be lost. Its name is kept in the save, and `{cat}` in any sentence is replaced by it, in the same way that `{jump}` is replaced by the player's key.
 
+### Chapter Four, allies and journeys
+
+The older city stands three kilometres east, and is made in the same way: `src/world/UnderShape.ts` is the plan, `UnderCity.ts` builds it, `src/data/under.ts` and `underTalk.ts` are the story, `src/story/UnderPuzzles.ts` holds the rules of the two puzzles, and `UnderFinale.ts` the great scenes.
+
+**Place and story are two things.** `state.data.chapter` is how far the story has come. `game.chapter` is where Kael is standing. They differ only while he is travelling. `src/game/Travel.ts` puts away what belongs to a place (what was built, gathered and seen) when he leaves, and brings it out again when he returns. `src/data/visits.ts` lists who is there and what they say, before and after a turning point in the story. To add another turning point, put a condition on a person or on a line there.
+
+**Allies** are in `src/data/allies.ts`. An ally is a few numbers: how hard they strike, when they bind a wound, how much of a heavy blow they take. The fight itself decides which of those is needed. An ally cannot be hurt, so nobody has to be looked after. Fights where an ally would make things too easy hold back a little: see `company` in `BossRules.ts`.
+
+**Choices that matter later** are in `src/data/legacy.ts`. Nothing extra is saved: the list is worked out from the story flags, as reputation is, so old saves count too. Each hope carries the sentence that tells a player what would have changed the ending.
+
+**Light underground.** Only four lamps can be real lights at one time, because each one costs the graphics card a great deal. `lamplightAt` in `UnderCity.ts` adds a soft general light to make up for the rest, and the square grows brighter with every lamp that is lit.
+
 **Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a skilled player should beat each boss more than eight times in ten, one with good timing more than half the time, and one with ordinary timing now and then. On Story, everybody should get through. What enemies do on each difficulty is in `DIFFICULTY` in `data/balance.ts`. A unit test fails if this stops being true.
 
 ### Collision uses simple shapes
@@ -220,6 +232,10 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Objectives, and where the yellow star points | `target` in `src/data/quests.ts` and `src/data/mountain.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Anything said or found in Chapter Three | `src/data/city.ts` and `src/data/cityTalk.ts` |
+| Anything said or found in Chapter Four | `src/data/under.ts` and `src/data/underTalk.ts` |
+| Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
+| Who can fight beside Kael | `src/data/allies.ts` |
+| Which choices open the hopeful ending | `src/data/legacy.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
