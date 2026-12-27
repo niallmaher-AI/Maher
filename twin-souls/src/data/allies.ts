@@ -1,0 +1,32 @@
+/**
+ * Who can fight beside Kael, and how. One at a time, and they act by themselves after his turn (Niall's decision). An ally
+ * cannot be hurt, so nobody has to be looked after in a fight.
+ *
+ * To add one: write an entry here, set the flag when they join, and clear it when they leave.
+ */
+import type { LookId } from '../player/PersonModel';
+
+/** What an ally does in a fight. Each turn it does the first of these that is needed, and otherwise strikes. */
+export interface Ally {
+  name: string;
+  /** Damage of an ordinary strike, before armour. */
+  power: number;
+  /** Said as they strike. {foe} is who they strike. */
+  strikes?: string;
+  /** Binds Kael's wounds when his health is below this share. Then not again for so many rounds. */
+  tends?: { below: number; heals: number; every: number; says: string };
+  /** Steps in front of a heavy blow that Kael has not broken, and takes this share of it. */
+  covers?: { share: number; every: number; says: string };
+}
+export interface AllyDef extends Ally {
+  id: string;
+  /** They are with Kael while this flag is set. */
+  flag: string; look: LookId; talk: string;
+}
+
+export const ALLIES: AllyDef[] = [
+  { id: 'idony', name: 'Dame Idony', flag: 'with_idony', look: 'idonyArmed', talk: 'idony_under', power: 12, strikes: 'Idony steps in under {foe}\'s guard.',
+    tends: { below: 0.45, heals: 28, every: 4, says: '"Hold still." Idony has a bandage round your arm before you have noticed that it is bleeding.' },
+    covers: { share: 0.45, every: 3, says: 'Idony has seen it coming. Her shield is already up in front of you both.' } },
+];
+export const allyWith = (flags: Record<string, unknown>): AllyDef | undefined => ALLIES.find((a) => flags[a.flag]);

@@ -27,7 +27,7 @@ export class SwordsPull {
   }
 
   private async listen(): Promise<void> {
-    const g = this.game, p = g.player, target = g.quests.target, hint = g.cityLife.hint();
+    const g = this.game, p = g.player, target = g.quests.target, hint = g.cityLife.hint() ?? g.underLife.hint();
     g.audio.play('whisper');
     if (hint) { g.hud.think(hint); return; } // Beside a puzzle they talk about the puzzle.
     if (!target) { g.hud.think('Quiet, both of them. This one I must find for myself.'); return; }

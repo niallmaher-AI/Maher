@@ -16,7 +16,7 @@ export const FINDS: InteractionDef[] = [
 
   // --- The smith's last work --------------------------------------------------
   { id: 'strongbox', at: [26.6, 0, -3.4], radius: 2, prompt: 'Open the smith\'s strongbox', needs: [{ item: 'smith_key' }], refuse: 'Good iron, and a better lock. The smith would have kept the key close. Very close.',
-    do: [{ take: 'smith_key' }, { give: 'hauberk' }, { set: 'strongbox_open' }, { xp: 25 }], read: { title: 'The smith\'s last work', body: 'Rings of steel, each one closed by hand. A tag is tied to the collar.\n\n"For Sir K., who will argue about the price. There is no price. Oswin."\n\nIt was finished the day before the soldiers came.\n\nEquip it from the inventory ({inventory}).' } },
+    do: [{ take: 'smith_key' }, { give: 'hauberk' }, { set: 'strongbox_open' }, { xp: 25 }], read: { title: 'The smith\'s last work', body: 'Rings of steel, each one closed by hand. A tag is tied to the collar.\n\n"For Sir K., who will argue about the price. There is no price. Garrick."\n\nIt was finished the day before the soldiers came.\n\nEquip it from the inventory ({inventory}).' } },
 
   // --- Hesper's ewe -----------------------------------------------------------
   { id: 'ewe', at: [58, 0, -28], radius: 2.4, prompt: 'Cut the ewe free', if: [{ notFlag: 'ewe_freed' }], needs: [{ item: 'tools' }], refuse: 'The wire is twisted tight. You would need tools.', do: [{ set: 'ewe_freed' }, { xp: 15 }],

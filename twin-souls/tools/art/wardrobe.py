@@ -254,6 +254,27 @@ def guardian(P):
     for s in 'LR': P.pauldron(s, 'metal', (0.9,) * 3, plates=5, size=1.3)
     head(P, 'grey', lashes=False); P.skin('skin:old_caucasian_male', (0.8,) * 3)
 
+def kael_bronze(P):
+    """The harness of the old city: bronze plates gone brown at the edges, over dark mail, and a midnight-blue mantle."""
+    kael_plate(P, (0.92, 0.60, 0.30), (0.40, 0.38, 0.38), (0.12, 0.17, 0.30))
+
+def king(P):
+    """The King, without his crown: a long red gown worn grey at the knees, a fur collar, and nothing on his head."""
+    P.skirt('cloth', waist(P) - 0.02, 0.94, (0.30, 0.035, 0.045), flare=0.16, gap=0.018, folds=(12, 0.024), rows=16, tile=5, tint_low=(0.17, 0.10, 0.09)); boots(P, (0.14, 0.09, 0.07)); sleeves(P, (0.34, 0.04, 0.05), gap=0.018, strength=0.010)
+    cloth = body(P, 'cloth', (0.32, 0.04, 0.05), gap=0.022, low=-0.09, fold=0.006); belt(P, cloth=cloth, gap=0.022, width=0.05, metal='gold'); mantle(P, 'cloth', (0.52, 0.47, 0.40), gap=0.044, drop=0.16); collar(P, 'cloth', (0.52, 0.47, 0.40), thick=0.07)
+    head(P, 'blue', 'eyebrow009', 'short01', (0.62, 0.58, 0.54), (0.5, 0.46, 0.42)); P.beard(face_hair(P, low=0.006), 0.022, (0.42, 0.39, 0.36), layers=7, droop=0.8); P.skin('skin:old_caucasian_male', SKIN)
+
+def nurse(P):
+    """Nan, who brought up two children before there was a city: a cap, a gown and a great many pockets."""
+    P.skirt('cloth', waist(P) - 0.02, 0.92, (0.20, 0.235, 0.26), flare=0.18, gap=0.016, folds=(11, 0.024), rows=16, tile=5); boots(P, (0.12, 0.10, 0.09)); sleeves(P, (0.50, 0.49, 0.46), to=0.8); cloth = body(P, 'cloth', (0.22, 0.255, 0.28), gap=0.018, low=-0.09)
+    P.skirt('cloth', waist(P) - 0.03, 0.74, (0.66, 0.64, 0.58), flare=0.21, gap=0.050, folds=(4, 0.008), cover=(-0.19, 0.19), tile=5); b = belt(P, cloth=cloth, gap=0.017, width=0.035); pouches(P, b, ((9, (0.075, 0.10, 0.05)), (39, (0.075, 0.10, 0.05)), (14, (0.05, 0.08, 0.04))))
+    hood(P, (0.62, 0.60, 0.55), gap=0.036, deep=0.046); mantle(P, 'cloth', (0.36, 0.38, 0.40), gap=0.034, drop=0.12); head(P, 'blue', 'eyebrow010', 'long01', (0.85, 0.85, 0.84), hooded=True); P.skin('skin:old_caucasian_female', PALE)
+
+def royal_guard(P):
+    """The King's own guard: white steel, a gold belt and a closed coif, all of it polished for the journey down."""
+    def face(P): head(P, 'grey', lashes=False); coif(P, (0.80, 0.78, 0.74)); helmet(P, (0.98, 0.88, 0.66), crest=True); P.skin('skin:middleage_caucasian_male', PALE)
+    kael_plate(P, (0.98, 0.95, 0.88), (0.66, 0.64, 0.62), (0.44, 0.03, 0.04), False, face)
+
 GAUNT = {'cheek/*-cheek-volume-decr': 1.0, 'cheek/*-cheek-inner-decr': 0.8, 'head/head-age-incr': 0.7, 'head/head-fat-decr': 0.8, 'eyebrows/eyebrows-trans-down': 0.4}
 LOOKS = {
     'kael': dict(shape=dict(age=0.30, muscle=0.80, weight=0.5, face={'chin/chin-width-incr': 0.4, 'cheek/*-cheek-volume-decr': 0.5, 'eyebrows/eyebrows-trans-down': 0.5, 'chin/chin-prominent-incr': 0.3, 'head/head-square': 0.3}), wear=kael),
@@ -278,6 +299,10 @@ LOOKS = {
     'thrale': dict(shape=dict(age=0.8, muscle=0.7, weight=0.45, face={'nose/nose-hump-incr': 0.4, 'cheek/*-cheek-volume-decr': 0.8, 'chin/chin-prominent-incr': 0.4}), wear=thrale),
     'firstRank': dict(shape=dict(age=0.8, muscle=0.9, weight=0.45, face=GAUNT), wear=first_rank),
     'captain': dict(shape=dict(age=0.3, muscle=0.75, weight=0.5, face={'chin/chin-width-incr': 0.3}), wear=captain),
+    'kaelBronze': dict(shape=dict(age=0.30, muscle=0.80, weight=0.5, face={'chin/chin-width-incr': 0.4, 'cheek/*-cheek-volume-decr': 0.5, 'eyebrows/eyebrows-trans-down': 0.5, 'chin/chin-prominent-incr': 0.3, 'head/head-square': 0.3}), wear=kael_bronze),
+    'king': dict(shape=dict(age=0.72, muscle=0.45, weight=0.40, face={'cheek/*-cheek-volume-decr': 0.8, 'nose/nose-hump-incr': 0.4, 'head/head-rectangular': 0.4}), wear=king),
+    'nurse': dict(shape=dict(sex='female', age=0.95, muscle=0.35, weight=0.70, face={'head/head-age-incr': 0.3}), wear=nurse),
+    'royalGuard': dict(shape=dict(age=0.35, muscle=0.85, weight=0.5, face={'cheek/*-cheek-volume-decr': 0.6}), wear=royal_guard),
     'guardian': dict(shape=dict(age=0.3, muscle=1.0, weight=0.7, face={'head/head-square': 0.8, 'chin/chin-width-incr': 0.6}), wear=guardian),
 }
 

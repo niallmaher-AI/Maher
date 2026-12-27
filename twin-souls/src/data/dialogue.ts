@@ -3,6 +3,8 @@ import type { Condition, Effect } from '../story/Script';
 import { CITY_DIALOGUE } from './cityTalk';
 import { MOUNTAIN_DIALOGUE } from './mountain';
 import { PARLEY } from './parley';
+import { UNDER_DIALOGUE } from './underTalk';
+import { VISIT_DIALOGUE } from './visits';
 import { SIDE_DIALOGUE } from './sideDialogue';
 
 export interface Choice { text: string; to?: string; if?: Condition[]; do?: Effect[]; /** Short note shown after the text. */ tag?: string }
@@ -18,6 +20,8 @@ export const DIALOGUE: Record<string, Conversation> = {
   ...MOUNTAIN_DIALOGUE,
   ...PARLEY,
   ...CITY_DIALOGUE,
+  ...UNDER_DIALOGUE,
+  ...VISIT_DIALOGUE,
 
   // =========================================================================
   // THE LOST VILLAGER
@@ -163,7 +167,7 @@ export const DIALOGUE: Record<string, Conversation> = {
           { text: '"Look after yourself, Maren."' },
         ] },
       graves: { who: 'Maren', text: 'Six, and the soldiers who dug didn\'t know a name between them. I couldn\'t look. If you find anything in the houses with a mark on it, anything small that somebody loved, bring it here. I delivered half this village. I\'ll know.', to: 'hub' },
-      names: { who: 'Maren', text: 'Oh. Oh, that\'s Edda\'s. Edda Marsh. And Col Reeve, he never had that thing out of his mouth. And that\'s Anneke Voss, she made me read the inside at the wedding.', to: 'names2' },
+      names: { who: 'Maren', text: 'Oh. Oh, that\'s Edda\'s. Edda Marsh, that had the little sister in the King\'s service. And Col Reeve, he never had that thing out of his mouth. And that\'s Anneke Voss, she made me read the inside at the wedding.', to: 'names2' },
       names2: { who: 'Maren', text: 'You keep them, no, put them on the graves. And say it out loud, would you? People ought to be told their names. Here. I tie one for every baby. I\'ve nobody to give this one to.', do: [{ give: 'healers_charm' }, { xp: 25 }], to: 'hub' },
       ash: { who: 'Maren', text: 'Months, and it still smokes. Fire doesn\'t do that. Put your palm on the ground by the chapel and tell me that heat is coming from above.', to: 'hub' },
       dead: { who: 'Maren', text: 'They aren\'t beasts. The butcher came by and tried to sell me a chop. They\'re people with somebody else\'s hand inside them. The King\'s lads are frightened of light. The dead aren\'t frightened, but it hurts them, and I think it helps.', to: 'hub' },

@@ -182,4 +182,62 @@ const captain: Film = {
   end: (s) => { s.plantSword([-0.8, 0, 0.9]); s.hide(); },
 };
 
-export const FILMS = { guardian, thrale, firstRank, captain, herald };
+/** The King's guard, when Kael has let them go. Three friends who sat down together get up together, and it is lighter each time. */
+const GOLD = new Color3(1, 0.86, 0.55);
+const guardFreed: Film = {
+  seconds: 25, kael: 2.3, others: [{ right: -1.5, ahead: -0.7 }, { right: 1.5, ahead: -0.7 }],
+  shots: [
+    { at: 0, eye: [2.4, 1.6, 4.4], toEye: [2.0, 1.5, 3.8], look: [0, 0.95, 0] },
+    { at: 3.6, eye: [-0.9, 1.15, 2.1], toEye: [-0.75, 1.15, 1.85], look: [0, 1.15, 0], lens: 0.62 },
+    { at: 7.4, eye: [3.4, 1.0, 1.7], toEye: [3.0, 1.0, 1.7], look: [0.8, 0.85, -0.6], lens: 0.66 },
+    { at: 11.2, eye: [-3.6, 1.0, 1.9], toEye: [-3.1, 1.0, 1.9], look: [-0.8, 0.85, -0.6], lens: 0.66 },
+    { at: 15.0, eye: [0.5, 0.45, 4.6], toEye: [0.4, 0.5, 5.2], look: [0, 1.4, 0], toLook: [0, 4.4, -0.4] },
+    { at: 20.2, eye: [-1.9, 1.7, -2.7], toEye: [-2.7, 2.7, -4.0], look: [0, 0.9, 1.9] },
+  ],
+  captions: [
+    { at: 4.0, until: 7.2, who: 'Sir Godfrey Stane', text: 'On your feet, the pair of you. We are off duty.' },
+    { at: 7.8, until: 10.9, who: 'Sir Wystan Holt', text: 'It has stopped. Linnet, it has stopped calling me.' },
+    { at: 11.6, until: 14.8, who: 'Dame Linnet Crewe', text: 'Good. Shove up, then. I said that I would come too.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.other(0, 'kneel'); s.other(1, 'kneel'); s.kael(null); s.plantSword([-0.7, 0, 0.8]); s.lamp([1.8, 3.2, 3.0], new Color3(1, 0.84, 0.62), 12, 14); } },
+    { at: 3.6, do: (s) => { s.pose('gaze', false); s.eyes(0, 2.4); } },
+    { at: 7.4, do: (s) => { s.other(1, 'gaze'); s.eyes(0, 1.6, s.others[1]); s.sound('light'); } },
+    { at: 11.2, do: (s) => { s.other(0, 'gaze'); s.eyes(0, 1.6, s.others[0]); } },
+    { at: 15.0, do: (s) => { s.shatter('ash', 380, 0.2, s.boss, GOLD); s.shatter('ash', 380, 0.5, s.others[0], GOLD); s.shatter('ash', 380, 0.8, s.others[1], GOLD); s.sound('light'); } },
+    { at: 15.6, do: (s) => { s.soul(GOLD, [[0, 1.0, 0], [0.2, 2.2, 0.2], [0, 5, -0.3], [0, 11, -1]], 5.2); } },
+    { at: 15.9, do: (s) => { s.soul(FREED, [[-1.5, 1.0, -0.7], [-1.0, 2.2, -0.2], [-0.4, 5, -0.2], [-0.4, 11, -1]], 5.2); } },
+    { at: 16.2, do: (s) => { s.soul(FREED, [[1.5, 1.0, -0.7], [1.0, 2.2, -0.2], [0.4, 5, -0.2], [0.4, 11, -1]], 5.2); } },
+    { at: 20.2, do: (s) => { s.kael('kneel'); s.sound('bell'); } },
+  ],
+  end: (s) => { s.plantSword([-0.7, 0, 0.8]); s.hide(); s.others.forEach((a) => s.hide(a)); },
+};
+/** The same three, when Kael has not. Nothing rises. The voice behind the wall takes them back, one after another. */
+const guardSlain: Film = {
+  seconds: 23, kael: 1.75, others: [{ right: -1.7, ahead: -0.9 }, { right: 1.7, ahead: -0.9 }],
+  shots: [
+    { at: 0, eye: [3.0, 1.3, 1.9], toEye: [2.5, 1.25, 1.7], look: [0, 1.1, 0.7] },
+    { at: 3.2, eye: [-0.9, 1.0, 2.0], toEye: [-0.75, 1.0, 1.8], look: [0, 1.0, 0], lens: 0.62 },
+    { at: 7.0, eye: [-3.4, 0.8, 2.4], toEye: [-3.0, 0.8, 2.4], look: [-0.6, 0.6, -0.5], lens: 0.72 },
+    { at: 11.2, eye: [2.3, 0.6, 3.4], toEye: [2.7, 0.6, 3.8], look: [0, 0.6, -0.2] },
+    { at: 16.4, eye: [-1.3, 1.6, -3.0], toEye: [-1.8, 2.4, -4.4], look: [0, 1.1, 1.8] },
+  ],
+  captions: [
+    { at: 3.6, until: 6.8, who: 'Sir Godfrey Stane', text: 'Thank you. I had hoped for the other thing. But thank you.' },
+    { at: 7.4, until: 10.8, who: 'Dame Linnet Crewe', text: 'Wystan? Shut your eyes. It is only until morning.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.speed = 0.4; s.pose('kneel'); s.other(0, 'kneel'); s.other(1, 'kneel'); s.kael('heavy', true); s.sound('swing'); s.lamp([1.8, 3.2, 3.0], new Color3(0.8, 0.8, 1), 11, 14); } },
+    { at: 1.6, do: (s) => { s.sound('hit'); s.shake(0.07); } },
+    { at: 3.2, do: (s) => { s.speed = 1; s.plantSword([-0.7, 0, 0.8]); s.pose('gaze', false); s.kael(null, true); } },
+    { at: 7.0, do: (s) => { s.other(0, 'fall'); s.sound('knock'); s.kael(null); } },
+    { at: 9.0, do: (s) => { s.other(1, 'fall'); s.sound('knock'); } },
+    { at: 11.2, do: (s) => { s.pose('fall'); s.eyes(0, 1.6); s.eyes(0, 1.6, s.others[0]); s.eyes(0, 1.6, s.others[1]); s.sound('whisper'); } },
+    { at: 13.4, do: (s) => { s.sound('deepDrum'); } },
+    { at: 16.4, do: (s) => { s.shatter('ash', 300, 0.3); s.shatter('ash', 300, 0.6, s.others[0]); s.shatter('ash', 300, 0.9, s.others[1]); s.sound('shadow'); } },
+    { at: 19.0, do: (s) => { s.sound('bell'); } },
+  ],
+  end: (s) => { s.plantSword([-0.7, 0, 0.8]); s.hide(); s.others.forEach((a) => s.hide(a)); },
+};
+
+export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain };

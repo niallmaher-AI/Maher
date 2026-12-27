@@ -4,7 +4,7 @@ import { readSky } from '../world/Weather';
 import { newGame, type Chapter, type SaveData } from './GameState';
 
 /** One place for each chapter, so that starting one can never overwrite another. */
-const KEYS: Record<Chapter, string> = { 1: 'twin-souls.save.v1', 2: 'twin-souls.chapter-two.v1', 3: 'twin-souls.chapter-three.v1' };
+const KEYS: Record<Chapter, string> = { 1: 'twin-souls.save.v1', 2: 'twin-souls.chapter-two.v1', 3: 'twin-souls.chapter-three.v1', 4: 'twin-souls.chapter-four.v1' };
 
 /** Marks a file as one of ours. */
 const BACKUP_MARK = 'the-twin-souls';
@@ -42,7 +42,7 @@ export class SaveManager {
    * days without a visit), and a save cannot move to another computer or web address by itself. A file solves both.
    */
   backup(): string | null {
-    const saves = ([1, 2, 3] as Chapter[]).map((c) => this.load(c)).filter((s) => s !== null);
+    const saves = (Object.keys(KEYS).map(Number) as Chapter[]).map((c) => this.load(c)).filter((s) => s !== null);
     return saves.length ? JSON.stringify({ game: BACKUP_MARK, made: new Date().toISOString(), saves }) : null;
   }
   /** Puts the chapters in a backup back. Chapters that are not in it stay as they are. */
@@ -73,6 +73,7 @@ export function parseSave(raw: string): SaveData | null {
     const fresh = newGame();
     // Saves from before building was added have neither list.
     const built = Array.isArray(parsed.built) ? parsed.built.filter(Array.isArray) : [], gathered = Array.isArray(parsed.gathered) ? parsed.gathered : [];
-    return { ...fresh, ...parsed, built, gathered, sky: readSky(parsed.sky, climateOf(parsed.chapter)), stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
+    const visiting = parsed.visiting && parsed.visiting in KEYS && parsed.visiting < (parsed.chapter ?? 1) ? parsed.visiting : undefined;
+    return { ...fresh, ...parsed, visiting, built, gathered, sky: readSky(parsed.sky, climateOf(visiting ?? parsed.chapter)), stats: { ...fresh.stats, ...parsed.stats, attributes: { ...fresh.stats.attributes, ...parsed.stats.attributes } } };
   } catch { return null; }
 }

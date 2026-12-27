@@ -10,6 +10,8 @@ export const BOSS_FILMS: Partial<Record<string, { film: Film; mark?: { x: number
   guardian: { film: FILMS.guardian, mark: { x: 51, z: 42, yaw: -Math.PI / 2 } },
   thrale: { film: FILMS.thrale },
   herald: { film: FILMS.herald },
+  // In the middle of their hall. Which one is played depends on what Kael said when they yielded.
+  guard_relieved: { film: FILMS.guardFreed, mark: { x: 3000, z: 146, yaw: Math.PI } }, guard_slain: { film: FILMS.guardSlain, mark: { x: 3000, z: 146, yaw: Math.PI } },
   // In the middle of the round floor where he drilled them.
   first_rank: { film: FILMS.firstRank, mark: { x: 1100, z: 79.6, yaw: Math.PI } },
   // On the road, with his men behind him and the gate behind Kael.

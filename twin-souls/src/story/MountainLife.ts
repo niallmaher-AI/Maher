@@ -40,7 +40,7 @@ export class MountainLife {
 
   /** Notices when the bridge between the hall towers is whole, and lets the two watchmen meet once Kael is up there with them. */
   private watchTowers(): void {
-    const g = this.game, s = g.state, p = g.player, top = CAIRNHOLD.westTwin.top; if (s.has('towers_met') || p.z < CAIRNHOLD.southWall.minZ) return;
+    const g = this.game, s = g.state, p = g.player, top = CAIRNHOLD.westTwin.top; if (s.has('towers_met') || s.data.visiting || p.z < CAIRNHOLD.southWall.minZ) return;
     if (!s.has('towers_bridged')) { if (g.build.active || !twinsJoined((x, z, y) => g.world.collision.groundAt(x, z, y))) return; s.set('towers_bridged'); }
     if (!g.build.active && p.grounded && p.y > top - 0.5 && p.z > CAIRNHOLD.westTwin.minZ && p.x > CAIRNHOLD.westTwin.minX && p.x < CAIRNHOLD.eastTwin.maxX && s.mode === 'explore') g.story.run('towers_meet');
   }

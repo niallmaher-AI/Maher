@@ -20,7 +20,10 @@ export type FlagValue = boolean | number | string;
 /** A choice the player made, kept in words so that it can be shown back to them. */
 export interface Decision { id: string; text: string }
 
-export type Chapter = 1 | 2 | 3;
+export type Chapter = 1 | 2 | 3 | 4;
+
+/** What Kael has changed and seen in a place, kept while he is somewhere else. */
+export interface PlaceMemory { built: SavedPiece[]; gathered: string[]; explored: string[]; discovered: string[] }
 
 export interface SaveData {
   version: 1;
@@ -50,6 +53,10 @@ export interface SaveData {
   gathered: string[];
   /** The time of day and the weather. */
   sky: SkySave;
+  /** The earlier place that Kael has travelled back to. Left out while he is where the chapter happens. See game/Travel.ts. */
+  visiting?: Chapter;
+  /** The places he is not in at the moment. */
+  places?: Partial<Record<Chapter, PlaceMemory>>;
 }
 
 export const START_POSITION = { x: 0, y: 0, z: -78, yaw: 0 };

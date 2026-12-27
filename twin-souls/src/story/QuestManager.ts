@@ -2,6 +2,7 @@
 import type { GameState } from '../game/GameState';
 import type { PlayerStats } from '../player/PlayerStats';
 import { CHAPTERS } from '../data/chapters';
+import { VISITS } from '../data/visits';
 import type { Region } from '../world/VaultShape';
 import type { QuestStep, SideStory } from '../data/quests';
 
@@ -14,8 +15,10 @@ export class QuestManager {
   private get main(): QuestStep[] { return CHAPTERS[this.state.data.chapter].quest; }
   private get side(): SideStory[] { return CHAPTERS[this.state.data.chapter].stories; }
   get step(): QuestStep { return this.main.find((s) => !this.state.has(s.done)) ?? this.main[this.main.length - 1]; }
-  get objective(): string { return this.variant()?.objective ?? this.step.objective; }
-  get target(): [number, number, number] | undefined { return this.variant()?.target ?? this.step.from?.[this.region()] ?? this.step.target; }
+  /** Kael is somewhere he has been before, and the story is waiting for him elsewhere. */
+  private get visit() { const { visiting } = this.state.data; return visiting ? VISITS[visiting] : undefined; }
+  get objective(): string { if (this.visit) return this.visit.objective; return this.variant()?.objective ?? this.step.objective; }
+  get target(): [number, number, number] | undefined { if (this.visit) return this.visit.road; return this.variant()?.target ?? this.step.from?.[this.region()] ?? this.step.target; }
   private variant() { return this.step.variants?.find((v) => this.state.has(v.flag)); }
   /** Side stories Kael has come across, unfinished ones first. */
   sideStories(): { title: string; text: string; done: boolean }[] {

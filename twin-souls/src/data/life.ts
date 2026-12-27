@@ -21,7 +21,7 @@ export const BARKS: Bark[] = [
   { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'tam_safe' }, { notFlag: 'chapter_complete' }], text: '"Tam! Neck. And behind the ears."' },
   { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'corin_saved' }], text: '"I saw Corin go by. I waved. He waved. I had to sit down."' },
   { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'corin_lost' }], text: '"The hammering has stopped, up on the chapel road. I heard it stop."' },
-  { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'dog_friend' }], text: '"Is that Oswin\'s dog? She\'s not coming in. Oh, all right, she can come in."' },
+  { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'dog_friend' }], text: '"Is that Garrick\'s dog? She\'s not coming in. Oh, all right, she can come in."' },
   { who: 'maren', if: [{ flag: 'maren_met' }, { flag: 'graves_named' }], text: '"Edda, Col and Anneke. I said them over again last night. It helps."' },
   { who: 'wren', if: [{ flag: 'dog_friend' }], text: '"Bramble! You great daft lump."' },
   { who: 'wren', if: [{ flag: 'used_secret_box' }], text: '"You opened the box. It said keep out. It was very clear."' },

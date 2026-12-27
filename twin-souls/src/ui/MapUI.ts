@@ -4,6 +4,8 @@ import { PIECES } from '../data/buildables';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { CITY_PLACES } from '../data/city';
+import { UNDER_PLACES } from '../data/under';
+import { OPEN, THE_DOOR, UX } from '../world/UnderShape';
 import { ALMSHOUSE, BARGE, CANAL, CISTERN, CITY, COURT, CX, LODGING, rowBase, ROWS, SQUARE, STATUES, THRONE, THRONE_HALL, TOWER, type Rect } from '../world/CityShape';
 import { GATE, halfWidth, LEDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CAIRNHOLD } from '../world/CairnholdShape';
@@ -11,13 +13,15 @@ import { HALL, HALL_X, regionAt, VAULT } from '../world/VaultShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
-type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city';
+type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city' | 'older';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
   surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
-  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' },
+  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' }, older: { scale: 4.15, x: UX, z: 97, name: 'The Older City' },
 };
 const SHEET_OF = { above: 'mountain', vault: 'vault', hall: 'hall' } as const;
+/** The older city as rooms, like the vault. */
+const OLDER = OPEN.map((p) => ({ x0: p.minX, x1: p.maxX, z0: p.minZ, z1: p.maxZ }));
 const CELL = 8;
 /** The same yellow star as on the compass: where the story goes next. */
 function star(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
@@ -40,7 +44,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 4 ? 'older' : this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -54,10 +58,10 @@ export class MapUI {
     const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
   }
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'older' ? UNDER_PLACES : level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
-    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', mountain = this.level === 'mountain' || city, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', mountain = this.level === 'mountain' || city, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
     this.title.textContent = name;
     this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && !deep && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
     const X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
@@ -82,6 +86,7 @@ export class MapUI {
       c.fillStyle = r.style === 'ancient' ? '#9a8fa8' : '#a68e62'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
     }
     if (under) { c.fillStyle = '#b5a7bf'; for (const [x0, x1, z0, z1, ok] of [[-16, 6, 40, 44, this.game.state.has('door_open')], [-1.2, 1.2, 47, 57, true], [-30.2, -27.8, 0, 10, true]] as const) if (ok) { c.fillRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); c.strokeRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); } }
+    if (this.level === 'older') { c.fillStyle = '#7a1f12'; c.fillRect(X(THE_DOOR.x - THE_DOOR.width / 2), Y(THE_DOOR.z + 1), THE_DOOR.width * scale, 1.6 * scale); }
     c.restore();
     c.textAlign = 'center'; c.font = '600 21px "EB Garamond", serif';
     const label = (text: string, x: number, z: number, colour = '#26190f') => { c.lineWidth = 5; c.strokeStyle = 'rgba(222,206,168,.9)'; c.strokeText(text, X(x), Y(z)); c.fillStyle = colour; c.fillText(text, X(x), Y(z)); };

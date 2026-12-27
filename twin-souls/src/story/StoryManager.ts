@@ -18,9 +18,12 @@ import { giveSpear } from '../player/Extras';
 import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
-import type { Chapter } from '../game/GameState';
 import type { Onward } from '../ui/PauseMenu';
+import { allyWith, type Ally } from '../data/allies';
+import { chapterAfter } from '../game/Chapters';
+import { STIRRED, VISITS } from '../data/visits';
 import { CityFinale } from './CityFinale';
+import { UnderFinale } from './UnderFinale';
 import { Finale, MARCHERS } from './Finale';
 import { WARD } from '../world/CairnholdShape';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
@@ -29,6 +32,10 @@ import { notice, slip, suspect, type Slip } from './Watch';
 
 interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
 const OBELISK_SECONDS = 22;
+/** What still works in a place that Kael has come back to, besides plain finds and things to read. */
+const ON_VISITS = /^(home_|climb_|cistern_|sleepers|belfry_view|crown|gate_chalk|second_inscription)/;
+/** People who are busy, and do not turn to look at Kael. */
+const BUSY = ['brannoc', 'trial', 'guardian', 'body', 'guard', 'u_king'];
 /** Where Tam stays once he is safe: x, y, z and the way he faces. */
 const TAM_SAFE = [43.2, 0, 14.6, Math.PI] as const;
 
@@ -36,13 +43,16 @@ export class StoryManager {
   /** People who can be talked to. */
   readonly people: { id: string; actor: Actor; talk: string; name: string }[] = [];
   corin: Actor | null = null;
+  /** Whoever fights beside Kael in the later chapters. See data/allies.ts. */
+  ally: Actor | null = null;
   private corinStep = 0;
   patrols: Patrol[] = [];
   private obeliskTimer = 0;
   private corinTalked = false;
   private readonly finale: Finale;
   private readonly city: CityFinale;
-  constructor(private readonly game: Game) { this.finale = new Finale(game, this); this.city = new CityFinale(game, this); }
+  private readonly under: UnderFinale;
+  constructor(private readonly game: Game) { this.finale = new Finale(game, this); this.city = new CityFinale(game, this); this.under = new UnderFinale(game, this); }
 
   // --- Setting the scene from the story flags ------------------------------
 
@@ -58,13 +68,26 @@ export class StoryManager {
   private remove(a: Actor): void { this.game.world.atmosphere.removeCasters(a.model.root.getChildMeshes()); a.model.dispose(); }
 
   /** What can be used and set off in this chapter. */
-  private get interactions() { return CHAPTERS[this.game.chapter].interactions; }
-  private get triggers() { return CHAPTERS[this.game.chapter].triggers; }
+  get interactions(): InteractionDef[] {
+    const { visiting } = this.game.state.data, visit = visiting && VISITS[visiting], all = CHAPTERS[this.game.chapter].interactions; if (!visit) return all;
+    if (this.visited?.place !== visiting) this.visited = { place: visiting!, list: [{ id: 'travel_on', at: visit.road, radius: 2.6, prompt: 'Travel on', repeat: true, do: [{ run: 'travel' }] }, ...all.filter((i) => ON_VISITS.test(i.id) || (!i.talk && !i.do?.some((e) => 'run' in e)))] };
+    return this.visited.list;
+  }
+  private visited: { place: number; list: InteractionDef[] } | null = null;
+  /** What happened here has happened. Nothing in a place that Kael comes back to starts by itself. */
+  private get triggers() { return this.game.state.data.visiting ? [] : CHAPTERS[this.game.chapter].triggers; }
 
   /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
   reset(): void {
-    this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
-    this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
+    this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin); if (this.ally) this.remove(this.ally);
+    this.people.length = 0; this.patrols = []; this.corin = null; this.ally = null; this.obeliskTimer = 0; this.corinTalked = false;
+    this.gatherAlly();
+    const { visiting } = this.game.state.data, visit = visiting && VISITS[visiting];
+    if (visit) {
+      for (const v of visit.people) if (this.game.consequences.allowed(v.if)) { const actor = this.person(v.look, ...v.at); actor.model.drawWeapons(false); this.people.push({ id: `v_${v.id}`, name: v.name, talk: v.talk, actor }); }
+      if (this.game.state.has(STIRRED)) this.placePatrols(visit.patrols); return;
+    }
+    if (this.game.chapter === 4) { this.under.populate(); this.placePatrols(CHAPTERS[4].patrols); return; }
     if (this.game.chapter === 3) { this.city.populate(); this.placePatrols(CHAPTERS[3].patrols); return; }
     if (this.game.chapter === 2) {
       const gone = this.game.state.has('chapter_two_complete') ? MARCHERS : [];
@@ -106,11 +129,23 @@ export class StoryManager {
   refresh(): void {
     const s = this.game.state;
     for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { if (this.game.chapter === 1) this.earn(p.def, 'You were spared a fight'); /* Brannoc called them off. On the mountain they only move on. */ p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
-    if (this.game.chapter === 3) return;
+    this.gatherAlly(); if (this.game.state.data.visiting) return;
+    if (this.game.chapter === 4) this.under.settle();
+    if (this.game.chapter > 2) return;
     if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
     if (s.has('tam_safe') && !s.has('chapter_complete')) this.people.find((p) => p.id === 'tam')?.actor.place(...TAM_SAFE);
+  }
+  /** Brings in whoever has agreed to come along, or lets them go. */
+  private gatherAlly(): void {
+    const who = this.game.state.data.chapter > 3 ? allyWith(this.game.state.data.flags) : undefined;
+    if (!who) { if (this.ally) this.remove(this.ally); this.ally = null; return; }
+    if (this.ally) return;
+    // If they are standing here already, they set off from where they stand.
+    const p = this.game.player, i = this.people.findIndex((x) => x.id === who.id), from = this.people[i]?.actor ?? { x: p.x - Math.sin(p.yaw) * 1.5 + Math.cos(p.yaw) * 0.8, y: p.y, z: p.z - Math.cos(p.yaw) * 1.5 - Math.sin(p.yaw) * 0.8, yaw: p.yaw };
+    this.ally = this.person(who.look, from.x, from.y, from.z, from.yaw); this.ally.model.drawWeapons(false);
+    if (i >= 0) this.drop(this.people[i].actor);
   }
   private addWren(inSquare: boolean): void { this.people.push({ id: 'wren', name: 'Wren', talk: 'wren', actor: inSquare ? this.person('wren', 2.9, 0, 3.0, -2.2) : this.person('wren', -41, 0.06, -19.4, 0) }); }
   private addCompanion(): void {
@@ -122,18 +157,18 @@ export class StoryManager {
   // --- Every frame ---------------------------------------------------------
 
   /** Everyone who is somewhere in the world, so that nothing is built on top of them. */
-  actors(): Actor[] { return [...this.people.map((p) => p.actor), ...this.patrols.flatMap((p) => p.actors), ...(this.corin ? [this.corin] : [])]; }
+  actors(): Actor[] { return [...this.people.map((p) => p.actor), ...this.patrols.flatMap((p) => p.actors), ...(this.corin ? [this.corin] : []), ...(this.ally ? [this.ally] : [])]; }
 
   /** Models keep breathing in every mode. */
   animate(dt: number): void {
     const p = this.game.player, show = (a: Actor) => { const near = Math.abs(a.y - p.y) < 6 && a.distanceTo(p.x, p.z) < 70; a.model.setVisible(near && !this.game.cinema.hides(a)); if (near) a.model.update(dt); };
-    this.people.forEach((x) => show(x.actor)); this.patrols.forEach((x) => x.actors.forEach(show)); if (this.corin) show(this.corin);
+    this.people.forEach((x) => show(x.actor)); this.patrols.forEach((x) => x.actors.forEach(show)); if (this.corin) show(this.corin); if (this.ally) show(this.ally);
   }
 
   /** Only while exploring. */
   update(dt: number): void {
-    this.people.forEach(({ actor, id }) => { if (id !== 'brannoc' && id !== 'trial' && id !== 'guardian' && id !== 'body' && actor.distanceTo(this.game.player.x, this.game.player.z) < 4 && Math.abs(actor.y - this.game.player.y) < 2) actor.face(this.game.player.x, this.game.player.z, dt); });
-    this.moveCompanion(dt);
+    this.people.forEach(({ actor, id }) => { if (!BUSY.includes(id) && actor.distanceTo(this.game.player.x, this.game.player.z) < 4 && Math.abs(actor.y - this.game.player.y) < 2) actor.face(this.game.player.x, this.game.player.z, dt); });
+    this.moveCompanion(dt); if (this.ally) this.follow(this.ally, dt);
     this.movePatrols(dt);
     this.runTimer(dt);
     if (this.game.state.mode === 'explore') this.checkTriggers();
@@ -151,8 +186,8 @@ export class StoryManager {
     }
   }
 
-  /** Corin, once he walks with Kael. */
-  get companion(): Actor | null { return this.game.state.has('corin_saved') ? this.corin : null; }
+  /** Whoever stands beside Kael in a fight: his ally, or Corin once he walks with him. */
+  get companion(): Actor | null { return this.ally ?? (this.game.state.has('corin_saved') ? this.corin : null); }
   private moveCompanion(dt: number): void {
     const c = this.corin, g = this.game, p = g.player, s = g.state;
     if (!c || !s.has('corin_saved')) return;
@@ -163,8 +198,10 @@ export class StoryManager {
       if (c.walk(x, z, c.distanceTo(p.x, p.z) < 3 ? 3.6 : 3, dt, g.world.collision) < 0.5) { if (!last) this.corinStep++; else { c.stand(); c.face(p.x, p.z, dt); if (!this.corinTalked && c.distanceTo(p.x, p.z) < 4) { this.corinTalked = true; void g.playScene(async () => { await g.dialogue.run('corin_hatch'); }); } } }
       return;
     }
-    // Following.
-    const d = c.distanceTo(p.x, p.z);
+    this.follow(c, dt);
+  }
+  private follow(c: Actor, dt: number): void {
+    const g = this.game, p = g.player, d = c.distanceTo(p.x, p.z);
     if (d > 12 || Math.abs(c.y - p.y) > 4.5) { if (p.grounded) c.place(p.x - Math.sin(p.yaw) * 1.6, p.y, p.z - Math.cos(p.yaw) * 1.6); return; }
     if (d > 2.4) c.walk(p.x, p.z, d > 5 ? 6.4 : 3.2, dt, g.world.collision); else c.stand();
   }
@@ -275,10 +312,11 @@ export class StoryManager {
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
-    for (const o of [...g.life.offers(), ...g.cityLife.offers()]) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
+    const who = this.ally && allyWith(g.state.data.flags); if (who) offer(this.ally!.x, this.ally!.y, this.ally!.z, 1.4, `Talk to ${who.name}`, () => { void g.playScene(async () => { g.focusOn(this.ally!); await g.dialogue.run(who.talk); }).then(() => g.save()); }, true);
+    for (const o of [...g.life.offers(), ...g.cityLife.offers(), ...g.underLife.offers()]) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;
   }
-  available(i: InteractionDef): boolean { return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
+  available(i: InteractionDef): boolean { if (this.game.state.data.visiting && !this.interactions.includes(i)) return false; return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
 
   async use(i: InteractionDef): Promise<void> {
     const g = this.game;
@@ -302,6 +340,7 @@ export class StoryManager {
     if (kind === 'obelisk') return this.breakObelisk(Number(id));
     if (kind === 'sluice') return g.cityLife.turnWheel(Number(id));
     if (kind === 'pull') return g.cityLife.pullRope(Number(id));
+    if (kind === 'tap') return g.underLife.turnTap(Number(id));
     if (kind === 'king') return g.cityLife.turnKing(Number(id));
     const actions: Record<string, () => void> = {
       meet_corin: () => { void this.meetCorin(); },
@@ -326,6 +365,10 @@ export class StoryManager {
       home_mended: () => { g.audio.play('stone'); g.build.keepDry(); }, home_rest: () => { void this.restAtHome(); },
       wardens: () => { void this.city.wardens(); }, climb_up: () => this.city.climbUp(), climb_down: () => this.city.climbDown(), bell_choice: () => { void this.city.bellChoice(); }, bell_rings: () => this.city.bellRings(),
       herald: () => { void this.city.herald(); }, city_end: () => { void this.city.end(); },
+      travel: () => { void this.travel(); },
+      under_opening: () => { void this.under.opening(); }, idony_comes: () => this.under.idonyComes(), children_room: () => { void g.playScene(() => g.dialogue.run('children_room')).then(() => g.save()); }, letter: () => { void g.underLife.letter(); },
+      gate_opens: () => { g.audio.play('stone'); g.audio.play('light'); void g.playScene(() => g.dialogue.run('gate_opens')).then(() => g.save()); },
+      kings_guard: () => { void this.under.guard(); }, the_king: () => { void this.under.king(); }, door_opens: () => this.under.doorOpens(), king_leaves: () => this.under.kingLeaves(), graves_above: () => this.under.gravesAbove(),
       mountain_arrival: () => { void this.mountainArrival(); },
     };
     if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
@@ -358,7 +401,7 @@ export class StoryManager {
   }
 
   /** Story fights must be won to go on, so defeat offers another attempt with potions and health restored. */
-  async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}, ideal?: { x: number; z: number }, ally?: { name: string; power: number }): Promise<Outcome> {
+  async untilWon(enemies: string[], actors: Actor[], rule: () => EncounterRule, prepare: () => void = () => {}, ideal?: { x: number; z: number }, ally?: Ally): Promise<Outcome> {
     const g = this.game, potions = g.inventory.count('potion'), at = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.yaw };
     for (;;) {
       prepare();
@@ -476,7 +519,13 @@ export class StoryManager {
     this.leaveFor(next);
   }
   /** Each chapter runs straight on into the next, with the Kael who finished it. */
-  leaveFor(next: Onward): void { const to = Math.min(3, this.game.chapter + 1) as Chapter; if (next === 'begin') this.game.startChapter(to, true); else if (next === 'return') this.game.continueGame(to); }
+  leaveFor(next: Onward): void { const to = chapterAfter(this.game.state.data.chapter); if (!to) return; if (next === 'begin') this.game.startChapter(to, true); else if (next === 'return') this.game.continueGame(to); }
+
+  /** Asks where to, and goes there. */
+  private async travel(): Promise<void> {
+    const g = this.game; let to: Awaited<ReturnType<typeof g.menu.travel>> = null;
+    await g.playScene(async () => { to = await g.menu.travel(); }); if (to) await g.travel(to);
+  }
 
   // --- Chapter Three ---------------------------------------------------------
 

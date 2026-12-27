@@ -3,36 +3,52 @@ import { PLAYER } from '../data/balance';
 import { BASIC_ABILITIES } from '../data/abilities';
 import { CHAPTERS } from '../data/chapters';
 import { CITY_START } from '../data/city';
+import { UNDER_START } from '../data/under';
+import { ALL_CHAPTERS } from '../data/chapters';
 import { climateOf } from '../data/climates';
 import { MOUNTAIN_START } from '../data/mountain';
 import { newSky } from '../world/Weather';
 import { newGame, START_POSITION, type Chapter, type SaveData } from './GameState';
 
-const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START };
+const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START };
+/** Where Kael stands when he goes back to where the story is. */
+export const startOf = (chapter: Chapter) => STARTS[chapter];
+/** The chapter after this one, if it has been made. */
+export const chapterAfter = (chapter: Chapter): Chapter | null => ALL_CHAPTERS.find((c) => c === chapter + 1) ?? null;
 
 /** A chapter can be carried forward once its ending has been seen. */
 export const canCarryOver = (save: SaveData | null): save is SaveData => !!save?.flags[CHAPTERS[save.chapter].complete];
 
 /** A copy of a finished chapter, standing at the start of the next one. The original save is not touched. */
 export function carryOver(from: SaveData): SaveData {
-  const old = structuredClone(from), f = old.flags, next = Math.min(3, old.chapter + 1) as Chapter;
+  const old = structuredClone(from), f = old.flags, next = chapterAfter(old.chapter) ?? old.chapter;
+  // What he built and found stays where it is, for when he travels back.
+  old.places = { ...old.places, [old.chapter]: { built: old.built, gathered: old.gathered, explored: old.explored, discovered: old.discovered } };
   return arriveIn(next, next === 2 ? { ...old, flags: { ...f, corin_fate: f.corin_saved ? 'saved' : f.corin_lost ? 'lost' : 'unknown' } } : old);
 }
 
 /** A ready-made Kael, for players who start here. He matches the shortest route through the chapters before. */
 export function readyMade(chapter: Chapter = 2): SaveData {
-  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter === 3;
+  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4;
   // Each level brings two attribute points. They are spent for him, so that nobody has to choose before the first fight.
   d.stats.level = late ? 8 : 4; d.stats.attributes = late ? { might: might + 6, vigour: vigour + 5, spirit: spirit + 2, guard: guard + 1 } : { might: might + 2, vigour: vigour + 2, spirit: spirit + 1, guard: guard + 1 };
   d.gold = late ? 120 : 60; d.skills = [...BASIC_ABILITIES];
   d.inventory = { umbra: 1, solara: 1, potion: late ? 4 : 3, ration: 2, rope: 1, tools: 1, ...(late ? { garrison_mail: 1, banner_ring: 1, white_cloak: 1 } : { brigandine: 1 }) };
   d.equipment = { mainHand: 'umbra', offHand: 'solara', ...(late ? { armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' } : { armour: 'brigandine' }) };
   d.flags = { swords_stirred: true, corin_fate: 'unknown', ready_made: true, ...(late ? { m_choice: 'refuse', chapter_complete: true, chapter_two_complete: true } : {}) };
+  if (last) {
+    d.stats.level = 10; d.stats.attributes = { might: might + 7, vigour: vigour + 6, spirit: spirit + 3, guard: guard + 2 }; d.gold = 180; d.inventory.potion = 5;
+    for (const id of ['watch_cuirass', 'almoner_ring', 'nightiron_guard']) d.inventory[id] = 1;
+    d.equipment = { ...d.equipment, armour: 'watch_cuirass', trinket: 'almoner_ring', umbraFitting: 'nightiron_guard' };
+    // The doors of the places he might travel back to are open, as they would be for somebody who had been there.
+    for (const f of ['m_ravine', 'm_timber', 'm_crossed', 'm_challenged', 'm_admitted', 'm_watch_found', 'ch3_canal', 'ch3_level', 'ch3_crossed', 'idony_met', 'ch3_wardens', 'rhyme_read', 'ch3_ropes', 'ch3_kings', 'ch3_herald', 'ch3_slab', 'ch3_grating', 'chapter_three_complete']) d.flags[f] = true;
+    d.flags.ch3_bell = 'rung'; d.flags.locks = '2,2,0';
+  }
   return arriveIn(chapter, d);
 }
 
 function arriveIn(chapter: Chapter, d: SaveData): SaveData {
   // More than Kael can have. Game.begin() lowers it to his maximum.
   d.stats.health = 9999;
-  return { ...d, chapter, savedAt: 0, playSeconds: 0, player: { ...STARTS[chapter] }, discovered: [], explored: [], built: [], gathered: [], sky: newSky(climateOf(chapter)) };
+  return { ...d, chapter, visiting: undefined, savedAt: 0, playSeconds: 0, player: { ...STARTS[chapter] }, discovered: [], explored: [], built: [], gathered: [], sky: newSky(climateOf(chapter)) };
 }

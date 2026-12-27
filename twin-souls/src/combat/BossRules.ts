@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two and Three. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Four. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -18,6 +18,12 @@ export const BOSS = {
   called: 0.2, uncalled: 1.35,
   /** Below this share of his health the Herald uses every voice at once. */
   chorusAt: 0.45, chorusPower: 1.2,
+  /** What reaches a guard who has seen Kael's last blow coming, and how much harder the others fight when one of them falls. */
+  watched: 0.4, gap: 1.12,
+  /** If Kael has brought somebody, they close up: less gets through to them, and they strike harder. */
+  company: { through: 0.84, power: 1.27 },
+  /** Swords that know who they are strike this much harder. But once, when the three have this share of their health left, they are called for a round. */
+  known: 1.13, calledAt: 0.5,
 };
 
 /**
@@ -96,6 +102,36 @@ export function heraldRule(): EncounterRule {
       const e = c.enemies[0]; if (e.health <= 0) return;
       if (!chorus && e.health <= e.maxHealth * BOSS.chorusAt) { chorus = true; c.power[0] = BOSS.chorusPower; c.say('"Stand easy." "Is it time to come in?" "Kael." Every voice he has ever taken comes out of him together.'); }
       else c.say(umbra(c) ? '"Solara," he says, very gently, in the voice of somebody she once failed to save.' : '"Umbra," he says, in the voice of the man who made her.');
+    },
+  };
+}
+
+/**
+ * THE KING'S GUARD. Three friends who watch one another's backs. Whoever Kael struck last is ready for him, so he has to move
+ * from one to another. Every third round they raise their swords together, and breaking one of them makes the others miss
+ * the step. If the swords know who they are (`told`), they strike harder, and once the voice below calls them away.
+ */
+export function guardRule(told = false): EncounterRule {
+  let watched = -1, struck = -1, called = 0, down = 0; const standing = (c: CombatManager) => c.enemies.filter((e) => e.health > 0);
+  return {
+    fury: false, // They close the gap instead.
+    status: (c) => {
+      const up = standing(c); if (called === c.round) return 'He is calling them by their names, very gently, and they cannot help but listen. Trust plain steel this round.';
+      if (up.length > 1 && up.some((e) => e.intent.heavy && !e.interrupted)) return 'All together now. Break one of them with a sword\'s power, and the others will miss the step.';
+      return watched >= 0 && c.alive(watched) && up.length > 1 ? `${c.enemies[watched].def.name.split(',')[0]} is ready for you. Strike somebody else.` : up.length === 1 ? 'There is nobody left to stand beside. It is only a fight, now.' : 'They are watching one another\'s backs.';
+    },
+    modifyDamage: (c, target, damage, kind) => {
+      const power = kind === 'light' || kind === 'shadow'; if (c.ally) damage *= BOSS.company.through; if (told && power) damage *= called === c.round ? BOSS.called : BOSS.known;
+      if (c.allyActs || !c.striking || target !== watched || standing(c).length < 2) return damage;
+      c.say('He is ready for it, and so is whoever is behind you.'.replace('He is', `${c.enemies[target].def.name.split(',')[0]} is`)); return damage * BOSS.watched;
+    },
+    afterStrike: (c, target) => { if (c.striking && !c.allyActs) struck = target; },
+    afterAbility: (c) => { if (c.enemies.some((e) => e.interrupted === 'broken')) c.enemies.forEach((_, i) => c.throwOff(i)); },
+    endOfRound: (c) => {
+      watched = struck; struck = -1; const up = standing(c), fallen = c.enemies.length - up.length;
+      c.enemies.forEach((_, i) => { c.power[i] = BOSS.gap ** fallen * (c.ally ? BOSS.company.power : 1); });
+      if (fallen > down && up.length) { down = fallen; c.say(up.length > 1 ? 'The two who are left step together, and close the gap.' : 'The last of them looks to the left, and to the right, and lifts the sword in both hands.'); }
+      if (told && !called && up.reduce((n, e) => n + e.health, 0) < c.enemies.reduce((n, e) => n + e.maxHealth, 0) * BOSS.calledAt) { called = c.round + 1; c.say('From beyond the hall somebody calls two names, the way that one calls children in to supper. Both swords turn in your hands.'); }
     },
   };
 }

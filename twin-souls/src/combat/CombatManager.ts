@@ -8,6 +8,7 @@
  */
 import { ABILITIES } from '../data/abilities';
 import { DIFFICULTY, PLAYER, TIMING, WEAKENED, type Difficulty, type DifficultyDef, type Grade } from '../data/balance';
+import type { Ally } from '../data/allies';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { Inventory } from '../inventory/Inventory';
@@ -40,13 +41,17 @@ export class CombatManager {
   get lastAction(): string { return this.currentAction; }
   /** True while Kael himself is striking, and false when light is thrown back at an attacker. */
   get striking(): boolean { return this.kaelActs; }
+  /** True while an ally is striking, for rules about how Kael himself fights. */
+  allyActs = false;
+  /** The share of the next heavy blow that an ally will take, and the rounds from which each of their two helps is ready again. */
+  private cover = 0; private tendFrom = 1; private coverFrom = 1;
   /** Multiplies what an enemy's blows do. A rule may change it during a fight. */
   readonly power: number[] = [];
   /** How well Kael's current blow was timed. */
   strikeGrade: Grade = 'ordinary';
 
   constructor(enemyIds: string[], readonly player: CombatPlayer, readonly rule: EncounterRule = {}, private readonly random: () => number = Math.random,
-    /** A companion fighting beside Kael. */ readonly ally?: { name: string; power: number },
+    /** A companion fighting beside Kael. */ readonly ally?: Ally,
     /** Asked for each blow, so that a change in Settings counts at once. */ private readonly difficulty: () => Difficulty = () => 'normal') {
     this.enemies = enemyIds.map((id) => {
       const def = ENEMIES[id];
@@ -103,7 +108,7 @@ export class CombatManager {
 
     this.events = [];
     this.currentAction = actionId;
-    this.defending = false; this.shield = 0; this.evading = false; this.strikeGrade = 'ordinary';
+    this.defending = false; this.shield = 0; this.evading = false; this.strikeGrade = 'ordinary'; this.cover = 0;
 
     this.kaelActs = true; yield* this.playerTurn(action, target); this.kaelActs = false;
     this.checkEnd();
@@ -174,6 +179,8 @@ export class CombatManager {
    * it, a perfect plain strike costs nothing and halves it, and blocking it instead earns energy. Where enemies learn, each
    * can be broken only once. After that it is braced: a power halves the blow, and plain steel does nothing to it.
    */
+  /** For a rule in which breaking one spoils it for the others. */
+  throwOff(index: number): void { const e = this.enemies[index]; if (e.health <= 0 || !e.intent.heavy || e.interrupted) return; e.interrupted = 'weakened'; this.push({ t: 'interrupted', enemy: index, how: 'weakened' }); }
   private interrupt(target: number, kind: 'steel' | 'light' | 'shadow'): void {
     if (!this.kaelActs || !this.canBreak(target) || (kind === 'steel' && this.strikeGrade !== 'perfect')) return;
     const enemy = this.enemies[target]; if (enemy.braced && kind === 'steel') return;
@@ -188,10 +195,18 @@ export class CombatManager {
   get furious(): boolean { return this.rule.fury !== false && this.rules.fury > 1 && this.enemies.some((e) => e.health <= 0) && this.enemies.some((e) => e.health > 0); }
 
   private allyTurn(): void {
-    const target = this.enemies.findIndex((e) => e.health > 0);
-    if (!this.ally || target < 0) return;
-    this.say(`${this.ally.name} drives a shoulder into ${this.enemies[target].def.name}.`);
-    this.strike(target, this.ally.power, 'steel', false, true);
+    const { ally, player: { stats } } = this; if (!ally) return;
+    const { tends, covers } = ally;
+    if (tends && this.round >= this.tendFrom && stats.health < stats.maxHealth * tends.below) {
+      this.tendFrom = this.round + tends.every; this.push({ t: 'ally', anim: 'tend' }); this.say(tends.says); this.heal(tends.heals); return;
+    }
+    if (covers && this.round >= this.coverFrom && this.enemies.some((e) => e.health > 0 && e.intent.heavy && !e.interrupted)) {
+      this.coverFrom = this.round + covers.every; this.cover = covers.share; this.push({ t: 'ally', anim: 'cover' }); this.say(covers.says); return;
+    }
+    // Whoever is closest to falling. The first of them, if they are equal.
+    const target = this.enemies.reduce((best, e, i) => (e.health > 0 && (best < 0 || (ally.strikes && e.health < this.enemies[best].health)) ? i : best), -1); if (target < 0) return;
+    const { name } = this.enemies[target].def; this.push({ t: 'ally', anim: 'strike', target }); this.say(ally.strikes?.replace('{foe}', name) ?? `${ally.name} drives a shoulder into ${name}.`);
+    this.allyActs = true; this.strike(target, ally.power, 'steel', false, true); this.allyActs = false;
     this.checkEnd();
   }
 
@@ -221,7 +236,7 @@ export class CombatManager {
       return;
     }
     const force = this.vary(power) * this.rules.enemyDamage; let damage = Math.max(1, force * PLAYER.armourLetsThrough, force - stats.armour);
-    let result: 'hit' | 'blocked' | 'shielded' = 'hit';
+    let result: 'hit' | 'blocked' | 'shielded' = 'hit'; if (heavy && this.cover) { damage *= 1 - this.cover; this.cover = 0; }
     if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
     else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }
     else if (grade !== 'ordinary') result = 'blocked'; // The right moment is a block, even without choosing Defend.

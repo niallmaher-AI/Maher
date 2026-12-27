@@ -41,7 +41,7 @@ export const CITY_QUEST: QuestStep[] = [
   { id: 'c_kings', done: 'ch3_kings', objective: 'The palace gate has no lock. Set the four kings looking the way they should', target: [CX, 0, 50], xp: 40 },
   { id: 'c_palace', done: 'ch3_herald', objective: 'Enter the palace', target: [CX, 0, 80], xp: 0 },
   { id: 'c_throne', done: 'ch3_slab', objective: 'See what lies behind the throne', target: [CX + 6.2, 0, 103.8], xp: 30 },
-  { id: 'c_free', done: 'never', objective: 'Something beneath the throne knows a name it should not. The next chapter goes down to it. Ostrey is yours to explore', xp: 0 },
+  { id: 'c_free', done: 'never', objective: 'Something beneath the throne knows a name it should not. Go down the stair behind the throne when you are ready. Ostrey is yours to explore', target: [CX, 0, 104], xp: 0 },
 ];
 
 export const CITY_STORIES: SideStory[] = [
@@ -128,6 +128,7 @@ export const CITY_INTERACTIONS: InteractionDef[] = [
   // --- The palace ---------------------------------------------------------------------
   { id: 'crown', at: [CX, 0.4, 100], radius: 1.7, prompt: 'Look at the crown', repeat: true, if: [{ flag: 'ch3_herald' }], talk: 'crown' },
   { id: 'fallen_slab', at: [CX + 6.2, 0, 103.8], radius: 2.2, prompt: 'Read what is written on the slab', repeat: true, if: [{ flag: 'ch3_herald' }, { notFlag: 'chapter_three_complete' }], do: [{ run: 'city_end' }] },
+  { id: 'set_out_under', at: [CX - 2.8, 0, 103.4], radius: 2.4, prompt: 'Go down the stair behind the throne', repeat: true, if: [{ flag: 'chapter_three_complete' }], do: [{ run: 'set_out' }] },
 ];
 
 export const CITY_TRIGGERS: TriggerDef[] = [

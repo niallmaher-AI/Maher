@@ -3,7 +3,7 @@
  * tower, and the hints that the swords give beside a puzzle. The rules of the puzzles are in CityPuzzles.ts, and the great
  * scenes are in CityFinale.ts.
  */
-import { CITY_HINTS, CITY_INTERACTIONS, CAT_HOME } from '../data/city';
+import { CITY_HINTS, CAT_HOME } from '../data/city';
 import { controls } from '../game/Controls';
 import type { Game } from '../game/Game';
 import type { InteractionDef } from '../data/interactions';
@@ -41,23 +41,28 @@ export class CityLife {
   private lookIn = 0;
   private renaming = false;
   constructor(private readonly game: Game) {}
+  /** Is Kael in Ostrey? The locks, the ropes and the statues are only there. */
   private get here(): boolean { return this.game.chapter === 3; }
+  /** The cat goes wherever Kael goes from Chapter Three on, also back to earlier places. */
+  private get follows(): boolean { return this.game.state.data.chapter >= 3 && this.game.state.has('cat_with'); }
   private get marks() { return readMarks(this.game.state.data.flags.locks); }
   get catName(): string { return String(this.game.state.data.flags.cat_name ?? 'The cat'); }
   /** Is the cat walking with Kael? */
-  get withKael(): boolean { return this.here && this.game.state.has('cat_with'); }
+  get withKael(): boolean { return this.follows; }
 
   // --- Setting the scene ------------------------------------------------------
 
   reset(): void {
-    controls.words.cat = this.catName; if (!this.here) return;
-    const g = this.game, s = g.state, root = g.world.city!.root;
-    if (!this.cat) {
-      this.cat = new Animal(g.scene, g.world.materials, 'cat', ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes);
+    controls.words.cat = this.catName; if (!this.here && !this.follows) { this.cat?.setVisible(false); return; }
+    const g = this.game, s = g.state;
+    if (!this.cat) { this.cat = new Animal(g.scene, g.world.materials, 'cat', ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes); }
+    this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false;
+    if (!this.here) { this.bringCat(); return; }
+    if (!this.kings.length) {
+      const { root } = g.world.city!;
       this.kings = STATUES.map((at) => { const a = g.story.person('king', at.x, PLINTH_TOP, at.z, 0); a.model.root.parent = root; return a; });
       this.hearth = g.world.atmosphere.addFlame(HEARTH[0], HEARTH[1], HEARTH[2], 0.55, root);
     }
-    this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false;
     this.bank = g.player.z > (CANAL.south + CANAL.north) / 2 ? 'north' : 'south';
     this.levels = this.marks.map(waterAt); this.bargeAt = this.bargeGoal; this.well = this.wellGoal; this.setWater();
     readKings(s.data.flags.kings).forEach((k, i) => this.kings[i].place(STATUES[i].x, PLINTH_TOP, STATUES[i].z, k * Math.PI / 2));
@@ -86,10 +91,10 @@ export class CityLife {
   purr(): void { this.game.audio.play('purr'); }
 
   offers(): { x: number; y: number; z: number; radius: number; prompt: string; use: () => void; quiet: boolean }[] {
-    const g = this.game, s = g.state, c = this.cat; if (!this.here || !c || s.data.flags.cat_fate !== 'saved') return [];
+    const g = this.game, s = g.state, c = this.cat; if (!(this.here || this.follows) || !c || s.data.flags.cat_fate !== 'saved') return [];
     const talk = (id: string) => () => { void g.playScene(async () => { await g.dialogue.run(id); if (this.renaming || (s.has('cat_with') && !s.has('cat_name'))) { this.renaming = false; await this.nameCat(); } }).then(() => { if (!s.has('cat_with')) this.placeCat(); g.save(); }); }, at = { x: c.x, y: c.y, z: c.z };
     if (!s.has('cat_with')) return [{ ...at, radius: 1.8, prompt: s.has('cat_name') ? `Greet ${this.catName}` : 'Greet the cat', use: talk('cat_home'), quiet: false }];
-    const home = within({ minX: LODGING.x - 4.5, maxX: LODGING.x + 4.5, minZ: LODGING.z - 4.2, maxZ: LODGING.z + 4.2 }, g.player.x, g.player.z);
+    const home = this.here && within({ minX: LODGING.x - 4.5, maxX: LODGING.x + 4.5, minZ: LODGING.z - 4.2, maxZ: LODGING.z + 4.2 }, g.player.x, g.player.z);
     return [{ ...at, radius: 1.3, prompt: home ? `Settle ${this.catName}` : `Stroke ${this.catName}`, use: home ? talk('cat_wait') : () => this.stroke(), quiet: true }];
   }
   private stroke(): void { const p = this.game.player, c = this.cat!; this.game.kael.play('reach'); this.purr(); c.turn(Math.atan2(p.x - c.x, p.z - c.z), 1); c.resting = true; this.catStuck = 0; }
@@ -131,7 +136,7 @@ export class CityLife {
   /** The nearest hidden thing that Kael has not found, or the way behind the almshouse. */
   private scent(): InteractionDef | null {
     const g = this.game, p = g.player; let best: InteractionDef | null = null, near = 13;
-    for (const i of CITY_INTERACTIONS) if (i.secret && Math.abs(i.at[1] - p.y) < 2) { const d = Math.hypot(i.at[0] - p.x, i.at[2] - p.z); if (d < near && g.story.available(i)) { near = d; best = i; } }
+    for (const i of g.story.interactions) if (i.secret && Math.abs(i.at[1] - p.y) < 2) { const d = Math.hypot(i.at[0] - p.x, i.at[2] - p.z); if (d < near && g.story.available(i)) { near = d; best = i; } }
     if (best?.id !== this.scented) { this.scented = best?.id; this.catStuck = 0; }
     return best;
   }
@@ -185,7 +190,7 @@ export class CityLife {
 
   /** Which puzzle Kael is standing beside, if it is not solved. */
   private get puzzle(): Puzzle | null {
-    const { player: p, state: s } = this.game; if (!this.here || p.y > 6) return null;
+    const { player: p, state: s } = this.game; if (!this.here || s.data.visiting || p.y > 6) return null;
     if (s.has('ch3_canal') && !s.has('ch3_level') && p.z > -27 && p.z < CANAL.south + 1 && Math.abs(p.x - CX - 4) < 19) return 'locks';
     if (s.has('ch3_wardens') && !s.has('ch3_ropes') && within(TOWER, p.x, p.z)) return 'ropes';
     if (s.has('ch3_bell') && !s.has('ch3_kings') && within(COURT, p.x, p.z)) return 'kings';
@@ -198,6 +203,8 @@ export class CityLife {
     if (this.withKael && step >= 1) { this.guide = { x: next.x, z: next.z, left: 14 }; this.catStuck = 0; }
     return step === 0 ? CITY_HINTS[id].small : step === 1 ? CITY_HINTS[id].plain : next.text;
   }
+  /** For the puzzles of later chapters: the cat goes there and sits down. */
+  showTheWay(x: number, z: number): void { this.guide = { x, z, left: 14 }; this.catStuck = 0; }
   private nextStep(id: Puzzle): { x: number; z: number; text: string } {
     const f = this.game.state.data.flags;
     if (id === 'locks') { const w = Math.max(0, nextWheel(this.marks)); return { x: WHEELS[w][0] + 0.9, z: WHEELS[w][1] - 1, text: `Umbra: "Turn ${WHEEL_NAMES[w]} once. Then ask me again, if you must."` }; }
@@ -209,8 +216,8 @@ export class CityLife {
 
   /** Only while exploring. */
   update(dt: number): void {
-    if (!this.here) return;
-    const g = this.game, p = g.player, s = g.state; this.moveCat(dt);
+    if (this.here || this.follows) this.moveCat(dt); if (!this.here) return;
+    const g = this.game, p = g.player, s = g.state;
     if (!s.has('cat_fate') && this.cat!.distanceTo(p.x, p.z) < 26 && (this.mewIn -= dt) < 0) { this.mewIn = 5 + Math.random() * 5; g.audio.play('mew'); }
     if (p.grounded && p.y > -0.4) { if (p.z < CANAL.south) this.bank = 'south'; else if (p.z > CANAL.north) { this.bank = 'north'; if (!s.has('ch3_crossed')) { s.set('ch3_crossed'); g.hud.think('Across. And there is a light in one of the windows on the square.'); g.save(); } } }
     this.outOfTheWater();
@@ -228,14 +235,19 @@ export class CityLife {
 
   /** In every mode. */
   animate(dt: number): void {
-    if (!this.here || !this.cat) return;
-    const g = this.game, s = g.state, p = g.player, ease = 1 - Math.exp(-dt * 0.9), fate = s.data.flags.cat_fate;
+    if (!this.cat || !(this.here || this.follows)) return;
+    if (this.here) this.moveThings(dt);
+    const g = this.game, s = g.state, p = g.player, fate = s.data.flags.cat_fate;
+    const fighting = s.mode === 'combat' || this.catStuck > 90, seen = fate !== 'lost' && !(fighting && s.has('cat_with')) && !g.cinema.playing && this.cat.distanceTo(p.x, p.z) < 60 && Math.abs(this.cat.y - p.y) < 8;
+    this.cat.setVisible(seen); if (seen) this.cat.update(dt);
+  }
+  /** The water, the barge, the statues and the fire in Kael's own hearth. */
+  private moveThings(dt: number): void {
+    const s = this.game.state, ease = 1 - Math.exp(-dt * 0.9);
     this.levels = this.marks.map((m, i) => this.levels[i] + (waterAt(m) - this.levels[i]) * ease); this.bargeAt += (this.bargeGoal - this.bargeAt) * ease; if (Math.abs(this.bargeGoal - this.bargeAt) < 0.03) this.bargeAt = this.bargeGoal;
     this.well += (this.wellGoal - this.well) * ease; this.setWater();
     readKings(s.data.flags.kings).forEach((k, i) => { const a = this.kings[i], turn = Math.atan2(Math.sin(k * Math.PI / 2 - a.yaw), Math.cos(k * Math.PI / 2 - a.yaw)); if (Math.abs(turn) > 0.002) a.place(a.x, a.y, a.z, a.yaw + turn * (1 - Math.exp(-dt * 2.2))); });
     const lit = s.has('home_hearth'); if (this.hearth) { this.hearth.mesh.isVisible = lit; if (this.hearth.light) this.hearth.light.enabled = lit; }
-    const fighting = s.mode === 'combat' || this.catStuck > 90, seen = fate !== 'lost' && !(fighting && s.has('cat_with')) && !g.cinema.playing && this.cat.distanceTo(p.x, p.z) < 60 && Math.abs(this.cat.y - p.y) < 8;
-    this.cat.setVisible(seen); if (seen) this.cat.update(dt);
   }
 }
 export { KINGS_START, LOCKS_START };

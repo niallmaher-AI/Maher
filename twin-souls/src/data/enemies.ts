@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard';
 
 export interface EnemyDef {
   id: string;
@@ -139,6 +139,44 @@ const list: EnemyDef[] = [
       { name: 'Roll of the dead', power: 24, blows: 3, telegraph: 'begins to read a list of names. Block three times' },
       { name: 'In the King\'s own voice', power: 70, heavy: true, telegraph: 'draws himself up, and speaks with a voice that you have knelt to' },
     ], pattern: [0, 1, 3, 0, 2, 3] },
+
+  // --- Chapter Four -------------------------------------------------------
+  { id: 'counted', name: 'One of the Counted', appearance: 'counted', health: 128, armour: 1, weakness: 'light', xp: 64, gold: 5,
+    lore: 'They were told that they were safe, and that they must not leave. Eight hundred years later they are still being good about it.',
+    moves: [
+      { name: 'Keep your place', power: 38, weight: 3, telegraph: 'takes you by the sleeve, to put you back in the line' },
+      { name: 'All of us together', power: 60, heavy: true, weight: 2, telegraph: 'holds out both arms, and takes a long breath' },
+    ] },
+  { id: 'half_woken', name: 'One of the Half-Woken', appearance: 'counted', health: 62, armour: 0, weakness: 'light', xp: 34, gold: 2,
+    lore: 'Not properly up yet. It has come because the others did.',
+    moves: [
+      { name: 'Lean on you', power: 22, weight: 3, telegraph: 'puts both hands out in front of it, with its eyes shut' },
+      { name: 'What is it? What is it?', power: 36, heavy: true, weight: 1, telegraph: 'wakes up all at once' },
+    ] },
+  { id: 'tally_guard', name: 'Tally-Guard', appearance: 'tallyGuard', health: 150, armour: 4, weakness: 'shadow', xp: 82, gold: 14,
+    lore: 'He has a cord with a knot for every soul in the city. He is not cruel. He only wants it to come out right.',
+    moves: [
+      { name: 'One, two', power: 24, blows: 2, weight: 3, telegraph: 'taps his shield twice with the flat of his blade. Block twice' },
+      { name: 'Wait your turn', power: 41, uneven: 0.6, weight: 2, telegraph: 'holds up one finger. Wait for it' },
+      { name: 'Strike off the list', power: 64, heavy: true, weight: 2, telegraph: 'loops the cord round his fist, and draws right back' },
+    ] },
+  // The King's guard keep one time: every third turn all three raise their swords together. See guardRule in combat/BossRules.ts.
+  { id: 'guard_crewe', name: 'Dame Linnet Crewe', appearance: 'royalGuard', health: 120, armour: 4, xp: 130, gold: 0,
+    lore: 'She sat down beside a friend, and said that she would come too.',
+    moves: [{ name: 'Left of the line', power: 28, telegraph: 'glances at the other two, and steps in' }, { name: 'And again', power: 19, blows: 2, telegraph: 'reverses her grip. Block twice' }, { name: 'The King\'s salute', power: 43, heavy: true, telegraph: 'raises her sword with the others' }], pattern: [0, 1, 2] },
+  { id: 'guard_stane', name: 'Sir Godfrey Stane, Captain of the King\'s Guard', appearance: 'royalGuard', health: 145, armour: 4, xp: 170, gold: 0,
+    lore: 'He held your horse once. He has thought since that he might have said something.',
+    moves: [{ name: 'Captain\'s measure', power: 31, uneven: 0.5, telegraph: 'sets his feet and does not hurry. Wait for it' }, { name: 'Beat, and thrust', power: 21, blows: 2, telegraph: 'knocks your blade aside, and comes in behind it. Block twice' }, { name: 'The King\'s salute', power: 47, heavy: true, telegraph: 'says "Guard," very quietly, and lifts his sword' }], pattern: [0, 1, 2] },
+  { id: 'guard_holt', name: 'Sir Wystan Holt', appearance: 'royalGuard', health: 120, armour: 4, xp: 130, gold: 0,
+    lore: 'It called him first. He said no for three days.',
+    moves: [{ name: 'Right of the line', power: 28, telegraph: 'waits for a nod, and gets it' }, { name: 'And again', power: 19, blows: 2, telegraph: 'swings, and lets the swing carry him round. Block twice' }, { name: 'The King\'s salute', power: 43, heavy: true, telegraph: 'raises his sword with the others' }], pattern: [0, 1, 2] },
+  /** Met when Kael goes back to places that he knew, once the graves have stirred. */
+  { id: 'risen_neighbour', name: 'Risen Neighbour', appearance: 'counted', health: 122, armour: 0, weakness: 'light', xp: 60, gold: 2,
+    lore: 'Somebody has told this one that it is morning.',
+    moves: [
+      { name: 'Where is everybody?', power: 36, weight: 3, telegraph: 'catches hold of your coat with both hands' },
+      { name: 'Get up, get up', power: 57, heavy: true, weight: 2, telegraph: 'lifts its hands, as if to shake somebody awake' },
+    ] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

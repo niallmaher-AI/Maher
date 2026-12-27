@@ -10,6 +10,7 @@ import type { Game } from '../game/Game';
 import type { LookId } from '../player/PersonModel';
 import type { Actor } from '../world/Actor';
 import { CISTERN, CX, TOWER } from '../world/CityShape';
+import type { Onward } from '../ui/PauseMenu';
 import type { StoryManager } from './StoryManager';
 
 const DEEP = new Color3(0.55, 0.35, 1);
@@ -104,7 +105,7 @@ export class CityFinale {
 
   /** The slab, the army at the gate, and the voice under the throne. */
   async end(): Promise<void> {
-    const g = this.game, s = g.state; if (s.has('chapter_three_complete')) return;
+    const g = this.game, s = g.state; if (s.has('chapter_three_complete')) return; let next: Onward = 'stay';
     await g.playScene(async () => {
       g.audio.play('page'); await g.dialogue.run('city_slab'); g.save();
       await this.march(); await g.fade(async () => {
@@ -115,9 +116,9 @@ export class CityFinale {
       let beating = true; void (async () => { while (beating) { g.audio.play('deepDrum'); await g.clock.wait(1.5); } })();
       await g.dialogue.run('city_call'); beating = false;
       await g.fade(async () => { s.set('chapter_three_complete'); this.story.reset(); this.arrive(CX, 0, 80, Math.PI); });
-      g.save(); await g.menu.cityEnd();
+      g.save(); next = await g.menu.cityEnd();
     });
-    g.save();
+    g.save(); this.story.leaveFor(next);
   }
   /** The army of the dead comes in at the south gate. */
   private async march(): Promise<void> {

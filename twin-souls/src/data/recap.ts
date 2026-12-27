@@ -4,7 +4,7 @@
  */
 import type { Chapter } from '../game/GameState';
 
-export interface RecapLine { flag: string; chapter?: Chapter; text: string }
+export interface RecapLine { flag: string; /** Only if the flag holds this word. */ is?: string; chapter?: Chapter; text: string }
 export const RECAP: RecapLine[] = [
   { chapter: 1, flag: 'reached_square', text: 'Kael came back to Harrowmere, the village he once refused to burn. Somebody else had burned it.' },
   { chapter: 1, flag: 'wren_freed', text: 'He dug Wren Hale out from beneath her father\'s workshop.' },
@@ -37,4 +37,16 @@ export const RECAP: RecapLine[] = [
   { chapter: 3, flag: 'ch3_bell', text: 'He stood before the great bell of Ostrey, and made his choice.' },
   { chapter: 3, flag: 'ch3_kings', text: 'He set four stone kings looking the right way, and the palace opened.' },
   { chapter: 3, flag: 'ch3_herald', text: 'The King\'s Herald, who had been the first to answer the voice beneath the throne, was given his silence back.' },
+
+  { chapter: 4, flag: 'u_opened', text: 'Behind the throne a stair went down three hundred and eleven steps, to an older city that somebody has kept exactly as it was.' },
+  { chapter: 4, flag: 'with_idony', text: 'Dame Idony Marsh came down after him, and walks at his side.' },
+  { chapter: 4, flag: 'nan_met', text: 'He met Nan, who brought up the First King\'s twins. The King had asked something below that nobody who served him should ever leave him, and it said yes.' },
+  { chapter: 4, flag: 'lamps_done', text: 'He lit the five lamps, and the children\'s door opened.' },
+  { chapter: 4, flag: 'boy_home', text: 'He found the boy with the wooden sword by Nan\'s fire, and sent him home.' },
+  { chapter: 4, flag: 'toys_done', text: 'He put the children\'s things back on the right beds, and found a letter. The twins had shut the door on their father, and their souls became the two swords.' },
+  { chapter: 4, flag: 'u_choice', is: 'told', text: 'He told Solara and Umbra who they had been.' },
+  { chapter: 4, flag: 'u_choice', is: 'kept', text: 'The letter asked that the swords should not be told. He kept it to himself.' },
+  { chapter: 4, flag: 'guard_fate', is: 'relieved', text: 'The King\'s guard yielded in a fair fight. He let them go, and the voice below had to let go of them too.' },
+  { chapter: 4, flag: 'guard_fate', is: 'slain', text: 'The King\'s guard yielded in a fair fight, and he finished it with the sword.' },
+  { chapter: 4, flag: 'chapter_four_complete', text: 'He found the King alive, kneeling at the great door and listening to a voice that sounded like his dead daughter. The door opened by the width of a hand. The King slipped away, and every grave in the kingdom stirred.' },
 ];

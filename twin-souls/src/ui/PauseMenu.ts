@@ -2,7 +2,9 @@
 import type { Game } from '../game/Game';
 import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { CITY_DECISIONS } from '../data/city';
-import { canCarryOver } from '../game/Chapters';
+import { UNDER_DECISIONS } from '../data/under';
+import { VISITS } from '../data/visits';
+import { canCarryOver, chapterAfter } from '../game/Chapters';
 import { SECRETS } from '../data/finds';
 import { DIFFICULTY, TIMING_HELP, type Difficulty, type TimingHelp } from '../data/balance';
 import { parseBackup } from '../game/SaveManager';
@@ -102,8 +104,7 @@ export class PauseMenu {
   }
   /** Who begins a later chapter: the Kael who finished the one before it, or a ready-made one. */
   private startAt(chapter: Chapter): void {
-    const g = this.game, { word, title } = CHAPTERS[chapter], before = CHAPTERS[(chapter - 1) as Chapter].word, old = g.saves.load((chapter - 1) as Chapter), mine = canCarryOver(old), again = () => this.startAt(chapter);
-    const [about, ready] = chapter === 3 ? ['The King\'s own city, after everybody has gone.', 'Level 8, in garrison mail, with both swords and their four powers. He refused the army on the mountain.'] : ['Cairn Pass, and the fortress of Cairnhold.', 'Level 4, with both swords, their four powers and a good coat.'];
+    const g = this.game, { word, title, about, ready } = CHAPTERS[chapter], before = CHAPTERS[(chapter - 1) as Chapter].word, old = g.saves.load((chapter - 1) as Chapter), mine = canCarryOver(old), again = () => this.startAt(chapter);
     const begin = (own: boolean) => { const go = () => this.chooseDifficulty(() => g.startChapter(chapter, own), again); if (g.saves.load(chapter)) this.confirm(`Start again? Your saved game of Chapter ${word} will be replaced. Your other chapters are not affected.`, go, again); else go(); };
     this.show('pause', el('h1', { text: `Chapter ${word}` }), el('p', { class: 'sub', text: `${title}. ${about}` }),
       ...(mine ? [this.item('Bring my own Kael', () => begin(true)), el('p', { class: 'sub about', text: `Level ${old.stats.level}, with everything he owns and ${old.gold} gold. Your Chapter ${before} save stays as it is.` })] : []),
@@ -121,7 +122,7 @@ export class PauseMenu {
     const g = this.game;
     this.show('pause', el('h1', { text: 'Paused' }), this.item('Resume', () => g.resume()),
       this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
-      this.item('Load last save', () => g.continueGame(), !g.saves.load(g.chapter)),
+      this.item('Load last save', () => g.continueGame(), !g.saves.load(g.state.data.chapter)),
       this.item('The story so far', () => this.storySoFar('Back', () => this.pause())),
       this.item('Write a note', () => this.writeNote(() => this.pause())), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(() => this.pause()))] : []),
       this.item('Settings', () => this.settings(() => this.pause())), this.item('Controls', () => this.controls(() => this.pause())),
@@ -207,10 +208,21 @@ export class PauseMenu {
   partEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Two' }), el('p', { class: 'sub', text: `${CHAPTERS[2].title}: what the mountain will remember` }), this.deeds(['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll', 'west_watch', 'nameless', 'army', 'vanguard']), this.tally(this.found('pieces of hidden gear'))]);
   }
-  /** The end of Chapter Three. Chapter Four does not exist yet. */
-  cityEnd(): Promise<void> {
-    return new Promise((r) => this.show('ending', el('h1', { text: 'End of Chapter Three' }), el('p', { class: 'sub', text: `${CHAPTERS[3].title}: what Ostrey will remember` }), this.deeds(CITY_DECISIONS), this.tally(this.found('hidden places')),
-      ...this.notesButton(), this.item('Keep exploring the city', () => { this.close(); r(); })));
+  /** The end of Chapter Three, which leads down the stair. */
+  cityEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Three' }), el('p', { class: 'sub', text: `${CHAPTERS[3].title}: what Ostrey will remember` }), this.deeds(CITY_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
+  /** The end of Chapter Four. */
+  underEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Four' }), el('p', { class: 'sub', text: `${CHAPTERS[4].title}: what the dark will remember` }), this.deeds(UNDER_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
+  /** Which place to travel to. Null for staying where he is. */
+  travel(): Promise<Chapter | null> {
+    const g = this.game, { chapter } = g.state.data, stirred = g.state.has('chapter_four_complete');
+    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || VISITS[c])).reverse();
+    return new Promise((r) => { const pick = (text: string, to: Chapter | null) => this.item(text, () => { this.close(); r(to); });
+      this.show('pause travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
+        ...places.flatMap((c) => { const v = VISITS[c]; return [pick(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c), el('p', { class: 'sub about', text: c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before })]; }), pick('Stay here', null)); });
   }
   /** The end of Chapter One, which leads straight on. Returns what the player chose to do. */
   ending(): Promise<Onward> {
@@ -220,12 +232,12 @@ export class PauseMenu {
   }
   /** Asked again on the road, for players who stayed to explore. */
   setOut(): Promise<Onward> {
-    const next = CHAPTERS[(this.game.chapter + 1) as Chapter], [road, home] = this.game.chapter === 2 ? ['The King\'s road', 'the mountain'] : ['The road north', 'Harrowmere'];
-    return this.onward([el('h1', { text: road }), el('p', { class: 'sub', text: `Chapter ${next.word}: ${next.title}. Kael keeps his level, his gold and everything he carries. You can come back to ${home} from the main menu.` })]);
+    const now = this.game.state.data.chapter, next = CHAPTERS[chapterAfter(now)!], { road, land } = CHAPTERS[now];
+    return this.onward([el('h1', { text: road }), el('p', { class: 'sub', text: `Chapter ${next.word}: ${next.title}. Kael keeps his level, his gold and everything he carries. You can come back to ${land} from the main menu.` })]);
   }
   private onward(top: HTMLElement[]): Promise<Onward> {
-    const up = this.game.chapter === 1, next = (up ? 2 : 3) as Chapter, { word } = CHAPTERS[next], begun = this.game.saves.load(next);
+    const now = this.game.state.data.chapter, next = chapterAfter(now), begun = next && this.game.saves.load(next), stay = `Keep exploring ${CHAPTERS[now].land}`;
     return new Promise((r) => { const pick = (text: string, choice: Onward) => this.item(text, () => { this.close(); r(choice); });
-      this.show('ending', ...top, ...this.notesButton(), ...(begun ? [pick(`Return to the ${up ? 'mountain' : 'city'} where you left it`, 'return')] : []), pick(begun ? `Begin Chapter ${word} again with this Kael` : up ? 'Follow the lights into Chapter Two' : 'Follow the King\'s road into Chapter Three', 'begin'), pick(`Keep exploring ${up ? 'Harrowmere' : 'the mountain'}`, 'stay')); });
+      this.show('ending', ...top, ...this.notesButton(), ...(!next ? [] : [...(begun ? [pick(`Return to ${CHAPTERS[next].land} where you left it`, 'return')] : []), pick(begun ? `Begin Chapter ${CHAPTERS[next].word} again with this Kael` : CHAPTERS[next].follow, 'begin')]), pick(stay, 'stay')); });
   }
 }

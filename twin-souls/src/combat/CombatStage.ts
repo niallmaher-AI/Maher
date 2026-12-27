@@ -6,6 +6,7 @@ import { Color3, Matrix, Vector3 } from '@babylonjs/core';
 import type { Game } from '../game/Game';
 import type { Actor } from '../world/Actor';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
+import type { Ally } from '../data/allies';
 import { CombatManager } from './CombatManager';
 import { TIMING, TIMING_TICKS, type Grade } from '../data/balance';
 import type { CombatEvent, Outcome } from './CombatTurn';
@@ -16,7 +17,7 @@ import { gradePress, timingWindow, type TimingResult } from './Timing';
 /** Seconds taken to step up to someone before striking. */
 const STEP = 0.2;
 
-export interface FightOptions { enemies: string[]; actors: Actor[]; rule?: EncounterRule; ally?: { name: string; power: number };
+export interface FightOptions { enemies: string[]; actors: Actor[]; rule?: EncounterRule; ally?: Ally;
   /** 'leap': they spring from where they are hiding, once Kael has had a moment to step in. Otherwise they walk up. */
   entrance?: 'leap';
   /** The spot where Kael should make his stand, if he can. */
@@ -47,6 +48,7 @@ export class CombatStage {
       for (let step = turn.next(); !step.done;) step = turn.next(await this.play(step.value, o.actors, combat));
     }
     await g.clock.wait(0.7);
+    const friend = g.story.companion; if (friend) { friend.model.clear(); friend.model.guard = false; }
     ui.end(); g.kael.clear(); g.kael.guard = false; g.kael.drawWeapons(false); g.camera.frame(null);
     this.current = null;
     return combat.outcome;
@@ -68,10 +70,10 @@ export class CombatStage {
     };
     g.kael.drawWeapons(true); g.kael.guard = true;
     const moves = [bring(p, kael, angle, 0.8)];
-    // Corin stands at the shoulder that the camera is not looking over.
+    // A friend stands at the shoulder that the camera is not looking over.
     const friend = g.story.companion;
     if (friend && !actors.includes(friend)) {
-      const right = -camera.side * 1.7, to = g.world.collision.push(kael.x + f.z * right - f.x * 0.5, kael.z - f.x * right - f.z * 0.5, y, 0.4); friend.stand(); moves.push(bring(friend, to, angle, 0.8));
+      const right = -camera.side * 1.7, to = g.world.collision.push(kael.x + f.z * right - f.x * 0.5, kael.z - f.x * right - f.z * 0.5, y, 0.4); friend.stand(); friend.model.drawWeapons(true); friend.model.guard = true; moves.push(bring(friend, to, angle, 0.8));
     }
     actors.forEach((a, i) => {
       const ready = () => { a.model.clear(); a.model.drawWeapons(true); a.model.guard = true; };
@@ -110,6 +112,12 @@ export class CombatStage {
         if (grade) this.show(t, t.model.height * 1.02, grade);
         if (e.anim === 'umbra') atmosphere.burst(t.x, t.y + 1.2, t.z, UMBRA_COLOUR, 60);
         return grade?.grade;
+      }
+      case 'ally': {
+        const a = g.story.companion; if (!a || actors.includes(a)) { await clock.wait(0.2); break; }
+        a.model.clear();
+        if (e.anim === 'strike') { const t = actors[e.target!]; a.face(t.x, t.z, 1); await this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, t, () => { a.model.play('attack'); audio.play('swing'); }, 0.32); break; }
+        a.model.play(e.anim === 'tend' ? 'reach' : 'defend'); audio.play(e.anim === 'tend' ? 'heal' : 'block'); this.float(a, a.model.height, e.anim === 'tend' ? 'Binds your wounds' : 'Covers you', 'light small'); await clock.wait(0.55); break;
       }
       case 'enemy': {
         const a = actors[e.enemy]; a.model.clear();

@@ -7,6 +7,7 @@ import { CITY_FINDS, CITY_INTERACTIONS, CITY_PATROLS, CITY_QUEST, CITY_STORIES, 
 import { PATROLS, type PatrolDef } from './enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef, type TriggerDef } from './interactions';
 import { MOUNTAIN_FINDS, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_QUEST, MOUNTAIN_STORIES, MOUNTAIN_TITLE, MOUNTAIN_TRIGGERS } from './mountain';
+import { UNDER_FINDS, UNDER_INTERACTIONS, UNDER_PATROLS, UNDER_QUEST, UNDER_STORIES, UNDER_TITLE, UNDER_TRIGGERS } from './under';
 import { MAIN_QUEST, QUEST_TITLE, SIDE_STORIES, type QuestStep, type SideStory } from './quests';
 
 export interface ChapterDef {
@@ -21,10 +22,17 @@ export interface ChapterDef {
   building: boolean;
   /** The flag that ends the chapter, and lets its Kael be carried into the next. */
   complete: string;
+  /** How the menus speak of it: where it is, the ready-made Kael who can begin it, and the words for setting out to it and for its land. */
+  about: string; ready: string; follow: string; land: string; road: string;
 }
 export const CHAPTERS: Record<Chapter, ChapterDef> = {
-  1: { word: 'One', title: QUEST_TITLE, place: 'Harrowmere', interactions: INTERACTIONS, triggers: TRIGGERS, patrols: PATROLS, quest: MAIN_QUEST, stories: SIDE_STORIES, finds: [], building: false, complete: 'chapter_complete' },
-  2: { word: 'Two', title: MOUNTAIN_TITLE, place: 'this mountain', interactions: MOUNTAIN_INTERACTIONS, triggers: MOUNTAIN_TRIGGERS, patrols: MOUNTAIN_PATROLS, quest: MOUNTAIN_QUEST, stories: MOUNTAIN_STORIES, finds: MOUNTAIN_FINDS, building: true, complete: 'chapter_two_complete' },
-  3: { word: 'Three', title: CITY_TITLE, place: 'this city', interactions: CITY_INTERACTIONS, triggers: CITY_TRIGGERS, patrols: CITY_PATROLS, quest: CITY_QUEST, stories: CITY_STORIES, finds: CITY_FINDS, building: true, complete: 'chapter_three_complete' },
+  1: { word: 'One', title: QUEST_TITLE, place: 'Harrowmere', interactions: INTERACTIONS, triggers: TRIGGERS, patrols: PATROLS, quest: MAIN_QUEST, stories: SIDE_STORIES, finds: [], building: false, complete: 'chapter_complete',
+    about: '', ready: '', follow: '', land: 'Harrowmere', road: 'The road north' },
+  2: { word: 'Two', title: MOUNTAIN_TITLE, place: 'this mountain', interactions: MOUNTAIN_INTERACTIONS, triggers: MOUNTAIN_TRIGGERS, patrols: MOUNTAIN_PATROLS, quest: MOUNTAIN_QUEST, stories: MOUNTAIN_STORIES, finds: MOUNTAIN_FINDS, building: true, complete: 'chapter_two_complete',
+    about: 'Cairn Pass, and the fortress of Cairnhold.', ready: 'Level 4, with both swords, their four powers and a good coat.', follow: 'Follow the lights into Chapter Two', land: 'the mountain', road: 'The King\'s road' },
+  3: { word: 'Three', title: CITY_TITLE, place: 'this city', interactions: CITY_INTERACTIONS, triggers: CITY_TRIGGERS, patrols: CITY_PATROLS, quest: CITY_QUEST, stories: CITY_STORIES, finds: CITY_FINDS, building: true, complete: 'chapter_three_complete',
+    about: 'The King\'s own city, after everybody has gone.', ready: 'Level 8, in garrison mail, with both swords and their four powers. He refused the army on the mountain.', follow: 'Follow the King\'s road into Chapter Three', land: 'the city', road: 'The stair behind the throne' },
+  4: { word: 'Four', title: UNDER_TITLE, place: 'the older city', interactions: UNDER_INTERACTIONS, triggers: UNDER_TRIGGERS, patrols: UNDER_PATROLS, quest: UNDER_QUEST, stories: UNDER_STORIES, finds: UNDER_FINDS, building: false, complete: 'chapter_four_complete',
+    about: 'The older city that lies beneath the King\'s.', ready: 'Level 10, in a watch captain\'s breastplate, with both swords and their four powers. He refused the army, and rang the great bell.', follow: 'Go down the stair into Chapter Four', land: 'the older city', road: 'The stair' },
 };
 export const ALL_CHAPTERS = Object.keys(CHAPTERS).map(Number) as Chapter[];

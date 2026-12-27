@@ -23,7 +23,7 @@ export interface SideStory { title: string; started: string[]; done: string; fin
 export const SIDE_STORIES: SideStory[] = [
   { title: 'Names for the graves', started: ['names_asked'], done: 'graves_named', finished: 'Three graves by the chapel have names.',
     steps: [{ flag: 'names_known', text: 'Say the three names at the fresh graves, in the graveyard.' }, { flag: 'maren_met', text: 'Find three keepsakes in the ruined houses and show them to Maren.' }, { text: 'Find three keepsakes in the ruined houses. Somebody in the village would know whose they were.' }] },
-  { title: 'The smith\'s strongbox', started: ['tam_told', 'dog_friend'], done: 'strongbox_open', finished: 'You wear, or carry, the last thing Oswin made.',
+  { title: 'The smith\'s strongbox', started: ['tam_told', 'dog_friend'], done: 'strongbox_open', finished: 'You wear, or carry, the last thing Garrick made.',
     steps: [{ flag: 'dog_friend', text: 'The key from Bramble\'s collar fits a strongbox in the smithy.' }, { text: 'Bramble is hiding in the smithy with the key on her collar. She will want food.' }] },
   { title: 'The boy in the rafters', started: ['tam_met'], done: 'tam_safe', finished: 'Tam is at the healer\'s house, complaining about soap.',
     steps: [{ flag: 'maren_met', text: 'Tell Tam, on the west street, that Maren will take him in.' }, { text: 'Find somebody who could look after Tam. There is smoke from a house on the east street.' }] },
