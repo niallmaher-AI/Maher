@@ -1708,9 +1708,14 @@ async function scenes() {
     await D.advance(1.5); const p = game.player, c = game.camera.camera.position;
     return { how, over, places: [...seen], filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8 && Math.abs(game.camera.camera.fov - 0.95) < 0.001, lens: game.camera.camera.fov, flags: JSON.stringify(game.state.data.flags), before };
   }, how);
-  const watched = await film('watched'); await shot('after-a-scene'); const skipped = await film('skipped'), left = await film('left');
+  const watched = await film('watched'); await shot('after-a-scene'); const skipped = await film('skipped');
   check(run, 'watched', 'A great conversation shows Kael\'s back and then his face, and afterwards the camera is behind Kael again', watched.over && watched.places.length === 2 && !watched.filming && !watched.bars && watched.mood === null && watched.mode === 'explore' && watched.near, JSON.stringify(watched));
   check(run, 'skipped', 'Skipping it leaves the same story, and hands back the camera, the light and the player', skipped.over && !skipped.filming && !skipped.bars && skipped.mood === null && skipped.mode === 'explore' && skipped.near && skipped.flags === watched.flags, JSON.stringify(skipped));
+  // A fault in the filming, made on purpose, must cost only the pictures.
+  await ev(() => { window.said = 0; window.loud = console.error; console.error = () => { said++; }; game.director.subject = () => { throw new Error('made on purpose'); }; });
+  const broken = await film('watched'); const told = await ev(() => { console.error = loud; delete game.director.subject; return said; });
+  check(run, 'fault', 'If the filming fails, the conversation goes on without it and the story is the same', told > 0 && broken.over && !broken.filming && !broken.bars && broken.mood === null && broken.mode === 'explore' && broken.near && broken.flags === watched.flags, JSON.stringify({ told, broken }));
+  const left = await film('left');
   const again = await ev(async () => { const now = { filming: game.director.filming, mood: game.world.atmosphere.mood }; game.startChapter(4, false); await D.advance(0.5); return { ...now, mode: game.state.mode, chapter: game.chapter }; });
   check(run, 'left', 'Leaving for the main menu in the middle of a scene drops it, and another chapter can begin', !left.bars && !again.filming && again.mood === null && again.chapter === 4, JSON.stringify({ left, again }));
 }

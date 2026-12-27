@@ -20,9 +20,12 @@ export interface FaceFile { corners: [number, number]; apart: number; /** Points
 
 let file: FaceFile | null = null;
 
+/** Without this file people have still faces, and everything else works. So a failure is reported, and the game goes on. */
 export async function loadFaces(): Promise<void> {
-  const reply = await fetch(asset('people/faces.bin')); if (!reply.ok) throw new Error(`The movements of the face could not be loaded (${reply.status}).`);
-  file = readFaces(await reply.arrayBuffer());
+  try {
+    const reply = await fetch(asset('people/faces.bin')); if (!reply.ok) throw new Error(`The server answered ${reply.status}.`);
+    file = readFaces(await reply.arrayBuffer());
+  } catch (problem) { console.error('The movements of the face could not be loaded, so faces stay still.', problem); }
 }
 export function readFaces(data: ArrayBuffer): FaceFile {
   const length = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length))) as { corners: [number, number]; apart: number; inside: { count: number; index: number }; pieces: Record<string, Stored> }, at = 4 + length;

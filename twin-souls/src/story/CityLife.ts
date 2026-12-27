@@ -148,7 +148,7 @@ export class CityLife {
   private slipAway(dt: number): void { const s = this.slipping!, c = this.cat!; if ((s.left -= dt) < 0 || c.walk(s.x, s.z, 7.6, dt, this.game.world.collision) < 0.5) { this.slipping = null; c.speed = 0; } }
 
   private moveCat(dt: number): void {
-    const g = this.game, c = this.cat!, p = g.player, collision = g.world.collision; if (!g.state.has('cat_with')) return;
+    const g = this.game, c = this.cat, p = g.player, collision = g.world.collision; if (!c || !g.state.has('cat_with')) return;
     if (this.catStuck > 90) { c.scared = false; this.slipping = null; this.bringCat(6); return; } // Back from wherever it hid.
     if (this.petting) { this.strokeCat(dt); return; }
     const away = c.distanceTo(p.x, p.z), find = this.scent();
