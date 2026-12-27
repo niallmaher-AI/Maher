@@ -34,6 +34,13 @@ export const GATES: Gate[] = [
   { chapter: 1, keys: /^i:obelisk_2$/, if: [{ flag: 'trial_light' }, { notFlag: 'shadow_solved' }], only: UMBRA, wrong: 'Light passes straight through this stone. It breaks only for Umbra.', hold: EDGE, missing: 'The stone drinks the dark as fast as Umbra strikes it. Kael has to stand on the plate with the sun, at the edge of the chasm.', apart: [11, 29, 2, 24] },
   { chapter: 1, keys: /^i:obelisk_[01]$/, only: KAEL, wrong: 'This stone is as dark as Umbra is. It breaks only for Kael.' },
 
+  // Chapter Two. Two beds in one ward, one ring of iron on the black door, and things that are too bright or too dark for one of them.
+  { chapter: 2, keys: /^i:ansel_letter$/, only: UMBRA, wrong: 'It has slipped down behind the boards. Kael\'s hand is too big. Umbra\'s is hardly there at all.' },
+  { chapter: 2, keys: /^i:dawnglass$/, only: KAEL, wrong: 'The glass is still full of morning. Umbra cannot touch it.' },
+  { chapter: 2, keys: /^i:old_plate$/, near: 5, missing: 'It was made for a giant. One lifts, and the other holds the stand. Both of you have to be here.' },
+  { chapter: 2, keys: /^i:roll_fire$/, near: 6, missing: 'She will not begin while somebody is missing. Both of you have to be at the fire.' },
+  { chapter: 2, keys: /^i:vault_door$/, near: 5, missing: 'There are two rings on this door, too far apart for one pair of arms. Both of you have to pull.' },
+  { chapter: 2, keys: /^i:nightiron$/, only: UMBRA, wrong: 'The iron is colder than the dead. It would take the skin off Kael\'s hand. Umbra does not mind it.' },
   // Chapter Three. The canal: a wheel for each, and a pump with two handles.
   { chapter: 3, keys: /^i:sluice_0$/, only: KAEL, wrong: 'There is a sun on this wheel, and it will not turn for Umbra.' },
   { chapter: 3, keys: /^i:sluice_1$/, only: UMBRA, wrong: 'The leaf wheel lies in the shadow of the wall, and Kael cannot shift it. Umbra can.' },
