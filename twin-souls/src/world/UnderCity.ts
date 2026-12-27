@@ -219,7 +219,7 @@ function theDoor(b: Builder, scene: Scene, materials: Materials, root: Transform
   for (const s of [-1, 1]) b.cylinder('black', x + s * 1.1, y + 0.145, z - 3, 0.9, 0.01, { sides: 20 }); for (const s of [-1, 1]) for (const pz of [167.5, 183]) brazier(b, x + s * 8, pz, y, 1.1); void p; b.finish('under-door-hall', true);
   const leaves = [-1, 1].map((s) => {
     const m = new Movable(scene, root, 'door_ajar', new Vector3(s * 0.11, 0, 0), 2.6), l = new Builder(scene, materials, b.collision, b.atmosphere, m.node); const cx = x + s * w / 4;
-    l.box('ancient', cx, y, z, w / 2, high, 0.5, { tint: [2.6, 1.75, 0.95], tile: 3 }); for (let i = 0; i < 5; i++) l.box('metal', cx, y + 0.5 + i * 2.6, z - 0.28, w / 2 - 0.2, 0.3, 0.08, { tint: [0.55, 0.42, 0.24] }); l.box('metal', x + s * 0.12, y, z - 0.28, 0.18, high, 0.1, { tint: [0.55, 0.42, 0.24] });
+    l.box('ancient', cx, y, z, w / 2, high, 0.5, { tint: [1.15, 0.78, 0.45], tile: 3 }); for (let i = 0; i < 5; i++) l.box('metal', cx, y + 0.5 + i * 2.6, z - 0.28, w / 2 - 0.2, 0.3, 0.08, { tint: [0.55, 0.42, 0.24] }); l.box('metal', x + s * 0.12, y, z - 0.28, 0.18, high, 0.1, { tint: [0.55, 0.42, 0.24] });
     // On one leaf a sun, on the other a moon, and below each a figure with its back to the room, pushing.
     l.cylinder(s < 0 ? 'gold' : 'metal', cx, y + 8.2, z - 0.26, 1.7, 0.1, { rx: Math.PI / 2, sides: 32, tint: s < 0 ? 0.8 : 1.4 }); if (s > 0) l.cylinder('metal', cx + 0.3, y + 8.35, z - 0.31, 1.3, 0.1, { rx: Math.PI / 2, sides: 32, tint: [0.3, 0.24, 0.2] }); else for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; l.box('gold', cx + Math.cos(a) * 1.15, y + 8.2 + Math.sin(a) * 1.15 - 0.2, z - 0.26, 0.09, 0.4, 0.06, { rz: a - Math.PI / 2, tint: 0.8 }); }
     l.lathe('gold', cx, y + 3.4, z - 0.24, [[0.4, 0], [0.3, 1.1], [0.36, 1.7], [0.14, 1.9]], 1, 0.4, { tint: 0.45 }); l.ball('gold', cx, y + 5.25, z - 0.26, 0.4, 0.48, 0.2, { tint: 0.45 }); for (const a of [-1, 1]) l.beam('gold', [cx + a * 0.33, y + 4.95, z - 0.26], [cx + a * 0.5, y + 6, z - 0.26], 0.14, { tint: 0.45 });
@@ -227,7 +227,7 @@ function theDoor(b: Builder, scene: Scene, materials: Materials, root: Transform
   });
   b.blocker(x, y, z, w, high, 0.5);
   const node = new TransformNode('door-gap', scene), g = new Builder(scene, materials, b.collision, b.atmosphere, node); node.parent = root; g.box('gold', x, y, z + 0.35, 0.22, high - 0.1, 0.04, { tint: [0.6, 0.4, 2.2] }); g.finish('door-gap', false); node.setEnabled(false);
-  const light = b.atmosphere.addLight(x, y + 2.5, z - 1.4, COLD, 16, 20); light.enabled = false; for (const s of [-1, 1]) b.atmosphere.addLight(x + s * 5, y + 5, z - 5.5, OIL, 22, 26);
+  const light = b.atmosphere.addLight(x, y + 2.5, z - 1.4, COLD, 16, 20); light.enabled = false; for (const s of [-1, 1]) b.atmosphere.addLight(x + s * 5, y + 5, z - 5.5, OIL, 11, 24);
   return { leaves, gap: { node, light } };
 }
 

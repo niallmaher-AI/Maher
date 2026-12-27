@@ -310,16 +310,16 @@ export class StoryManager {
   /** The best thing within reach, preferring what is closest and in front. */
   nearest(): { prompt: string; use: () => void; quiet?: boolean } | null {
     const g = this.game, p = g.player; let best: { score: number; prompt: string; use: () => void; quiet: boolean } | null = null;
-    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false) => {
+    const offer = (x: number, y: number, z: number, radius: number, prompt: string, use: () => void, quiet = false, last = 0) => {
       const d = Math.hypot(x - p.x, z - p.z); if (d > radius || Math.abs(y - p.y) > 2) return;
-      const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6;
+      const ahead = ((x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw)) / Math.max(0.3, d), score = d - ahead * 0.6 + last;
       if (!best || score < best.score) best = { score, prompt, use, quiet };
     };
     for (const i of this.interactions) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
-    const who = this.ally && allyWith(g.state.data.flags); if (who) offer(this.ally!.x, this.ally!.y, this.ally!.z, 1.4, `Talk to ${who.name}`, () => { void g.playScene(async () => { g.focusOn(this.ally!); await g.dialogue.run(who.talk); }).then(() => g.save()); }, true);
+    const who = this.ally && allyWith(g.state.data.flags); if (who) offer(this.ally!.x, this.ally!.y, this.ally!.z, 1.4, `Talk to ${who.name}`, () => { void g.playScene(async () => { g.focusOn(this.ally!); await g.dialogue.run(who.talk); }).then(() => g.save()); }, true, 4);
     for (const o of [...g.life.offers(), ...g.cityLife.offers(), ...g.underLife.offers()]) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;
   }

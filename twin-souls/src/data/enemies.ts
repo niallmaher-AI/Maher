@@ -164,7 +164,7 @@ const list: EnemyDef[] = [
   { id: 'guard_crewe', name: 'Dame Linnet Crewe', appearance: 'royalGuard', health: 120, armour: 4, xp: 130, gold: 0,
     lore: 'She sat down beside a friend, and said that she would come too.',
     moves: [{ name: 'Left of the line', power: 28, telegraph: 'glances at the other two, and steps in' }, { name: 'And again', power: 19, blows: 2, telegraph: 'reverses her grip. Block twice' }, { name: 'The King\'s salute', power: 43, heavy: true, telegraph: 'raises her sword with the others' }], pattern: [0, 1, 2] },
-  { id: 'guard_stane', name: 'Sir Godfrey Stane, Captain of the King\'s Guard', appearance: 'royalGuard', health: 145, armour: 4, xp: 170, gold: 0,
+  { id: 'guard_stane', name: 'Sir Godfrey Stane', appearance: 'royalGuard', health: 145, armour: 4, xp: 170, gold: 0,
     lore: 'He held your horse once. He has thought since that he might have said something.',
     moves: [{ name: 'Captain\'s measure', power: 31, uneven: 0.5, telegraph: 'sets his feet and does not hurry. Wait for it' }, { name: 'Beat, and thrust', power: 21, blows: 2, telegraph: 'knocks your blade aside, and comes in behind it. Block twice' }, { name: 'The King\'s salute', power: 47, heavy: true, telegraph: 'says "Guard," very quietly, and lifts his sword' }], pattern: [0, 1, 2] },
   { id: 'guard_holt', name: 'Sir Wystan Holt', appearance: 'royalGuard', health: 120, armour: 4, xp: 130, gold: 0,
