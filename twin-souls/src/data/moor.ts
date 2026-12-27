@@ -83,7 +83,7 @@ export const MOOR_INTERACTIONS: InteractionDef[] = [
   { id: 'mq_sledge', at: [MX + 19.4, 0, 84], radius: 1.9, prompt: 'Look under the stone-sledge', secret: true, do: [{ gold: 70 }, { give: 'potion', count: 2 }, { xp: 25 }], read: { title: 'Under the sledge', body: 'Dinner money, in a tin. Forty men put a coin in it every week, for somebody who had been hurt. The name on the lid has been changed eleven times.\n\nThe last one says: "FOR THE SMITH. He has gone and shut himself up. Leave it on his step. Do not knock."' } },
   { id: 'mq_cut_look', at: [MX, 0, FIRST_CUT.z - 3], radius: 2.4, prompt: 'Look into the First Cut', repeat: true, if: [{ notFlag: 'mq_bead' }], thought: 'Two long gaps in the rock, side by side, each about the height of a girl. It is very black in there. Somebody has been here lately, and has sat down for a while, and has gone further in.' },
   { id: 'mq_call_her', at: [MX, 0, FIRST_CUT.z - 3], radius: 2.6, prompt: 'Hold out the bead, and call her', repeat: true, if: [{ flag: 'mq_bead' }, { notFlag: 'sister_home' }], do: [{ run: 'mq_duel' }] },
-  { id: 'mq_cut_after', at: [MX, 0, FIRST_CUT.z - 3], radius: 2.4, prompt: 'Look into the First Cut', repeat: true, if: [{ flag: 'chapter_seven_complete' }], thought: 'It goes back a long way. There is a cold draught out of it, and it smells of nothing at all. Neither of them wants to stand here. For once they have said so at the same time.' },
+  { id: 'mq_cut_after', at: [MX, 0, FIRST_CUT.z - 3], radius: 2.4, prompt: 'Look into the First Cut', repeat: true, if: [{ flag: 'chapter_seven_complete' }], do: [{ run: 'set_out' }] },
 ];
 
 export const MOOR_TRIGGERS: TriggerDef[] = [

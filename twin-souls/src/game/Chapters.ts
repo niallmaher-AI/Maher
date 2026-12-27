@@ -5,6 +5,7 @@ import { CHAPTERS } from '../data/chapters';
 import { CITY_START } from '../data/city';
 import { ARCHIVE_START } from '../data/archive';
 import { MOOR_START } from '../data/moor';
+import { QUIET_START } from '../data/quiet';
 import { whoLeaves } from '../story/Legacy';
 import { CAMP_START } from '../data/camp';
 import { UNDER_START } from '../data/under';
@@ -14,7 +15,7 @@ import { MOUNTAIN_START } from '../data/mountain';
 import { newSky } from '../world/Weather';
 import { newGame, START_POSITION, type Chapter, type SaveData } from './GameState';
 
-const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START, 6: ARCHIVE_START, 7: MOOR_START };
+const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START, 6: ARCHIVE_START, 7: MOOR_START, 8: QUIET_START };
 /** Where Kael stands when he goes back to where the story is. */
 export const startOf = (chapter: Chapter) => STARTS[chapter];
 /** The chapter after this one, if it has been made. */
@@ -33,7 +34,7 @@ export function carryOver(from: SaveData): SaveData {
 
 /** A ready-made Kael, for players who start here. He matches the shortest route through the chapters before. */
 export function readyMade(chapter: Chapter = 2): SaveData {
-  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5, camped = chapter >= 6, archived = chapter >= 7;
+  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5, camped = chapter >= 6, archived = chapter >= 7, whole = chapter >= 8;
   // Each level brings two attribute points. They are spent for him, so that nobody has to choose before the first fight.
   d.stats.level = late ? 8 : 4; d.stats.attributes = late ? { might: might + 6, vigour: vigour + 5, spirit: spirit + 2, guard: guard + 1 } : { might: might + 2, vigour: vigour + 2, spirit: spirit + 1, guard: guard + 1 };
   d.gold = late ? 120 : 60; d.skills = [...BASIC_ABILITIES];
@@ -70,6 +71,14 @@ export function readyMade(chapter: Chapter = 2): SaveData {
     Object.assign(d.flags, { truth_out: 'published', archivist_fate: 'spared' });
     // One of the two has gone, and what he carries in her place is only a sword. ArchiveFinale.gone() does the same for a player's own Kael.
     const left = whoLeaves(d); d.flags.sword_left = left; delete d.inventory[left]; d.inventory.still_sword = 1; d.equipment[left === 'umbra' ? 'mainHand' : 'offHand'] = 'still_sword';
+  }
+  if (whole) {
+    d.stats.level = 18; d.stats.attributes = { might: might + 15, vigour: vigour + 14, spirit: spirit + 3, guard: guard + 2 }; d.gold = 380;
+    // She has come home. MoorFinale.comeHome() does the same for a player's own Kael.
+    const was = String(d.flags.sword_left); delete d.inventory.still_sword; for (const id of ['umbra', 'solara', 'quarry_harness', 'gorse_pommel', 'whinstone_guard', 'masons_ring']) d.inventory[id] = 1;
+    d.equipment = { ...d.equipment, mainHand: 'umbra', offHand: 'solara', armour: 'quarry_harness', solaraFitting: 'gorse_pommel', umbraFitting: 'whinstone_guard', trinket: 'masons_ring' }; d.skills.push('eclipse');
+    for (const f of ['sister_home', 'mq_arrived', 'mq_gran_met', 'mq_rhyme', 'mq_crossed', 'mq_gate_open', 'mq_bead', 'clue_doorstep', 'chapter_seven_complete']) d.flags[f] = true;
+    Object.assign(d.flags, { sword_was: was, sword_left: false, mq_together: 'home', smith_fate: 'forgiven', mq_pans_at: 'far,far,near' });
   }
   return arriveIn(chapter, d);
 }

@@ -24,6 +24,8 @@ export interface AllyDef extends Ally {
   flag: string; look: LookId; talk: string;
   /** What they say in the chapters where they have something else to say. */
   talks?: Partial<Record<number, string>>;
+  /** One of the dead, who can only be with him in their own country. The living wait for him outside it. */
+  quiet?: true;
 }
 
 export const ALLIES: AllyDef[] = [
@@ -33,5 +35,9 @@ export const ALLIES: AllyDef[] = [
   // He hits harder than Idony, and covers less often. He does not know how to bandage anybody.
   { id: 'corin', name: 'Corin', flag: 'with_corin', look: 'corinSaved', talk: 'camp_corin', talks: { 6: 'gw_corin', 7: 'mq_corin' }, power: 17, strikes: 'Corin brings the hammer down on {foe}, as if it were a hoop.',
     covers: { share: 0.4, every: 4, says: '"Not him," says Corin, and puts a shoulder in the way of it.' } },
+  // Idony's elder sister, who has been bandaging people for longer. The boathook is for keeping things off.
+  { id: 'edda', name: 'Edda Marsh', flag: 'with_edda', look: 'edda', talk: 'rd_edda', quiet: true, power: 15, strikes: 'Edda gets the boathook round {foe}\'s ankle, and pulls.',
+    tends: { below: 0.45, heals: 34, every: 4, says: '"Sit up." Edda has torn a strip off a hundred hours of lace, and it is round your ribs.' },
+    covers: { share: 0.42, every: 4, says: '"Oh no you do not," says Edda, and the boathook is in the way.' } },
 ];
-export const allyWith = (flags: Record<string, unknown>): AllyDef | undefined => ALLIES.find((a) => flags[a.flag]);
+export const allyWith = (flags: Record<string, unknown>, chapter = 0): AllyDef | undefined => ALLIES.find((a) => flags[a.flag] && !!a.quiet === (chapter === 8));

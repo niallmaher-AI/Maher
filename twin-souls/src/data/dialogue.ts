@@ -5,6 +5,7 @@ import { CAMP_DIALOGUE } from './campTalk';
 import { CITY_DIALOGUE } from './cityTalk';
 import { MOUNTAIN_DIALOGUE } from './mountain';
 import { MOOR_DIALOGUE } from './moorTalk';
+import { QUIET_DIALOGUE } from './quietTalk';
 import { PARLEY } from './parley';
 import { UNDER_DIALOGUE } from './underTalk';
 import { VISIT_DIALOGUE } from './visits';
@@ -32,6 +33,7 @@ export const DIALOGUE: Record<string, Conversation> = {
   ...CAMP_DIALOGUE,
   ...ARCHIVE_DIALOGUE,
   ...MOOR_DIALOGUE,
+  ...QUIET_DIALOGUE,
 
   // =========================================================================
   // THE LOST VILLAGER

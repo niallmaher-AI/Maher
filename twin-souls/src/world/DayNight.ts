@@ -7,7 +7,7 @@
 import { clamp, lerp } from './Noise';
 
 export type Rgb = [number, number, number];
-export type Climate = 'village' | 'mountain' | 'city';
+export type Climate = 'village' | 'mountain' | 'city' | 'quiet';
 
 /** How the light looks at one moment. */
 export interface Look {
@@ -55,6 +55,8 @@ function chill(l: Look): Look {
     fog: l.fog * 1.2, fogColour: cool(l.fogColour, 0.75), exposure: l.exposure * 0.94, zenith: cool(l.zenith, 0.3), horizon: cool(l.horizon, 0.6), photo: l.photo * 0.7, glow: l.glow * 0.45 };
 }
 const COLD_HOURS = HOURS.map(([h, l]): [number, Look] => [h, chill(l)]);
+/** In the quiet country there is hardly any colour in the light, and nothing in the sky to say where it comes from. */
+const QUIET_HOURS = COLD_HOURS.map(([h, l]): [number, Look] => { const c = chill(l); return [h, { ...c, sky: l.sky * 1.15, around: l.around * 1.2, sun: l.sun * 0.9, fog: l.fog * 0.85, exposure: l.exposure * 1.08, photo: 0, glow: 0 }]; });
 
 export function mix(a: Look, b: Look, t: number): Look {
   const out = {} as Record<string, number | Rgb>;
@@ -62,7 +64,7 @@ export function mix(a: Look, b: Look, t: number): Look {
   return out as unknown as Look;
 }
 export function lookAt(hour: number, climate: Climate): Look {
-  const list = climate === 'mountain' ? COLD_HOURS : HOURS, h = wrap(hour), i = Math.max(0, list.findIndex(([at]) => at > h) - 1), [from, a] = list[i], [to, b] = list[i + 1], t = clamp((h - from) / (to - from));
+  const list = climate === 'mountain' ? COLD_HOURS : climate === 'quiet' ? QUIET_HOURS : HOURS, h = wrap(hour), i = Math.max(0, list.findIndex(([at]) => at > h) - 1), [from, a] = list[i], [to, b] = list[i + 1], t = clamp((h - from) / (to - from));
   return mix(a, b, t * t * (3 - 2 * t));
 }
 const wrap = (hour: number): number => ((hour % 24) + 24) % 24;
@@ -82,4 +84,4 @@ export const darkness = (hour: number): number => clamp((3 - sunAt(hour).height)
 
 /** Real seconds for one hour of the game. Dawn and dusk are the finest light, so they last longer. A whole day is about 25 minutes. */
 export function secondsPerHour(hour: number): number { const h = wrap(hour); return (h > 4.5 && h < 7.5) || (h > 17.5 && h < 21) ? 90 : h > 7.5 && h < 17.5 ? 55 : 48; }
-export const START_HOUR = { village: 17.6, mountain: 15, city: 18 } as const;
+export const START_HOUR = { village: 17.6, mountain: 15, city: 18, quiet: 6.4 } as const;

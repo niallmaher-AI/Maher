@@ -9,6 +9,7 @@ import { INTERACTIONS, TRIGGERS, type InteractionDef, type TriggerDef } from './
 import { CAMP_FINDS, CAMP_INTERACTIONS, CAMP_PATROLS, CAMP_QUEST, CAMP_STORIES, CAMP_TITLE, CAMP_TRIGGERS } from './camp';
 import { ARCHIVE_FINDS, ARCHIVE_INTERACTIONS, ARCHIVE_PATROLS, ARCHIVE_QUEST, ARCHIVE_STORIES, ARCHIVE_TITLE, ARCHIVE_TRIGGERS } from './archive';
 import { MOOR_FINDS, MOOR_INTERACTIONS, MOOR_PATROLS, MOOR_QUEST, MOOR_STORIES, MOOR_TITLE, MOOR_TRIGGERS } from './moor';
+import { QUIET_FINDS, QUIET_INTERACTIONS, QUIET_PATROLS, QUIET_QUEST, QUIET_STORIES, QUIET_TITLE, QUIET_TRIGGERS } from './quiet';
 import { MOUNTAIN_FINDS, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_QUEST, MOUNTAIN_STORIES, MOUNTAIN_TITLE, MOUNTAIN_TRIGGERS } from './mountain';
 import { UNDER_FINDS, UNDER_INTERACTIONS, UNDER_PATROLS, UNDER_QUEST, UNDER_STORIES, UNDER_TITLE, UNDER_TRIGGERS } from './under';
 import { MAIN_QUEST, QUEST_TITLE, SIDE_STORIES, type QuestStep, type SideStory } from './quests';
@@ -42,6 +43,8 @@ export const CHAPTERS: Record<Chapter, ChapterDef> = {
   6: { word: 'Six', title: ARCHIVE_TITLE, place: 'this island', interactions: ARCHIVE_INTERACTIONS, triggers: ARCHIVE_TRIGGERS, patrols: ARCHIVE_PATROLS, quest: ARCHIVE_QUEST, stories: ARCHIVE_STORIES, finds: ARCHIVE_FINDS, building: false, complete: 'chapter_six_complete',
     about: 'Greywater, an island where everything is written down.', ready: 'Level 14, in the wallwarden\'s harness, with both swords and their four powers. The camp was held, the dead were let in, and Dame Idony is with him.', follow: 'Take Hesper\'s boat into Chapter Six', land: 'the island', road: 'Hesper\'s boat' },
   7: { word: 'Seven', title: MOOR_TITLE, place: 'this moor', interactions: MOOR_INTERACTIONS, triggers: MOOR_TRIGGERS, patrols: MOOR_PATROLS, quest: MOOR_QUEST, stories: MOOR_STORIES, finds: MOOR_FINDS, building: false, complete: 'chapter_seven_complete',
-    about: 'The high moor, and the quarry where the swords were made.', ready: 'Level 16, in the harness of the Keeper of Names, with one sword and half his powers. The kingdom has been told the truth, and Dame Idony is with him.', follow: 'Follow her up on to the moor, into Chapter Seven', land: 'the moor', road: 'The drove road' },
+    about: 'The high moor, and the quarry where the swords were made.', ready: 'Level 16, in the harness of the Keeper of Names, with one sword and half his powers. The kingdom has been told the truth, and Dame Idony is with him.', follow: 'Follow her up on to the moor, into Chapter Seven', land: 'the moor', road: 'The First Cut' },
+  8: { word: 'Eight', title: QUIET_TITLE, place: 'this country', interactions: QUIET_INTERACTIONS, triggers: QUIET_TRIGGERS, patrols: QUIET_PATROLS, quest: QUIET_QUEST, stories: QUIET_STORIES, finds: QUIET_FINDS, building: false, complete: 'chapter_eight_complete',
+    about: 'A very quiet country, on the other side of a doorstep.', ready: 'Level 18, in the quarrymen\'s harness, with both swords again and all of their powers. He refused the army on the mountain, and Dame Idony is with him.', follow: 'Go back to the First Cut, and into Chapter Eight', land: 'the quiet country', road: 'The doorstep' },
 };
 export const ALL_CHAPTERS = Object.keys(CHAPTERS).map(Number) as Chapter[];

@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished' | 'gateUsher' | 'nameTaker' | 'unrelieved' | 'gateWarden' | 'gatekeeper';
 
 export interface EnemyDef {
   id: string;
@@ -307,6 +307,55 @@ const list: EnemyDef[] = [
       { name: 'Sweep', power: 42, telegraph: 'drags its arm round behind it, across the floor' },
       { name: 'The rest of the hill', power: 78, heavy: true, telegraph: 'lifts up a piece of the wall that it is still joined to' },
     ], pattern: [0, 0, 1] },
+
+  // --- The quiet country. The strongest of the ordinary dead: Kael has both swords again, and all of their powers.
+  { id: 'gate_usher', name: 'Usher', appearance: 'gateUsher', health: 190, armour: 5, weakness: 'light', xp: 116, gold: 14,
+    lore: 'He has shown a great many people to their places. He would like, one day, to see somebody sit down.',
+    moves: [
+      { name: 'This way, sir', power: 66, weight: 3, telegraph: 'takes you by the elbow, very firmly' },
+      { name: 'Mind the step, and the next one', power: 38, blows: 2, weight: 2, telegraph: 'puts out one white glove, and then the other. Block twice' },
+      { name: 'Everybody has a place', power: 107, heavy: true, weight: 2, telegraph: 'opens both arms, as if to show you a very large room' },
+    ] },
+  { id: 'name_taker', name: 'Name-taker', appearance: 'nameTaker', health: 172, armour: 3, weakness: 'shadow', thrusts: true, xp: 118, gold: 30,
+    lore: 'He keeps them in a net, and thinks that they are singing.',
+    moves: [
+      { name: 'Hold still', power: 64, weight: 3, telegraph: 'looks at a point a little way above your head, and lifts the net' },
+      { name: 'First name, last name, and any other', power: 29, blows: 3, weight: 2, telegraph: 'licks the end of a pencil. Block three times' },
+      { name: 'What do they call you at home?', power: 102, heavy: true, weight: 2, telegraph: 'leans in very close, and draws a long breath' },
+      { name: 'It is on the tip of my tongue', power: 70, uneven: 0.6, weight: 1, telegraph: 'has nearly got it. Wait for it' },
+    ] },
+  { id: 'unrelieved', name: 'Unrelieved Sentry', appearance: 'unrelieved', health: 198, armour: 6, weakness: 'light', thrusts: true, xp: 122, gold: 12,
+    lore: 'He was told to stay until somebody came. He has been told nothing since.',
+    moves: [
+      { name: 'Halt', power: 67, weight: 3, telegraph: 'brings his spear down level, for perhaps the ten thousandth time' },
+      { name: 'Who goes there, and who else', power: 39, blows: 2, weight: 2, telegraph: 'looks at you, and then behind you. Block twice' },
+      { name: 'Nobody passes', power: 110, heavy: true, weight: 2, telegraph: 'plants both feet in the two holes that he has worn' },
+    ] },
+  { id: 'gate_warden', name: 'Warden of the Gate', appearance: 'gateWarden', health: 236, armour: 8, weakness: 'shadow', xp: 140, gold: 24,
+    lore: 'There is nobody inside it. There does not have to be. It was only ever meant to be stood behind.',
+    moves: [
+      { name: 'Shut', power: 70, weight: 3, telegraph: 'moves across you, like a door' },
+      { name: 'Bolted, top and bottom', power: 41, blows: 2, weight: 2, telegraph: 'lifts its sword high, and drops the point low. Block twice' },
+      { name: 'And barred', power: 115, heavy: true, weight: 2, telegraph: 'takes the sword by both ends, and raises it over its head' },
+    ] },
+  /** General Thrale again, for those who took his army and would like to be let go. His rule is the one that he had in Chapter Two. */
+  { id: 'thrale_again', name: 'General Oswin Thrale', appearance: 'thrale', health: 430, armour: 7, xp: 420, gold: 0,
+    lore: 'He hopes very much that you will win. He will not make it any easier.',
+    moves: [
+      { name: 'As it should be done', power: 61, telegraph: 'salutes, and comes in behind the salute' },
+      { name: 'Left, right, left', power: 33, blows: 3, telegraph: 'walks forward in step. Block three times' },
+      { name: 'What I should have done', power: 102, heavy: true, telegraph: 'has thought about this one every night for thirty years' },
+      { name: 'After you', power: 68, uneven: 0.6, telegraph: 'waits, out of courtesy. Wait for it' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
+  /** The boss of Chapter Eight. What he writes in his book is in combat/BossRules.ts. */
+  { id: 'gatekeeper', name: 'The Gatekeeper', appearance: 'gatekeeper', health: 540, armour: 6, thrusts: true, xp: 540, gold: 0,
+    lore: 'He only ever wanted to be sure that nobody was left outside.',
+    moves: [
+      { name: 'Surname first', power: 57, telegraph: 'points at you with the pen, and a drop falls off the end of it' },
+      { name: 'In block letters', power: 31, blows: 3, telegraph: 'dots something, three times. Block three times' },
+      { name: 'A great downstroke', power: 95, heavy: true, telegraph: 'dips the pen right up to his elbow, and lifts it as high as it will go' },
+      { name: 'How is that spelt?', power: 65, uneven: 0.6, telegraph: 'stops, with the pen in the air, and thinks. Wait for it' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

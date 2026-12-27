@@ -4,6 +4,7 @@ import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { CITY_DECISIONS } from '../data/city';
 import { ARCHIVE_DECISIONS } from '../data/archive';
 import { MOOR_DECISIONS } from '../data/moor';
+import { QUIET_DECISIONS } from '../data/quiet';
 import { CAMP_DECISIONS } from '../data/camp';
 import { UNDER_DECISIONS } from '../data/under';
 import { VISITS } from '../data/visits';
@@ -240,6 +241,10 @@ export class PauseMenu {
   }
   moorEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Seven' }), el('p', { class: 'sub', text: `${CHAPTERS[7].title}: what the two of them will remember` }), this.deeds(MOOR_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
+  /** The end of Chapter Eight. */
+  quietEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Eight' }), el('p', { class: 'sub', text: `${CHAPTERS[8].title}: what the dead will remember` }), this.deeds(QUIET_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** Which place to travel to. Null for staying where he is. */
   travel(): Promise<Chapter | null> {

@@ -27,7 +27,7 @@ export class SwordsPull {
   }
 
   private async listen(): Promise<void> {
-    const g = this.game, p = g.player, target = g.quests.target, hint = g.cityLife.hint() ?? g.underLife.hint() ?? g.campLife.hint() ?? g.archiveLife.hint() ?? g.moorLife.hint(), gone = g.state.data.flags.sword_left;
+    const g = this.game, p = g.player, target = g.quests.target, hint = g.cityLife.hint() ?? g.underLife.hint() ?? g.campLife.hint() ?? g.archiveLife.hint() ?? g.moorLife.hint() ?? g.quietLife.hint(), gone = g.state.data.flags.sword_left;
     g.audio.play('whisper');
     if (hint) { g.hud.think(gone ? hint.replace(gone === 'solara' ? /^Solara:/ : /^Umbra:/, gone === 'solara' ? 'Umbra:' : 'Solara:') : hint); return; } // Beside a puzzle they talk about the puzzle.
     if (!target) { g.hud.think(gone ? 'Quiet. There is only the one of her, now.' : 'Quiet, both of them. This one I must find for myself.'); return; }

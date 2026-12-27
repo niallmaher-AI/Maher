@@ -7,6 +7,8 @@ import { archiveLight, buildArchive, type ArchiveParts } from './Archive';
 import { ARCHIVE_EDGE, archiveHeight, AX, BOATHOUSE, GATEHOUSE, KEEPER, keepOnGreywater, LIGHT, ROCK_Z, WAXHOUSE } from './ArchiveShape';
 import { buildMoor, type MoorParts } from './Moor';
 import { BOTHY, keepOnMoor, LODGE, MOOR_EDGE, moorHeight, MX, PEAT, SMITHY, WAYHOUSE } from './MoorShape';
+import { buildQuiet, type QuietParts } from './Quiet';
+import { ANNIS, EDDA, FERRY, keepInQuiet, LODGE as PORTERS_LODGE, MUSTER, QUIET_EDGE, quietHeight, QX, VOSS } from './QuietShape';
 import { BLOCK, lean, readPans } from '../story/MoorPuzzles';
 import { buildCamp, type CampParts } from './Camp';
 import { BARN, CAMP_EDGE, campHeight, HEALER, INN, keepInCamp, KX, TOLL } from './CampShape';
@@ -38,6 +40,7 @@ export const MIRROR_START = [0, 0, 2];
 const CAMP_ROOFS: Roof[] = [HEALER, BARN, INN, TOLL].map((h) => ({ ...h, w: 5, d: 5, turn: 0, top: 4 }));
 const ISLAND_ROOFS: Roof[] = [BOATHOUSE, KEEPER, WAXHOUSE, GATEHOUSE].map((h) => ({ ...h, w: 4.8, d: 4.8, turn: 0, top: 4 }));
 const MOOR_ROOFS: Roof[] = [BOTHY, PEAT, WAYHOUSE, SMITHY, LODGE].map((h) => ({ ...h, w: 4.8, d: 4.8, turn: 0, top: 4 }));
+const QUIET_ROOFS: Roof[] = [EDDA, VOSS, ANNIS, FERRY, MUSTER, PORTERS_LODGE].map((h) => ({ ...h, w: 4.8, d: 4.8, turn: 0, top: 4 }));
 const BEAM_HEIGHT = HALL_Y + 1.62;
 
 export class World {
@@ -63,6 +66,7 @@ export class World {
   camp: CampParts | null = null;
   archive: ArchiveParts | null = null;
   moor: MoorParts | null = null;
+  quiet: QuietParts | null = null;
   private forge: ReturnType<Atmosphere['addFlame']> | null = null;
   private beacon: ReturnType<Atmosphere['addFlame']> | null = null;
 
@@ -72,8 +76,8 @@ export class World {
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;
-    this.collision.terrain = (x, z) => (x > MOOR_EDGE ? moorHeight(x, z) : x > ARCHIVE_EDGE ? archiveHeight(x, z) : x > CAMP_EDGE ? campHeight(x, z) : x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
-    this.collision.limit = (x, y, z) => { if (x > MOOR_EDGE) return keepOnMoor(x, z); if (x > ARCHIVE_EDGE) return keepOnGreywater(x, z); if (x > CAMP_EDGE) return keepInCamp(x, z); if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
+    this.collision.terrain = (x, z) => (x > QUIET_EDGE ? quietHeight(x, z) : x > MOOR_EDGE ? moorHeight(x, z) : x > ARCHIVE_EDGE ? archiveHeight(x, z) : x > CAMP_EDGE ? campHeight(x, z) : x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
+    this.collision.limit = (x, y, z) => { if (x > QUIET_EDGE) return keepInQuiet(x, z); if (x > MOOR_EDGE) return keepOnMoor(x, z); if (x > ARCHIVE_EDGE) return keepOnGreywater(x, z); if (x > CAMP_EDGE) return keepInCamp(x, z); if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
@@ -81,11 +85,11 @@ export class World {
   }
 
   /** What a building at this place belongs to, so that it is drawn only while that place is. */
-  landAt(x: number): TransformNode { return x > MOOR_EDGE && this.moor ? this.moor.root : x > ARCHIVE_EDGE && this.archive ? this.archive.root : x > CAMP_EDGE && this.camp ? this.camp.root : x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
+  landAt(x: number): TransformNode { return x > QUIET_EDGE && this.quiet ? this.quiet.root : x > MOOR_EDGE && this.moor ? this.moor.root : x > ARCHIVE_EDGE && this.archive ? this.archive.root : x > CAMP_EDGE && this.camp ? this.camp.root : x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
   private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? []), ...(this.city?.movables ?? []), ...(this.older?.movables ?? []), ...(this.archive?.movables ?? []), ...(this.moor?.movables ?? [])]; }
 
   private chapter = 1;
-  /** Shows the part of the world a chapter is set in, and hides the other. */
+  /** Shows the part of the world a chapter is set in, and hides the others. Chapter Eight also calls it for the two scenes that it plays in the quarry. */
   enter(chapter: number): void {
     this.chapter = chapter;
     if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
@@ -94,7 +98,8 @@ export class World {
     if (chapter === 5) this.camp ??= buildCamp(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 6) this.archive ??= buildArchive(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 7) this.moor ??= buildMoor(this.scene, this.materials, this.collision, this.atmosphere);
-    this.archive?.root.setEnabled(chapter === 6); this.moor?.root.setEnabled(chapter === 7); this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
+    if (chapter === 8) this.quiet ??= buildQuiet(this.scene, this.materials, this.collision, this.atmosphere);
+    this.quiet?.root.setEnabled(chapter === 8); this.archive?.root.setEnabled(chapter === 6); this.moor?.root.setEnabled(chapter === 7); this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
     const climate = climateOf(chapter);
     this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
   }
@@ -103,6 +108,7 @@ export class World {
   shelter(built: Roof[]): void {
     const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
     if (this.chapter === 3) { this.atmosphere.falling.setRoofs([...CITY_ROOFS, ...(this.state.has('home_roof') ? [LODGING_ROOF] : []), ...built], { minX: CX - half, minZ: 8 - half, size: GROUND_SIZE }, 0); return; }
+    if (this.chapter === 8) { this.atmosphere.falling.setRoofs([...QUIET_ROOFS, ...built], { minX: QX - half, minZ: 9 - half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 7) { this.atmosphere.falling.setRoofs([...MOOR_ROOFS, ...built], { minX: MX - half, minZ: 24 - half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 6) { this.atmosphere.falling.setRoofs([...ISLAND_ROOFS, ...built], { minX: AX - half, minZ: -half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 5) { this.atmosphere.falling.setRoofs([...CAMP_ROOFS, ...built], { minX: KX - half, minZ: 10 - half, size: GROUND_SIZE }, 0); return; }

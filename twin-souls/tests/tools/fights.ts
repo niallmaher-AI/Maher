@@ -8,12 +8,13 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
+import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule, gatekeeperRule, watchRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
 import { ARCHIVE_PATROLS } from '../../src/data/archive';
 import { MOOR_PATROLS } from '../../src/data/moor';
+import { QUIET_PATROLS, VOUCHERS } from '../../src/data/quiet';
 import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
 import { UNDER_PATROLS } from '../../src/data/under';
@@ -56,6 +57,8 @@ export const KAELS = {
   cutNoSolara: { level: 17, might: 17, vigour: 16, spirit: 6, guard: 3, left: 'solara', gear: { mainHand: 'umbra', offHand: 'still_sword', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
   cutNoUmbra: { level: 17, might: 17, vigour: 16, spirit: 6, guard: 3, left: 'umbra', gear: { mainHand: 'still_sword', offHand: 'solara', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
   together: { level: 18, might: 18, vigour: 17, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
+  quiet: { level: 18, might: 18, vigour: 17, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'quarry_harness', trinket: 'masons_ring', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
+  gate: { level: 19, might: 19, vigour: 18, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'front_rank_plate', trinket: 'masons_ring', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -111,6 +114,11 @@ const gently: Plan = (c, can) => {
 /** Eclipse whenever there is enough for it, and otherwise as usual. */
 const eclipsing: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : can('eclipse') ? 'eclipse' : sensible(c, can));
 
+/** On the stone he only has to last: he defends when a heavy blow is coming, and otherwise thins them out. */
+const standing: Plan = (c, can) => { const up = c.enemies.filter((e) => e.health > 0).length, id = eclipsing(c, can); return id === 'attack' && up > 1 && can('solara_shield') ? 'solara_shield' : id; };
+/** Lets somebody answer for him when a letter has been written, or when a stroke is coming that he cannot break. */
+const answered: Plan = (c, can) => { const id = sensible(c, can), stroke = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can('vouch') && c.rule.meter!.value > 0 && (stroke && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 1) ? 'vouch' : id; };
+
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
 export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean } = {}): Result {
@@ -159,4 +167,9 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   ...(['Solara', 'Umbra'] as const).flatMap((gone) => [0, 2, 5].map((reasons) => ({ name: `Her sister, ${gone}, ${reasons} reasons`, enemies: [`lost_${gone.toLowerCase()}`], kael: `cutNo${gone}` as const, rule: () => sisterRule(gone.toLowerCase() as 'solara' | 'umbra', reasons), plan: gently }))),
   ...(['Solara', 'Umbra'] as const).map((gone) => ({ name: `Her sister, ${gone}, only hitting her`, enemies: [`lost_${gone.toLowerCase()}`], kael: `cutNo${gone}` as const, rule: () => sisterRule(gone.toLowerCase() as 'solara' | 'umbra', 2), plan: plain })),
   ...[undefined, IDONY].map((ally) => ({ name: `The half-made, with Eclipse${ally ? ', with Idony' : ''}`, enemies: ['half_hewn', 'unfinished', 'half_hewn'], kael: 'together' as const, plan: eclipsing, ally })),
+  ...QUIET_PATROLS.flatMap((p) => [undefined, ALLIES.find((a) => a.id === 'edda')!].map((ally) => ({ name: `${p.id}${ally ? ', with Edda' : ''}`, enemies: p.members, kael: 'quiet' as const, plan: eclipsing, ally }))),
+  { name: 'The watch on the stone', enemies: ['gate_usher', 'name_taker', 'gate_usher'], kael: 'quiet', rule: () => watchRule(), plan: standing }, { name: 'The watch on the stone, only hitting', enemies: ['gate_usher', 'name_taker', 'gate_usher'], kael: 'quiet', rule: () => watchRule(), plan: plain },
+  { name: 'General Thrale again', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule, plan: varied }, { name: 'General Thrale again, repeating', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule },
+  ...[0, 2, 4].flatMap((n) => [undefined, ALLIES.find((a) => a.id === 'edda')!].map((ally) => ({ name: `The Gatekeeper, ${n} answer for him${ally ? ', with Edda' : ''}`, enemies: ['gatekeeper'], kael: n ? 'gate' as const : 'quiet' as const, rule: () => gatekeeperRule(VOUCHERS.slice(0, n)), plan: answered, ally }))),
+  { name: 'The Gatekeeper, saying nothing', enemies: ['gatekeeper'], kael: 'gate', rule: () => gatekeeperRule(VOUCHERS), plan: sensible },
 ];

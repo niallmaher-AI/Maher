@@ -24,6 +24,8 @@ export const HOPES: Hope[] = [
   { id: 'archivist', chapter: 6, about: 'The Archivist lived to write down what had really happened', if: [{ flag: 'archivist_fate', is: 'spared' }], missed: 'On Greywater, the Archivist yielded, and could have been told to write down what had really happened.' },
   { id: 'pell', chapter: 6, about: 'Somebody signed for the garrison of Cairnhold', if: [{ flag: 'gw_form_done' }], missed: 'Quartermaster Pell walked along the bottom of the sea for a signature, and nobody signed.' },
   { id: 'smith', chapter: 7, about: 'The man who made the swords was forgiven for it', if: [{ flag: 'smith_fate', is: 'forgiven' }], missed: 'On the high moor, the man who made the swords asked whether he had done wrong, and could have been told to light his fire again.' },
+  { id: 'debt', chapter: 8, about: 'Nobody was left standing in Kael\'s place among the dead', if: [{ flag: 'debt_met' }], missed: 'Sergeant Kerrow offered to stand in Kael\'s place among the dead, and could have been told no.' },
+  { id: 'gatekeeper', chapter: 8, about: 'The Gatekeeper of the dead was given back his own name', if: [{ flag: 'gate_fate', is: 'named' }], missed: 'The Gatekeeper had forgotten what he was called. It was written on the first page of the oldest book in his lodge.' },
 ];
 
 export type Sword = 'solara' | 'umbra';

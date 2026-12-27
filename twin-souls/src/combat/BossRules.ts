@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two to Seven. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Eight. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -30,6 +30,10 @@ export const BOSS = {
   read: { left: 0.45, harder: 1.3, twoAt: 0.5, tales: 1, through: 0.9, power: 1.12 },
   /** The sword that left: every how many rounds she raises her guard, for how many it lasts, and what gets through it; how often Kael can always answer her, and what each answer leaves of her blows from then on, and the share of her strength that goes with it. */
   sister: { every: 3, lasts: 2, through: 0.35, answers: 1, softer: 0.92, heart: 0.07 },
+  /** The Gatekeeper: how much each letter adds to his blows, the share of health at which he begins to hurry, how often he then writes, and how he meets two people instead of one. */
+  gate: { letter: 0.08, hurryAt: 0.5, every: 2, through: 0.8, company: 1.08 },
+  /** The watch on the stone: how long it is, how many rounds the fallen lie still, and the share of health with which they get up. */
+  watch: { rounds: 6, rest: 2, rises: 0.4 },
 };
 
 /**
@@ -257,5 +261,57 @@ export function sisterRule(left: 'solara' | 'umbra', reasons = 0): EncounterRule
       if (guard && --guard === 0) c.say(left === 'solara' ? 'She lets the light go. She cannot hold it for ever.' : 'She steps out of the dark. She does not like it in there.');
       if (!guard && c.round % S.every === S.every - 1) { guard = S.lasts; c.say(left === 'solara' ? 'A disc of dawn-coloured light opens in front of her. You know it very well, from the other side.' : 'She steps sideways, into her own shadow, and looks at you out of it.'); }
     },
+  };
+}
+
+/** Who answers for Kael at the gate, by the flag that says that they will. */
+const ANSWERS_FOR: Record<string, string> = {
+  rd_vouch_edda: '"I can tell you who he is," calls Edda Marsh. "He was running. Hardly anybody ran." The Gatekeeper blots the page.',
+  rd_vouch_voss: '"That is the boy with my joke!" says somebody, a long way back, and you can hear the cups rattling from here. A letter comes off the page.',
+  rd_vouch_col: 'One note, on a whistle, or on two fingers. "That is him that brought back the dog." The Gatekeeper crosses something out. It seems to surprise him.',
+  rd_vouch_annis: 'Nobody says anything. But there is a light in a window, a very long way off, and it shines straight on to the page, and the ink runs away from it.',
+};
+/**
+ * THE GATEKEEPER. He writes Kael's name in his book, a letter with every great stroke that is not broken, and below half his strength
+ * a letter every other round as well. Each one that is there puts more weight behind the pen. Somebody can answer for Kael, which
+ * takes a letter out again and costs the Gatekeeper that blow: the swords once, and everybody on the way here who said that they would.
+ */
+export function gatekeeperRule(vouchers: string[] = []): EncounterRule {
+  const G = BOSS.gate, lines = ['"We will answer for him," say the two of them, together. A letter lifts off the page, and blows away.', ...vouchers.map((v) => ANSWERS_FOR[v])], NAME = 'KAEL', meter = { label: 'Your name in the book', value: 0, max: NAME.length };
+  let used = 0, stroke = false, spoiled = false, late = 0;
+  const set = (c: CombatManager, n: number) => { meter.value = Math.max(0, Math.min(meter.max, n)); c.power[0] = (c.ally ? G.company : 1) * (1 + G.letter * meter.value); c.push({ t: 'meter', value: meter.value }); };
+  const write = (c: CombatManager) => { if (meter.value >= meter.max) return; set(c, meter.value + 1); c.say(meter.value >= meter.max ? '"KAEL," reads the Gatekeeper, with satisfaction. Your feet have gone very heavy.' : `He writes ${'AEIOU'.includes(NAME[meter.value - 1]) ? 'an' : 'a'} ${NAME[meter.value - 1]}. He forms it beautifully.`); };
+  return {
+    meter,
+    begin: (c) => { stroke = !!c.enemies[0].intent.heavy; if (c.ally) c.power[0] = G.company; },
+    status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'He is going to write. Break the stroke with a sword\'s power, and it will only be a blot.' : meter.value ? `The page says ${NAME.slice(0, meter.value)}. Every letter puts more weight behind the pen.` : 'The page is empty. Keep it so.'),
+    actions: () => [{ id: 'vouch', label: `Somebody answers for you (${lines.length - used})`, hint: 'Takes one letter of your name out of the book. He does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: used >= lines.length ? 'Everybody who knows you has spoken' : undefined }],
+    perform: (c, action) => {
+      if (action !== 'vouch') return false;
+      c.push({ t: 'player', anim: 'speak' }); c.say(lines[used++]); set(c, meter.value - 1); spoiled = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;
+    },
+    modifyDamage: (c, _t, damage) => (c.ally ? damage * G.through : damage),
+    afterAbility: (c) => { if (c.enemies[0].interrupted === 'broken') spoiled = true; },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return;
+      if (stroke && !spoiled) write(c); else if (stroke) c.say('The pen skids. There is a large blot, and he looks at it as if it had been rude to him.');
+      if (e.health <= e.maxHealth * G.hurryAt) { if (!late) c.say('He tucks the book under his arm, and begins to write without looking.'); if (++late % G.every === 0) write(c); }
+      stroke = !!e.intent.heavy; spoiled = false;
+    },
+  };
+}
+
+const HOURS_OF_NIGHT = ['Somebody down the rank coughs, out of politeness. That is one hour.', 'You had not known that one could be tired in the backs of the knees. Two.', 'One of the fallen is getting up again. They do that, here. Three.', 'On your left somebody has begun to hum. Four.', 'There is a kind of grey, at the far end of the field. Five.'];
+/** A NIGHT ON THE STONE. Nobody has to be beaten: only to be still there at the end. Whoever falls gets up again, a little weaker. */
+export function watchRule(): EncounterRule {
+  const W = BOSS.watch, down: number[] = [], meter = { label: 'The night', value: 0, max: W.rounds }; let over = false;
+  return {
+    meter, fury: false, // They get up again instead.
+    status: (c) => (c.round === W.rounds ? 'It is nearly morning. Hold on.' : c.round === 1 ? `Hold your place for ${W.rounds} rounds. They get up again, so do not spend everything on them.` : c.advice() || 'You do not have to beat them. You have to be here.'),
+    endOfRound: (c) => {
+      meter.value = c.round; c.push({ t: 'meter', value: c.round }); if (c.round >= W.rounds) { over = true; return; } c.say(HOURS_OF_NIGHT[(c.round - 1) % HOURS_OF_NIGHT.length]);
+      c.enemies.forEach((e, i) => { if (e.health > 0) { down[i] = 0; return; } if ((down[i] = (down[i] ?? 0) + 1) < W.rest) return; down[i] = 0; e.health = Math.round(e.maxHealth * W.rises); e.interrupted = undefined; c.push({ t: 'enemyRises', enemy: i, health: e.health }); });
+    },
+    outcome: () => (over ? 'victory' : null),
   };
 }

@@ -16,10 +16,10 @@ const AIR: Record<WeatherKind, Air> = {
   rain: { cloud: 1, mist: 0.3, rain: 1, snow: 0, wind: 0.75 }, snow: { cloud: 0.92, mist: 0.35, rain: 0, snow: 1, wind: 0.6 },
 };
 /** How often each kind comes, as shares. */
-const CHANCE: Record<Climate, Partial<Record<WeatherKind, number>>> = { village: { clear: 3, cloud: 2, mist: 1.5, rain: 2.5 }, mountain: { clear: 2, cloud: 2, mist: 1.5, snow: 3.5 }, city: { clear: 3, cloud: 2.5, mist: 1.5, rain: 2 } };
+const CHANCE: Record<Climate, Partial<Record<WeatherKind, number>>> = { village: { clear: 3, cloud: 2, mist: 1.5, rain: 2.5 }, mountain: { clear: 2, cloud: 2, mist: 1.5, snow: 3.5 }, city: { clear: 3, cloud: 2.5, mist: 1.5, rain: 2 }, quiet: { cloud: 2, mist: 1 } };
 const LASTS = { least: 130, most: 250 };
 
-export const newSky = (climate: Climate): SkySave => ({ hour: START_HOUR[climate], weather: climate === 'mountain' ? 'snow' : 'clear', left: 170 });
+export const newSky = (climate: Climate): SkySave => ({ hour: START_HOUR[climate], weather: climate === 'mountain' ? 'snow' : climate === 'quiet' ? 'cloud' : 'clear', left: 170 });
 /** Repairs a saved sky, or starts a new one for games saved before there was weather. */
 export function readSky(saved: unknown, climate: Climate): SkySave {
   const s = saved as Partial<SkySave> | null | undefined, ok = !!s && Number.isFinite(s.hour) && Number.isFinite(s.left) && !!s.weather && s.weather in AIR && (s.weather === 'clear' || s.weather in CHANCE[climate]);
@@ -49,7 +49,8 @@ export class Weather {
   update(dt: number, running: boolean): void {
     const s = this.sky;
     if (running) {
-      s.hour = (s.hour + dt / secondsPerHour(s.hour)) % 24;
+      // It is always the same time in the quiet country. Only the story moves the light there.
+      if (this.climate !== 'quiet') s.hour = (s.hour + dt / secondsPerHour(s.hour)) % 24;
       if ((s.left -= dt) <= 0) { s.weather = nextWeather(s.weather, s.hour, this.climate); s.left = lerp(LASTS.least, LASTS.most, Math.random()); }
     }
     const to = AIR[s.weather], ease = 1 - Math.exp(-dt / 10);

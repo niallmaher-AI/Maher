@@ -12,6 +12,7 @@ import type { LookId } from '../player/PersonModel';
 import type { Condition } from '../story/Script';
 import { KEEPER_AT, PELL_IN } from './archive';
 import { FOLK } from './camp';
+import { GRAN_AT, SMITH_AT } from './moor';
 import type { Conversation } from './dialogue';
 import type { PatrolDef } from './enemies';
 
@@ -32,7 +33,7 @@ export interface Visit {
 const stayed: Condition = { notFlag: 'c_arrived' };
 const after: Condition = { flag: STIRRED }, before: Condition = { notFlag: STIRRED };
 /** The middle of Ostrey, and the height of the ward at Cairnhold. Plain numbers, so that this file needs nothing of the 3D world. */
-const CX = 2000, WARD = 54, KX = 4000, AX = 5000;
+const CX = 2000, WARD = 54, KX = 4000, AX = 5000, MX = 6000;
 
 export const VISITS: Partial<Record<Chapter, Visit>> = {
   1: {
@@ -82,6 +83,14 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     objective: 'You have come back to Greywater. The boat at the landing stage will take you on again', road: [AX + 1.2, 0.1, -46], arrive: { x: AX, y: 0.1, z: -40, yaw: 0 },
     people: [
       { id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_grey_pell', at: PELL_IN }, { id: 'keeper', name: 'Constance Vellacott', look: 'archivistAfter', talk: 'visit_grey_keeper', at: KEEPER_AT, if: [{ flag: 'archivist_fate', is: 'spared' }] },
+    ],
+    patrols: [],
+  },
+  7: {
+    name: 'The High Moor', before: 'The moor, and the quarry where the swords were made.', after: 'The moor, and the quarry where Kael woke up again.',
+    objective: 'You have come back to the high moor. Hesper\'s cart, at the south end of the drove road, will take you on again', road: [MX + 3.6, 0, -46.5], arrive: { x: MX, y: 0, z: 89, yaw: Math.PI },
+    people: [
+      { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_moor_hesper', at: [MX - 3.4, 0, 86, 1.2] }, { id: 'smith', name: 'the smith', look: 'smith', talk: 'visit_moor_smith', at: SMITH_AT }, { id: 'gran', name: 'Gran', look: 'gran', talk: 'visit_moor_gran', at: GRAN_AT },
     ],
     patrols: [],
   },
@@ -190,6 +199,23 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
     told: { who: 'Constance Vellacott', text: 'A woman came in to see what I had written about her brother. It was one line. It was perfectly correct. She read it, and she looked at me, and then she told me about him for an hour and a half. I had no idea.', to: 'b' },
     b: { who: 'Constance Vellacott', text: 'I have begun again, on the backs of the pages. I ask people. It is slower, and they contradict one another, and I shall not finish. I find that I do not mind it.' },
   } },
+
+  // --- The high moor, after Kael has been away for a quarter of an hour. ------------------------------------
+  visit_moor_hesper: { start: [{ if: [{ flag: 'with_idony' }], node: 'idony' }, { node: 'a' }], nodes: {
+    idony: { who: 'Hesper', text: 'Dame Idony did up your top button. You were stone cold, and she did up your button, and told you to stop it. That\'s when I had to go and look at the cart.', to: 'a' },
+    a: { who: 'Hesper', text: 'I am not talking to you. I got as far as the second verse. Do you know what the second verse is? It\'s the one where they shut the lid.', to: 'b' },
+    b: { who: 'Hesper', text: 'You were smiling. That\'s what I couldn\'t stand. You had gone somewhere, and you were lying there on that floor smiling like a boy with a secret.', choices: [
+      { text: '"I met somebody whom I knew."', to: 'met' }, { text: '"I am sorry, Hesper."', to: 'sorry' }] },
+    met: { who: 'Hesper', text: 'Did you? Were they well? What a thing to ask. But were they?' }, sorry: { who: 'Hesper', text: 'So you should be. There\'s tea.' } } },
+  visit_moor_smith: { start: [{ if: [{ flag: 'smith_fate', is: 'forgiven' }], node: 'lit' }, { node: 'a' }], nodes: {
+    lit: { who: 'The smith', text: 'I had my hand on your chest the whole time. It did not move. I have made a great many things that did not move, and I have never minded it before.', to: 'b' },
+    a: { who: 'The smith', text: 'I kept a hand on your chest. I thought, "If he goes as well, then that is three." And then it went up and down.', to: 'b' },
+    b: { who: 'The smith', text: 'I have looked at that doorstep. I could brick it up. I do not think that it would make any difference. He knows where you live now, and he knows what you are called.' } } },
+  visit_moor_gran: { start: [{ if: [{ flag: 'gate_fate', is: 'named' }], node: 'tobit' }, { node: 'a' }], nodes: {
+    tobit: { who: 'Gran', text: 'You were talking in your sleep, that girl says. "Tobit," you said. I knew a Tobit. Well, my gran\'s gran did. He held doors.', to: 'a' },
+    a: { who: 'Gran', text: 'I hear that you went over, and came back. Showing off. I have been putting it off for eleven years, and I have not even got my hat on.', to: 'b' },
+    b: { who: 'Gran', text: 'Is it damp? You can tell me. Nobody will ever say whether it is damp.', choices: [{ text: '"It is quite dry. And there is somebody there with a lamp lit."', to: 'c' }, { text: '"It is very quiet."', to: 'd' }] },
+    c: { who: 'Gran', text: 'Is there? Well, then. I might finish this row, and see.' }, d: { who: 'Gran', text: 'I shall soon put a stop to that.' } } },
 
   // --- Cairnhold ---------------------------------------------------------------------------------------
   visit_pell: { start: [{ if: [after], node: 'after' }, { node: 'a' }], nodes: {

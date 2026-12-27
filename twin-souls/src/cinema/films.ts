@@ -382,4 +382,53 @@ const sisters = (left: 'solara' | 'umbra'): Film => {
   };
 };
 
-export const FILMS = { sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };
+/** The first on the roll, once somebody has read his name out to him. He goes in through his own gate, and somebody holds it open for him. */
+const gateNamed: Film = {
+  seconds: 23, kael: 2.6,
+  shots: [
+    { at: 0, eye: [2.2, 1.6, 3.4], toEye: [1.8, 1.6, 3.0], look: [0, 1.5, 0] },
+    { at: 4.6, eye: [-1.2, 1.9, 2.3], toEye: [-0.95, 1.95, 2.0], look: [0, 1.95, 0], lens: 0.62 },
+    { at: 9.4, eye: [2.6, 1.3, -2.4], toEye: [2.2, 1.5, -2.6], look: [0, 1.5, 1.4], lens: 0.8 },
+    { at: 13.4, eye: [-2.8, 0.9, 4.4], toEye: [-3.2, 1.1, 5.2], look: [0, 1.4, 0], toLook: [0, 4.6, -1.2] },
+    { at: 18.6, eye: [1.6, 1.4, 5.0], toEye: [1.0, 1.7, 5.8], look: [0, 1.5, 0] },
+  ],
+  captions: [
+    { at: 1.0, until: 4.4, who: 'The Gatekeeper', text: 'Tobit. It is quite a short one.' },
+    { at: 5.0, until: 9.0, who: 'Tobit', text: 'I have written it forty thousand times, looking for it. It was always somebody else\'s.' },
+    { at: 9.8, until: 13.2, who: 'Tobit', text: 'Would you hold the door? I have never been in.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel', false); s.kael(null); s.sheathe(); s.lamp([1.8, 3, 2.2], new Color3(0.9, 0.94, 1), 9, 9); } },
+    { at: 4.4, do: (s) => { s.pose('gaze', false); s.sound('page'); } },
+    { at: 9.4, do: (s) => { s.pose('reach', false); s.kael('reach', false); s.sound('stone'); s.lamp([0, 2.2, -2.4], new Color3(1, 0.86, 0.62), 16, 12); } },
+    { at: 12.2, do: (s) => { s.pose('gaze', false); s.eyes(0, 1.4); } },
+    { at: 13.6, do: (s) => { s.sound('light'); s.hide(); s.burst([0, 1.4, 0], FREED, 80, true); s.soul(FREED, [[0, 1.5, 0], [0.5, 2.4, -0.5], [-0.4, 3.4, -1.6], [0, 4.6, -4]], 5); } },
+    { at: 18.8, do: (s) => { s.sound('bell'); s.kael(null, false); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+/** The same, when he is struck down. He is sorry about it, and there is nobody at the gate. */
+const gateSlain: Film = {
+  seconds: 19, kael: 2.2,
+  shots: [
+    { at: 0, eye: [3.2, 1.5, 2.0], toEye: [2.7, 1.5, 1.8], look: [0, 1.4, 0.6] },
+    { at: 3.2, eye: [-1.4, 1.3, 2.2], toEye: [-1.15, 1.3, 1.95], look: [0, 1.4, 0], lens: 0.64 },
+    { at: 8.0, eye: [2.4, 0.8, 3.4], toEye: [2.2, 0.8, 3.0], look: [0, 0.9, 0] },
+    { at: 13.0, eye: [-2.2, 1.2, 4.6], toEye: [-3.0, 3.2, 7.4], look: [0, 1.4, -0.6] },
+  ],
+  captions: [
+    { at: 3.6, until: 7.6, who: 'The Gatekeeper', text: 'Who is going to let them in?' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.speed = 0.36; s.pose('kneel', false); s.kael('heavy', true); s.sound('swing'); s.lamp([2, 2.6, 2], new Color3(0.8, 0.88, 1), 9, 9); } },
+    { at: 1.9, do: (s) => { s.sound('hit'); s.shake(0.08); } },
+    { at: 3.0, do: (s) => { s.speed = 1; s.kael(null); s.pose('gaze', false); } },
+    { at: 7.8, do: (s) => { s.eyes(0, 1.2); s.pose('kneel', false); } },
+    { at: 9.2, do: (s) => { s.shatter('ash', 420, 0.5); s.sound('whisper'); s.burst([0, 0.8, 0], PALE, 50, true); } },
+    { at: 13.0, do: (s) => { s.sheathe(); s.sound('page'); } },
+    { at: 15.4, do: (s) => { s.sound('bell'); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+
+export const FILMS = { gateNamed, gateSlain, sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };
