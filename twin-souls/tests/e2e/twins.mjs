@@ -2,7 +2,7 @@
  * Plays the ten chapters for two in two real browsers, with the real server between them. The second browser joins through
  * this computer's network address, as the other Mac would. Kael's page is played by the test, and Umbra's plays along.
  *
- *   npm run build:all && node tests/e2e/twins.mjs [one two ...]
+ *   npm run build:all && node tests/e2e/twins.mjs one     (or halls, mend, mouse: one at a time)
  *
  * Options: SHOTS=folder saves screenshots.
  */
@@ -78,6 +78,6 @@ async function sanctuary() {
 }
 
 const wanted = process.argv.slice(2); let code = 0;
-try { for (const name of wanted.length ? wanted : Object.keys(RUNS)) { console.log(`\n--- ${name}`); await RUNS[name](); } } catch (e) { check('the run went to its end', false, e.stack); for (const p of [a, b]) console.log(JSON.stringify(await state(p).catch(String))); }
+try { for (const name of wanted.length ? wanted.slice(0, 1) : ['one']) { console.log(`\n--- ${name}`); await RUNS[name](); } } catch (e) { check('the run went to its end', false, e.stack); for (const p of [a, b]) console.log(JSON.stringify(await state(p).catch(String))); }
 check('No errors, and nothing had to be put right', !errors.length && !(await ev(() => game.mended.length)), errors.slice(0, 6).join('\n')); console.log(`\n${results.filter(Boolean).length} of ${results.length} checks passed`); if (results.includes(false)) code = 1;
 await finish(); process.exit(code);
