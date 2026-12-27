@@ -39,6 +39,8 @@ export class CombatStage {
   protected striker: Point = { x: 0, z: 0 };
   /** What the blow in progress is made of, and whether it is a heavy one. */
   protected heavy = false;
+  /** How far to the side a friend stands, in metres. */
+  protected shoulder = 1.7;
   constructor(protected readonly game: Game) { this.effects = new Effects(game.scene, game.world.atmosphere); }
 
   async run(o: FightOptions): Promise<Outcome> {
@@ -83,7 +85,7 @@ export class CombatStage {
     // A friend stands at the shoulder that the camera is not looking over.
     const friend = ally === null ? null : g.story.companion; // Whoever is not in the fight stays where the scene has put them.
     if (friend && !actors.includes(friend)) {
-      const right = -camera.side * 1.7, to = g.world.collision.push(kael.x + f.z * right - f.x * 0.5, kael.z - f.x * right - f.z * 0.5, y, 0.4); friend.stand(); friend.model.drawWeapons(true); friend.model.guard = true; moves.push(bring(friend, to, angle, 0.8));
+      const right = -camera.side * this.shoulder, to = g.world.collision.push(kael.x + f.z * right - f.x * 0.5, kael.z - f.x * right - f.z * 0.5, y, 0.4); friend.stand(); friend.model.drawWeapons(true); friend.model.guard = true; moves.push(bring(friend, to, angle, 0.8));
     }
     actors.forEach((a, i) => {
       const ready = () => { a.model.clear(); a.model.drawWeapons(true); a.model.guard = true; };

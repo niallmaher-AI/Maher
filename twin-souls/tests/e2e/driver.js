@@ -58,7 +58,7 @@
         if (!buttons.length) { await D.advance(0.2); if (document.querySelector('.menu.on')) return; continue; }
         await real(125); let pick = buttons[buttons.length - 1]; for (const a of answers) { const hit = buttons.find((b) => !said.has(b.innerText) && b.innerText.toLowerCase().includes(a.toLowerCase())); if (hit) { pick = hit; break; } }
         if (buttons.length > 1) said.add(pick.innerText);
-        const line = D.text().slice(0, 90).replace(/\n/g, ' | '); D.log.push(line + (buttons.length > 1 ? ' >> ' + pick.innerText.slice(2, 60) : '')); pick.click(); await real(0); await D.advance(0.05);
+        const line = D.text().slice(0, 90).replace(/\n/g, ' | '); D.log.push(line + (buttons.length > 1 ? ' >> ' + pick.innerText.slice(2, 60) : '')); pick.click(); await D.answered?.(pick); await real(0); await D.advance(0.05);
       }
       throw new Error('conversation never ended: ' + D.text());
     },

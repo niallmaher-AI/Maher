@@ -36,6 +36,9 @@ export class VillageLife {
   }
   private get all(): Animal[] { return [this.dog, this.ewe, ...this.hens.map((h) => h.animal), ...this.crows.map((c) => c.animal), ...this.deer.map((d) => d.animal)].filter(Boolean); }
 
+  /** The animals that go somewhere of their own accord. With two players, one computer moves them and the other is told. */
+  get roaming(): Animal[] { return this.away || !this.dog ? [] : [this.dog, this.ewe]; }
+
   /** Everything in this file belongs to Harrowmere, and stays there in later chapters. */
   private get away(): boolean { return this.game.chapter !== 1; }
 

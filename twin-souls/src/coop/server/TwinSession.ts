@@ -73,7 +73,6 @@ export class TwinSession {
     if (v.step <= this.settled) return; // An answer that came too late.
     let o = this.open.get(v.step); if (!o) this.open.set(v.step, o = { label: v.label, kind: v.kind, values: [null, null], has: [false, false], first: who, since: this.out.now(), quarrels: 0 });
     if (o.label !== v.label || o.kind !== v.kind) { this.hear(who, { t: 'fault', epoch: this.room.epoch, why: `step ${v.step}: "${o.label}" and "${v.label}"` }); return; }
-    if (o.kind === 'both' && o.has[who]) return; // Given is given.
     const other: Who = who ? 0 : 1; o.values[who] = v.value; o.has[who] = true; this.out.tell(other, { t: 'vote', epoch: this.room.epoch, v });
     if (o.kind === 'any') this.settle(v.step, o, [v.value, v.value]);
     else if (!o.has[other]) return;
@@ -90,7 +89,7 @@ export class TwinSession {
   /** Called several times a second. */
   tick(): void {
     if (!this.playing || this.room.seats.some((s) => s.paused)) { for (const o of this.open.values()) o.since = this.out.now(); return; }
-    for (const [step, o] of this.open) if (o.kind === 'next' && this.out.now() - o.since > PATIENCE) this.settle(step, o, ['next', 'next']);
+    for (const [step, o] of this.open) if (o.kind === 'next' && this.out.now() - o.since > (o.label.startsWith('read') ? PATIENCE * 5 : PATIENCE)) this.settle(step, o, ['next', 'next']);
   }
 
   /** Kael's browser saves for both. If he has gone, the other may. */

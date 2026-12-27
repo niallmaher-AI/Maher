@@ -48,16 +48,16 @@ export class PauseMenu {
   protected item(text: string, action: () => void, disabled = false): HTMLElement { return el('button', { text, disabled, onclick: () => { this.game.audio.start(); this.game.audio.play('click'); action(); } }); }
 
   /**
-   * The first page: one game with two campaigns, which are kept apart. The game for two is a page of its own (coop.html), and
-   * the buttons here are only links to it, so that nothing of it is ever loaded into the one-player game.
+   * The first page: one game for one player or for two, whose saved games are kept apart. The games for two are pages of their
+   * own (twins.html and coop.html), and the buttons here are only links to them, so that nothing of them is ever loaded here.
    */
   main(): void {
     const g = this.game, latest = ALL_CHAPTERS.filter((c) => g.saves.load(c)).at(-1), first = CHAPTERS[latest ?? 1];
-    const back = () => this.main(), group = (name: string, about: string, ...items: HTMLElement[]) => el('section', {}, el('h2', { text: name }), el('p', { class: 'sub about', text: about }), ...items), coop = (text: string, page: string) => this.item(text, () => { location.href = `coop.html#${page}`; });
-    this.show('title modes', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: latest ? `Your campaign: Chapter ${first.word}, ${first.title}` : 'Two campaigns, one world' }), el('div', { class: 'groups' },
+    const back = () => this.main(), group = (name: string, about: string, ...items: HTMLElement[]) => el('section', {}, el('h2', { text: name }), el('p', { class: 'sub about', text: about }), ...items), coop = (text: string, page: string) => this.item(text, () => { location.href = page; });
+    this.show('title modes', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: latest ? `Your campaign: Chapter ${first.word}, ${first.title}` : 'Two swords, one story' }), el('div', { class: 'groups' },
       group('Single Player', 'Kael and the two swords. Played alone, without a network.', this.item('Continue campaign', () => g.continueGame(latest), !latest), this.item('Start new campaign', () => this.newGame(back)), this.item('Load saved game', () => this.chapters()), this.item('Back up my progress', () => this.backup())),
-      group('Two-Player Co-op', 'The Broken Oath: two new heroes, on two Macs at home. It has a saved game of its own.', coop('Host game', 'host'), coop('Join game', 'join'), coop('Continue shared campaign', 'continue'), coop('Create new cooperative campaign', 'new')),
-      group('Settings', 'For both campaigns.', this.item('Graphics, audio, difficulty', () => this.settings(back)), this.item('Controls', () => this.controls(back)), this.item('Accessibility', () => this.comfort(back)), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(back))] : []))),
+      group('Two-Player Co-op', 'All ten chapters as Kael and Umbra, on two Macs at home. Saved apart from your own game.', coop('Host game', 'twins.html'), coop('Join game', 'twins.html'), coop('The Beacon Night, for two', 'coop.html#host')),
+      group('Settings', 'For one player and for two.', this.item('Graphics, audio, difficulty', () => this.settings(back)), this.item('Controls', () => this.controls(back)), this.item('Accessibility', () => this.comfort(back)), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(back))] : []))),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
   }
   private newGame(back: () => void): void { const start = () => this.chooseDifficulty(undefined, back); if (this.game.saves.load(1)) this.confirm('Start again? Your saved game of Chapter One will be replaced.', start, back); else start(); }

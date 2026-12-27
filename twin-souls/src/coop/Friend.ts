@@ -17,11 +17,15 @@ export class Friend {
     this.past.push({ at: now, p }); if (this.past.length > 30) this.past.shift();
   }
   forget(): void { this.past.length = 0; }
-  update(now: number): void {
-    const list = this.past, when = now - DELAY; if (!list.length) return;
+  /** Where they are to be shown now. */
+  at(now: number): Pose | null {
+    const list = this.past, when = now - DELAY; if (!list.length) return null;
     while (list.length > 2 && list[1].at <= when) list.shift();
-    const a = list[0], b = list[1] ?? a, k = b.at > a.at ? Math.max(0, Math.min(1, (when - a.at) / (b.at - a.at))) : 1, mix = (m: number, n: number) => m + (n - m) * k, m = this.actor.model;
-    this.actor.place(mix(a.p.x, b.p.x), mix(a.p.y, b.p.y), mix(a.p.z, b.p.z), a.p.yaw + angleBetween(a.p.yaw, b.p.yaw) * k);
-    m.speed = mix(a.p.speed, b.p.speed); m.climbing = !!b.p.climbing; m.sneaking = !!b.p.sneaking;
+    const a = list[0], b = list[1] ?? a, k = b.at > a.at ? Math.max(0, Math.min(1, (when - a.at) / (b.at - a.at))) : 1, mix = (m: number, n: number) => m + (n - m) * k;
+    return { x: mix(a.p.x, b.p.x), y: mix(a.p.y, b.p.y), z: mix(a.p.z, b.p.z), yaw: a.p.yaw + angleBetween(a.p.yaw, b.p.yaw) * k, speed: mix(a.p.speed, b.p.speed), climbing: b.p.climbing, sneaking: b.p.sneaking };
+  }
+  update(now: number): void {
+    const p = this.at(now), m = this.actor.model; if (!p) return;
+    this.actor.place(p.x, p.y, p.z, p.yaw); m.speed = p.speed; m.climbing = !!p.climbing; m.sneaking = !!p.sneaking;
   }
 }

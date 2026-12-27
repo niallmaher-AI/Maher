@@ -34,6 +34,8 @@ export class CameraManager {
   frame(position: Vector3 | null, target?: Vector3, lens = LENS): void {
     this.shot = position && target ? { position, target } : null; if (position) this.lens = lens;
   }
+  /** Where a scene has put the camera, if it has. */
+  get from(): Vector3 | null { return this.shot?.position ?? null; }
   private lens = LENS;
   /** Leans in for a moment, as a heavy blow lands. It goes with shaking: whoever has turned that off does not get this either. */
   lean(amount: number): void { if (this.shakes) this.leaning = Math.max(this.leaning, amount); }

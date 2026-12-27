@@ -17,7 +17,7 @@ export interface Second { health: number; energy: number; x: number; y: number; 
 export type TwinSave = SaveData & { second?: Second };
 
 /** Where a hero is, sent about twenty times a second, with what only their own player's browser can know. */
-export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; climbing?: boolean; sneaking?: boolean; health: number; energy: number }
+export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; climbing?: boolean; sneaking?: boolean; /** Not standing on anything. */ air?: boolean; health: number; energy: number; /** How many deeds this browser had finished. A position from before a scene means nothing after it. */ n: number }
 
 /** How to begin: where the shared story was left, at the very start, or at the beginning of a chapter. */
 export type Plan = { kind: 'continue' } | { kind: 'new' } | { kind: 'chapter'; chapter: Chapter };
