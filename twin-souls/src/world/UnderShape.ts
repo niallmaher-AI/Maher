@@ -45,25 +45,25 @@ export const TOYS_AT: { x: number; z: number }[] = [0, 1, 2, 3].map((i) => ({ x:
 export function underHeight(z: number): number { const k = clamp((z - LOWER_STAIR.from) / (LOWER_STAIR.to - LOWER_STAIR.from)); return STREET_Y + (HALLS_Y - STREET_Y) * k; }
 
 /** Is this point on open floor, at least `margin` from a wall? Places that touch count as one. */
-export function onFloor(x: number, z: number, margin = 0): boolean {
-  const free = (px: number, pz: number) => OPEN.some((p) => px >= p.minX - 1e-6 && px <= p.maxX + 1e-6 && pz >= p.minZ - 1e-6 && pz <= p.maxZ + 1e-6);
+export function onFloor(x: number, z: number, margin = 0, plan: Place[] = OPEN): boolean {
+  const free = (px: number, pz: number) => plan.some((p) => px >= p.minX - 1e-6 && px <= p.maxX + 1e-6 && pz >= p.minZ - 1e-6 && pz <= p.maxZ + 1e-6);
   if (!margin) return free(x, z);
   for (let i = 0; i < 8; i++) if (!free(x + Math.cos(i * Math.PI / 4) * margin, z + Math.sin(i * Math.PI / 4) * margin)) return false; return free(x, z);
 }
 /** A last safeguard behind the walls: the nearest open floor, or null if this is open floor already. */
-export function keepUnder(x: number, z: number): { x: number; z: number } | null {
-  if (onFloor(x, z)) return null; let best = { x, z }, near = Infinity;
-  for (const p of OPEN) { const nx = clamp(x, p.minX, p.maxX), nz = clamp(z, p.minZ, p.maxZ), d = Math.hypot(nx - x, nz - z); if (d < near) { near = d; best = { x: nx, z: nz }; } }
+export function keepUnder(x: number, z: number, plan: Place[] = OPEN): { x: number; z: number } | null {
+  if (onFloor(x, z, 0, plan)) return null; let best = { x, z }, near = Infinity;
+  for (const p of plan) { const nx = clamp(x, p.minX, p.maxX), nz = clamp(z, p.minZ, p.maxZ), d = Math.hypot(nx - x, nz - z); if (d < near) { near = d; best = { x: nx, z: nz }; } }
   return best;
 }
 
 export interface Wall { x0: number; z0: number; x1: number; z1: number; /** The way it faces, from the open side: 0 north, 1 east, 2 south, 3 west. */ side: 0 | 1 | 2 | 3; of: Place }
 /** Every stretch of edge that touches no other open place. This is where the walls stand. */
-export function walls(): Wall[] {
+export function walls(plan: Place[] = OPEN): Wall[] {
   const out: Wall[] = [];
-  for (const p of OPEN) for (const side of [0, 1, 2, 3] as const) {
+  for (const p of plan) for (const side of [0, 1, 2, 3] as const) {
     const along = side % 2 === 0, at = side === 0 ? p.maxZ : side === 1 ? p.maxX : side === 2 ? p.minZ : p.minX, [from, to] = along ? [p.minX, p.maxX] : [p.minZ, p.maxZ];
-    const gaps = OPEN.filter((q) => q !== p && (along ? q.minZ <= at && q.maxZ >= at && (side === 0 ? q.minZ === at : q.maxZ === at) : q.minX <= at && q.maxX >= at && (side === 1 ? q.minX === at : q.maxX === at)))
+    const gaps = plan.filter((q) => q !== p && (along ? q.minZ <= at && q.maxZ >= at && (side === 0 ? q.minZ === at : q.maxZ === at) : q.minX <= at && q.maxX >= at && (side === 1 ? q.minX === at : q.maxX === at)))
       .map((q) => (along ? [q.minX, q.maxX] : [q.minZ, q.maxZ])).filter(([a, b]) => b > from && a < to).sort((a, b) => a[0] - b[0]);
     let start = from; const add = (a: number, b: number) => { if (b - a > 0.01) out.push(along ? { x0: a, x1: b, z0: at, z1: at, side, of: p } : { x0: at, x1: at, z0: a, z1: b, side, of: p }); };
     for (const [a, b] of gaps) { add(start, a); start = Math.max(start, b); } add(start, to);

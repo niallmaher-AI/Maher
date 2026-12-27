@@ -55,24 +55,31 @@ function shells(b: Builder): void {
     else b.box('ancient', x, top(p), z, w + 1, 0.5, d + 1, { tint: 0.3, tile: 6 });
     b.finish(`under-${p.id}`, true);
   });
-  for (const w of walls()) {
+  shellWalls(b, OPEN, bottom, top, skin); b.finish('under-walls', true);
+}
+
+/** What the walls of a place are made of. */
+function skin(p: Place): Skin { return p.style === 'house' ? { material: 'plaster', tint: [0.6, 0.5, 0.38] } : p.style === 'street' || p.style === 'chapel' ? { material: 'masonry', tint: old(tintOf(p)) } : { material: 'ancient', tint: tintOf(p) * 1.5 }; }
+export interface Skin { material: 'plaster' | 'masonry' | 'ancient'; tint: number | Rgb }
+/** The walls of a plan, with an opening wherever two of its places touch. The archive on Greywater is built with this too. */
+export function shellWalls(b: Builder, plan: Place[], bottom: (p: Place) => number, top: (p: Place) => number, skin: (p: Place) => Skin): void {
+  for (const w of walls(plan)) {
     const p = w.of, along = w.side % 2 === 0, length = along ? w.x1 - w.x0 : w.z1 - w.z0, deep = along ? p.maxX - p.minX : p.maxZ - p.minZ;
     if (p.style === 'way' && deep < 1.2) continue; // A doorway is only as deep as the two walls it goes through.
     const trim = p.style === 'way' ? 1 : 0, out = 0.25, x = (w.x0 + w.x1) / 2 + (w.side === 1 ? out : w.side === 3 ? -out : 0), z = (w.z0 + w.z1) / 2 + (w.side === 0 ? out : w.side === 2 ? -out : 0), y = bottom(p) - 0.4, high = top(p) - y;
-    const material = p.style === 'house' ? 'plaster' : p.style === 'street' || p.style === 'chapel' ? 'masonry' : 'ancient', tint = p.style === 'house' ? [0.6, 0.5, 0.38] as Rgb : material === 'ancient' ? tintOf(p) * 1.5 : old(tintOf(p));
+    const { material, tint } = skin(p);
     if (length - trim > 0.05) b.solid(material, x, y, z, along ? length - trim : 0.5, high, along ? 0.5 : length - trim, { tint, tile: 3, ground: 0.3 });
   }
   // Where a tall place meets a low one, the wall goes on above the opening.
-  for (const p of OPEN) for (const q of OPEN) {
+  for (const p of plan) for (const q of plan) {
     if (p === q || top(q) >= top(p) - 0.01) continue;
     const x0 = Math.max(p.minX, q.minX), x1 = Math.min(p.maxX, q.maxX), z0 = Math.max(p.minZ, q.minZ), z1 = Math.min(p.maxZ, q.maxZ); if (x1 < x0 - 1e-6 || z1 < z0 - 1e-6) continue;
     const across = x1 - x0 > z1 - z0, out = across ? (q.minZ >= p.maxZ - 0.01 ? 0.25 : -0.25) : (q.minX >= p.maxX - 0.01 ? 0.25 : -0.25), long = across ? x1 - x0 : z1 - z0;
     if (long < 0.1) continue;
-    const material = p.style === 'house' ? 'plaster' : p.style === 'street' || p.style === 'chapel' ? 'masonry' : 'ancient', tint = p.style === 'house' ? [0.6, 0.5, 0.38] as Rgb : material === 'ancient' ? tintOf(p) * 1.5 : old(tintOf(p));
+    const { material, tint } = skin(p);
     b.box(material, across ? (x0 + x1) / 2 : x0 + out, top(q), across ? z0 + out : (z0 + z1) / 2, across ? long : 0.5, top(p) - top(q), across ? 0.5 : long, { tint, tile: 3 });
     b.blocker(across ? (x0 + x1) / 2 : x0 + out, top(q), across ? z0 + out : (z0 + z1) / 2, across ? long : 0.5, top(p) - top(q), across ? 0.5 : long);
   }
-  b.finish('under-walls', true);
 }
 
 function stairs(b: Builder, p: Place): void {
@@ -82,7 +89,7 @@ function stairs(b: Builder, p: Place): void {
 }
 
 /** A bronze lamp on a chain from the roof. They have been burning a very long time, and nobody has filled them. */
-function hanging(b: Builder, x: number, y: number, z: number, roof: number, size = 0.5, light = true): void {
+export function hanging(b: Builder, x: number, y: number, z: number, roof: number, size = 0.5, light = true): void {
   b.box('metal', x, y + 0.55, z, 0.03, roof - y - 0.55, 0.03, { tint: 0.2 }); b.lathe('gold', x, y, z, [[0.02, -0.06], [0.2, 0], [0.26, 0.1], [0.24, 0.12], [0.08, 0.05]], 1, 1, { tint: 0.45 });
   for (let i = 0; i < 3; i++) { const a = i * 2.094; b.beam('metal', [x + Math.cos(a) * 0.24, y + 0.1, z + Math.sin(a) * 0.24], [x, y + 0.6, z], 0.015, { tint: 0.2 }); }
   b.flame(x, y + 0.06, z, size, false); if (light) b.atmosphere.addLight(x, y + 0.3, z, OIL, 9, 15);
@@ -140,7 +147,7 @@ function houses(b: Builder): void {
   b.setFrame(0, y, 0); for (const z of [33.2, 42.8]) for (const x of [9.6, 13.4]) rolls(b, UX + x, z, 3.2, 0); rolls(b, UX + 17.4, 38, 0.6, Math.PI / 2); table(b, UX + 13, 38, 2.6, 1.1); b.box('paper', UX + 12.8, 0.8, 38, 1.4, 0.03, 0.7, { tint: 0.85 }); bench(b, UX + 13, 36.9, 1.8); chest(b, UX + 16.8, 0, 34.3, -Math.PI / 2); b.setFrame(0, 0, 0); hanging(b, UX + 12.5, y + 2.7, 38.4, y + 4.4, 0.4);
   b.finish('under-houses', true);
 }
-function rolls(b: Builder, x: number, z: number, w: number, ry: number): void {
+export function rolls(b: Builder, x: number, z: number, w: number, ry: number): void {
   const s = Math.sin(ry), c = Math.cos(ry); b.box('wood', x, 0, z, w, 3.4, 0.6, { ry, tint: 0.4 }); b.blocker(x, 0, z, w, 3.4, 0.6, ry);
   for (let i = 0; i < w * 4; i++) for (let r = 0; r < 7; r++) for (const face of [-1, 1]) { if (b.random() < 0.25) continue; const o = -w / 2 + 0.15 + i * 0.25, f = face * 0.31; b.cylinder('paper', x + o * c + f * s, 0.3 + r * 0.44, z - o * s + f * c, 0.17, 0.03, { rx: ry ? 0 : Math.PI / 2, rz: ry ? Math.PI / 2 : 0, sides: 8, tint: b.between(0.45, 0.85) }); }
 }

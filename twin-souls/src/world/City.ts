@@ -49,7 +49,7 @@ export function buildCity(scene: Scene, materials: Materials, collision: Collisi
 }
 
 /** Still, dark water. The sky does most of the work. */
-function waterSurface(scene: Scene, root: TransformNode, area: Rect, name: string): Mesh {
+export function waterSurface(scene: Scene, root: TransformNode, area: Rect, name: string): Mesh {
   let m = scene.getMaterialByName('canal-water') as PBRMaterial | null;
   if (!m) { m = new PBRMaterial('canal-water', scene); m.albedoColor = new Color3(0.006, 0.011, 0.011); m.metallic = 0; m.roughness = 0.12; m.environmentIntensity = 0.55; m.maxSimultaneousLights = MAX_LIGHTS; m.alpha = 0.93; }
   const mesh = CreateGround(name, { width: area.maxX - area.minX, height: area.maxZ - area.minZ }, scene);
