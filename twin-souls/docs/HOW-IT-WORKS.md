@@ -89,7 +89,7 @@ When a boss dies, a short film plays. It is not a video file: the game moves its
 
 Two rules keep films safe. A film can be skipped, so it never holds something the player must know. And its `end` step always runs, so the world is the same whether it was watched or skipped. The rubble and the sword stay until another game is loaded; they are not saved.
 
-To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
+To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. If others fought beside the boss, pass them too: `await playBossDeath(g, 'first_rank', ensign, [left, right])`. The film places them, and can let them go as well. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
 
 ### Chapter Two is another place in the same world
 

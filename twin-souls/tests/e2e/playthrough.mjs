@@ -723,6 +723,10 @@ async function finale() {
     D.timing = 'perfect'; game.startChapterTwo(false); const f = ['m_ravine', 'm_timber', 'm_crossed', 'm_challenged', 'm_named', 'm_admitted', 'm_arrived', 'seen_m_yard', 'm_ward_seen', 'm_pell_met', 'm_watch_found', 'm_reported', 'm_roll_called', 'towers_met', 'taught_open', 'taught_piece', 'beat_bastion_nameless', 'beat_pass_nameless']; for (const x of f) game.state.set(x);
     for (const id of ['garrison_mail', 'white_cloak']) { game.inventory.add(id); game.inventory.equip(id); } game.stats.addXp(700); while (game.stats.attributePoints) game.stats.spendPoint(['might', 'vigour', 'guard'][game.stats.attributePoints % 3]); game.inventory.add('potion', 3); game.inventory.add('timber', 40); game.stats.restore();
     game.player.place(1014, 54, 127, 0); game.world.sync(true); await D.advance(1);
+    // Notes every death scene that is played. The captain's is skipped after two seconds, and the others are watched.
+    window.films = []; let request = null, said = null; const play = game.cinema.update.bind(game.cinema);
+    game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (now.request !== request) { request = now.request; films.push({ who: request.boss.model.look?.model, seconds: request.film.seconds, captions: 0, all: request.film.captions.length, time: 0, others: request.others?.length ?? 0 }); }
+      const f = films.at(-1); f.time = now.time; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== said) f.captions++; said = c; if (films.length === 3 && now.time > 2) D.tap('KeyX'); };
   });
   const down = await ev(async () => { const star = game.quests.target[0], r = await act('vault_door'); await pump(() => game.state.mode === 'explore'); await D.advance(0.5); return { star, r, y: game.player.y, step: game.quests.step.id, star2: game.quests.target, inside: game.world.collision.limit(1100, 5, -14) === null }; }); await shot('landing');
   check(run, 'down', 'The black door in the ward leads down to the vault, and the yellow star points on', down.star === 1017 && down.r === 'ok' && down.y === -14 && down.step === 'm_ranks' && down.star2[2] === 80, JSON.stringify(down));
@@ -752,9 +756,12 @@ async function finale() {
     check(run, choice, names, asked[1] === 'dialogue' && begun.r.ok && begun.foes.includes(fight) && over.ok && march.ok && /End of Chapter Two/.test(end.text) && after.mode === 'explore' && after.left.join() === 'false,false,true,true' && after.step === 'm_free' && !after.thrale && !after.extra, JSON.stringify({ asked, begun, over, march, end, after })); return after;
   };
   const refused = await ending('refuse', ['No. I will not'], 'thrale', 'Refusing leads to the duel in the yard, the General\'s death and the march under Sergeant Kerrow');
+  const swords = () => ev(() => game.scene.transformNodes.filter((n) => n.name === 'standing-sword').length), left = await swords();
   // The same evening again, from just before the offer.
   await ev(async () => { game.begin(structuredClone(window.before)); game.world.sync(true); await D.advance(1); });
   const accepted = await ending('accept', ['I accept', 'Let them go down'], 'kings_guard', 'Accepting leads to the battle on the road, the captain\'s surrendered men and the march under General Thrale');
+  const films = await ev(() => window.films), whole = (f, others) => f && f.time > f.seconds - 0.3 && f.captions === f.all && f.others === others, after = await ev(() => ({ playing: game.cinema.playing, lens: game.camera.camera.fov, bars: getComputedStyle(document.querySelector('.cinema')).visibility }));
+  check(run, 'films', 'The First Rank, the General and the captain each have a death scene. Two are watched and one is skipped', films.length === 3 && whole(films[0], 2) && whole(films[1], 0) && films[2].time < 3 && films[2].others === 2 && left === 2 && await swords() === 1 && !after.playing && after.lens === 0.95 && after.bars === 'hidden', JSON.stringify({ films, left, after }));
   check(run, 'fair', 'Both answers earn the same experience', refused.xp === accepted.xp, `${refused.xp} and ${accepted.xp}`);
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });

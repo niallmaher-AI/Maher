@@ -62,9 +62,9 @@ export class Finale {
   /** Nobody should have to begin one of the great fights already half beaten. */
   private rest(): void { const g = this.game; g.stats.restore(); g.energy.fill(); g.hud.notice('The swords are awake. Your health and Spirit Energy are full', 'story'); }
   /** The film of a boss's death if there is one, and otherwise a plain end. The figure is gone afterwards. */
-  private async dies(id: string, a: Actor): Promise<void> {
+  private async dies(id: string, a: Actor, others: Actor[] = []): Promise<void> {
     const g = this.game; a.model.clear(); a.model.guard = false;
-    if (!await playBossDeath(g, id, a)) { a.model.play('kneel'); await g.clock.wait(1.2); g.world.atmosphere.burst(a.x, a.y + 1, a.z, COLD_LIGHT, 80, true); g.audio.play('light'); await g.clock.wait(0.8); }
+    if (!await playBossDeath(g, id, a, others)) { a.model.play('kneel'); await g.clock.wait(1.2); g.world.atmosphere.burst(a.x, a.y + 1, a.z, COLD_LIGHT, 80, true); g.audio.play('light'); await g.clock.wait(0.8); }
     this.story.drop(a);
   }
 
@@ -79,7 +79,7 @@ export class Finale {
       const ids = ['nameless_shieldbearer', 'first_rank', 'nameless_shieldbearer'];
       await this.story.untilWon(ids, rank, () => firstRankRule(1), () => {}, { x: 1100, z: 75 });
       for (const i of [0, 2]) { rank[i].model.clear(); rank[i].model.guard = false; rank[i].model.play('kneel'); }
-      await this.dies('first_rank', rank[1]); g.rewards(ids);
+      await this.dies('first_rank', rank[1], [rank[0], rank[2]]); g.rewards(ids);
       await g.fade(async () => { this.dismiss('extra'); g.player.place(1100, y, 80, 0); g.camera.yaw = 0; g.camera.pitch = 0.1; g.camera.snap(); });
       await g.dialogue.run('first_rank_done'); g.stats.restore();
     });
@@ -135,7 +135,7 @@ export class Finale {
     await g.fade(async () => {
       this.dismiss('thrale'); this.dismiss('extra'); this.story.clearPatrols();
       this.arrive(ROAD.x, ground(ROAD.x, 43), 43, Math.PI);
-      for (const side of [-1, 1]) { const a = at('garrison', ROAD.x + side * 5.2, 45.4, Math.PI); a.model.drawWeapons(true); a.model.guard = true; }
+      for (const side of [-1, 1]) { const a = at('garrison', ROAD.x + side * 5.2, 45.4, Math.PI); a.model.drawWeapons(true); }
       for (const [x, z] of [[995.5, 29], [998, 27.5], [1004, 27.5], [1006.5, 29]]) at('kingsman', x, z);
       captain = at('captain', ROAD.x, 38.2); front = s.has('vanguard_first') ? [] : [at('kingsman', 999, 36.4), at('kingsman', 1001, 35.8), at('kingsman', 1003, 36.4)]; g.focusOn(captain);
     });
@@ -149,7 +149,7 @@ export class Finale {
     await g.dialogue.run('vanguard_captain'); this.rest();
     await this.story.untilWon(['kings_guard', 'kings_captain', 'kings_guard'], [men[0], captain, men[1]], () => captainRule(1), () => {}, north, ally);
     for (const a of this.extras.filter((q) => q !== captain && q.z < 41)) { a.model.clear(); a.model.guard = false; a.model.drawWeapons(false); a.model.play('kneel'); }
-    g.rewards(['kings_captain']); await this.dies('kings_captain', captain); g.stats.restore();
+    g.rewards(['kings_captain']); await this.dies('kings_captain', captain, men); g.stats.restore();
     let general!: Actor; await g.fade(async () => { general = at('thrale', g.player.x - 1.6, g.player.z + 2.2, Math.PI); g.focusOn(general); });
   }
 

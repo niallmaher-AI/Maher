@@ -9,6 +9,9 @@ import { smooth, toWorld, type Spot } from './Film';
 
 interface Soul { colour: Color3; ball: Mesh; at: Vector3; trail: ParticleSystem; light: LightSource; path: Vector3[]; time: number; seconds: number; arrive: () => void }
 
+/** The glow in the ash of the dead. */
+const EMBER = new Color3(1, 0.42, 0.12);
+
 export class FilmSet {
   /** Below 1, the people move in slow motion. The camera and the captions keep normal time. */
   speed = 1;
@@ -19,28 +22,33 @@ export class FilmSet {
   private glow: { material: PBRMaterial; from: number; to: number; time: number; seconds: number; colour: Color3 }[] = [];
   private readonly spare: { dispose: () => void }[] = [];
   private sword: TransformNode | null = null;
-  private gone = false;
+  /** Who has come apart or been hidden. StoryManager shows everyone who is near, every frame, unless they are in here. */
+  readonly gone = new Set<Actor>();
 
-  constructor(readonly game: Game, readonly boss: Actor) {}
+  constructor(readonly game: Game, readonly boss: Actor, readonly others: Actor[] = []) {}
 
   // --- People ----------------------------------------------------------------
 
   pose(action: ActionName | null, drawn = true): void { const m = this.boss.model; m.clear(); m.guard = false; m.drawWeapons(drawn && !this.sword); if (action) m.play(action); }
   kael(action: ActionName | null, guard = false): void { const k = this.game.kael; k.clear(); k.guard = guard; if (action) k.play(action); }
+  /** The same for one of those who stood beside the boss. */
+  other(i: number, action: ActionName | null, drawn = false): void { const m = this.others[i]?.model; if (!m) return; m.clear(); m.guard = false; m.drawWeapons(drawn); if (action) m.play(action); }
+  /** Moves Kael, for instance to make room for somebody who falls. Do it at a cut. */
+  kaelTo(at: Spot): void { const g = this.game, p = toWorld(at, this.boss), y = g.world.collision.groundAt(p.x, p.z, this.boss.y + 0.5, 1.5); g.player.place(p.x, y > -100 ? y : this.boss.y, p.z, Math.atan2(this.boss.x - p.x, this.boss.z - p.z)); }
   sound(name: Parameters<Game['audio']['play']>[0]): void { this.game.audio.play(name); }
   shake(amount: number): void { this.game.camera.bump(amount); }
 
   // --- The one who is dying ----------------------------------------------------
 
-  private parts(test: (m: AbstractMesh) => boolean): AbstractMesh[] { return this.boss.model.root.getChildMeshes().filter((m) => m.isEnabled() && test(m)); }
+  private parts(test: (m: AbstractMesh) => boolean, who = this.boss): AbstractMesh[] { return who.model.root.getChildMeshes().filter((m) => m.isEnabled() && test(m)); }
 
   /** A lamp for the film, so that a dark place does not hide the scene. */
   lamp(at: Spot, colour: Color3, strength: number, range = 11): void { const p = toWorld(at, this.boss), l = this.game.world.atmosphere.addLight(p.x, p.y, p.z, colour, strength, range, false); this.lamps.push(l); }
   private readonly lamps: LightSource[] = [];
 
   /** Changes the light in the eyes: 0 is out. */
-  eyes(level: number, seconds: number): void {
-    for (const mesh of this.parts((m) => m.name.startsWith('eyes'))) {
+  eyes(level: number, seconds: number, who = this.boss): void {
+    for (const mesh of this.parts((m) => m.name.startsWith('eyes'), who)) {
       const old = mesh.material as PBRMaterial, own = old.name.endsWith(':film'), m = own ? old : share(old, `${old.name}:film`); if (!own) { mesh.material = m; this.spare.push(m); }
       const colour = own ? this.glow.find((g) => g.material === m)!.colour : old.emissiveColor.clone(), last = this.glow.find((g) => g.material === m);
       this.glow = this.glow.filter((g) => g.material !== m); this.glow.push({ material: m, from: last?.to ?? 1, to: level, time: 0, seconds, colour });
@@ -68,22 +76,20 @@ export class FilmSet {
    * The body comes apart, after `wait` seconds. Working out the pieces takes a moment, so call this at a cut, where a
    * tiny pause cannot be seen. From then on the pieces take the place of the figure itself.
    */
-  shatter(kind: BreakKind, pieces: number, wait = 0): void {
-    if (this.breaking.length) return;
-    const g = this.game, all = this.parts((m) => !m.name.startsWith('eyes') && !!m.material && !/^(brow|lash|hair|beard)/.test(m.name));
+  shatter(kind: BreakKind, pieces: number, wait = 0, who = this.boss, ember = EMBER): void {
+    if (this.gone.has(who)) return;
+    const g = this.game, all = this.parts((m) => !m.name.startsWith('eyes') && !!m.material && !/^(brow|lash|hair|beard)/.test(m.name), who);
     // One set of pieces for each surface, so that steel stays steel and cloth stays cloth as it comes apart.
     const surfaces = [...new Set(all.map((m) => m.material as PBRMaterial))], corners = (list: AbstractMesh[]) => list.reduce((n, m) => n + m.getTotalVertices(), 0), total = corners(all);
     for (const from of surfaces) {
       const mine = all.filter((m) => m.material === from), material = share(from, 'remains'), last = this.glow.find((x) => x.material === from)?.to ?? 0; material.backFaceCulling = false; material.twoSidedLighting = true;
-      const b = new Breaking(g.scene, mine, material, this.boss.y, kind, Math.max(6, Math.round(pieces * corners(mine) / total)), wait); this.breaking.push(b);
-      this.glow.push(kind === 'stone' ? { material, from: last, to: 0, time: -wait, seconds: 1.6, colour: new Color3(1, 0.8, 0.6) } : { material, from: 0, to: 0.13, time: -wait, seconds: 1.5, colour: new Color3(1, 0.42, 0.12) });
+      const b = new Breaking(g.scene, mine, material, who.y, kind, Math.max(6, Math.round(pieces * corners(mine) / total)), wait); this.breaking.push(b);
+      this.glow.push(kind === 'stone' ? { material, from: last, to: 0, time: -wait, seconds: 1.6, colour: new Color3(1, 0.8, 0.6) } : { material, from: 0, to: 0.13, time: -wait, seconds: 1.5, colour: ember });
       this.remains.push({ dispose: () => { b.dispose(); material.dispose(false, false); } });
     }
-    this.hide();
+    this.hide(who);
   }
-  hide(): void { this.gone = true; this.boss.model.setVisible(false); }
-  /** StoryManager shows everyone who is near, every frame. This keeps a broken figure out of sight. */
-  get hidden(): boolean { return this.gone; }
+  hide(who = this.boss): void { this.gone.add(who); who.model.setVisible(false); }
 
   // --- Souls and dust ------------------------------------------------------------
 
@@ -111,7 +117,7 @@ export class FilmSet {
   }
   private endSoul(s: Soul): void { this.souls.splice(this.souls.indexOf(s), 1); s.ball.dispose(); s.trail.stop(); this.game.world.atmosphere.removeLight(s.light); }
   /** Puts away what belonged only to the film. The remains stay in the world. */
-  strike(): void { this.lamps.forEach((l) => this.game.world.atmosphere.removeLight(l)); [...this.souls].forEach((s) => this.endSoul(s)); this.breaking.forEach((b) => b.settle()); this.glow.forEach((g) => { if (g.material.name === 'remains') g.material.emissiveColor = Color3.Black(); }); this.glow = []; if (this.gone) this.spare.forEach((m) => m.dispose()); }
+  strike(): void { this.lamps.forEach((l) => this.game.world.atmosphere.removeLight(l)); [...this.souls].forEach((s) => this.endSoul(s)); this.breaking.forEach((b) => b.settle()); this.glow.forEach((g) => { if (g.material.name === 'remains') g.material.emissiveColor = Color3.Black(); }); this.glow = []; if (this.gone.has(this.boss)) this.spare.forEach((m) => m.dispose()); }
 }
 
 /** A copy of a surface that uses the same pictures. A plain clone() would load every picture again. */
