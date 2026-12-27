@@ -23,7 +23,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 333 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 336 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
@@ -193,6 +193,8 @@ This part contains spoilers.
 10. Read the slab beside the throne. That begins the ending.
 
 **Hints:** press **F** beside a puzzle. The first press gives a small hint, the second a plainer one, and the third the next step. With the cat, the second comes at once, and the cat walks to the place.
+
+**Lost in a puzzle?** Stand beside it, press **Esc** and choose **Start this puzzle again**. It appears for a puzzle that you have changed and not solved: the mirrors in Chapter One, the canal locks and the four statues in Chapter Three, and the five lamps and the children's house in Chapter Four. Nothing else is lost. After twelve turns the game reminds you, and from then on **F** names the next step at once.
 
 **Hidden places:** seven.
 

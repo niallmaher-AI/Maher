@@ -125,6 +125,7 @@ The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` run
 | `src/data/city.ts`, `src/data/cityTalk.ts` | The story: objectives, things to find, hints and every conversation |
 | `src/story/CityPuzzles.ts` | The locks, the ropes and the kings as plain rules. A test solves the locks from every state that a player can reach |
 | `src/story/CityLife.ts` | The cat, the water, the statues and the hints |
+| `src/story/StartAgain.ts` | Puts the puzzle beside Kael back to its start, from the pause menu. A new puzzle needs a `restart` and a call to `turned()` |
 | `src/story/CityFinale.ts` | The great scenes |
 
 The cat follows a trail of points that Kael has walked through. If it falls too far behind, it appears beside him again, so it can never be lost. Its name is kept in the save, and `{cat}` in any sentence is replaced by it, in the same way that `{jump}` is replaced by the player's key.

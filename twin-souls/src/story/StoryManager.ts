@@ -343,7 +343,7 @@ export class StoryManager {
   run(action: string): void {
     const g = this.game, [kind, id] = action.split(/_(?=[^_]*$)/);
     if (kind === 'rune') return this.touchRune(id);
-    if (kind === 'mirror') { g.audio.play('stone'); if (g.world.turnMirror(Number(id))) void this.lightSolved(); return; }
+    if (kind === 'mirror') { g.audio.play('stone'); if (g.world.turnMirror(Number(id))) void this.lightSolved(); else g.again.turned('mirrors'); return; }
     if (kind === 'obelisk') return this.breakObelisk(Number(id));
     if (kind === 'sluice') return g.cityLife.turnWheel(Number(id));
     if (kind === 'pull') return g.cityLife.pullRope(Number(id));
