@@ -55,6 +55,8 @@ export class Director {
 
   /** Is the camera in the director's hands? */
   get filming(): boolean { return !!this.now?.take || !!this.opening; }
+  /** Is a conversation waiting for the first picture of its chapter? */
+  get opens(): boolean { return !!this.opening && !this.opening.free; }
   /** Whoever the scene's own list says is speaking, for those whose names the game does not know. */
   speaker(who: string | undefined): Actor | null { const now = this.now; if (!who || !now) return null; const id = now.plan.cast?.[who]; return id ? this.person(id) : this.game.story.people.find((p) => p.name === who)?.actor ?? null; }
   /** `guard#1` is the second of those whom the story calls `guard`. */

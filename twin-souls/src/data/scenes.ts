@@ -55,8 +55,8 @@ const at = (x: number, y: number, z: number): Spot => [x, y, z];
  */
 export const ARRIVALS: Partial<Record<Chapter, Opening>> = {
   1: { chapter: 1, seconds: 9, eye: at(-7, 7.5, -47), look: at(4, 3, 10), to: at(-2.5, 3.2, -36), toLook: at(1, 3.4, 10) },
-  2: { chapter: 2, seconds: 9, eye: at(1004, 30, -30), look: at(1001, 44, 70), to: at(1002, 21, -14), toLook: at(1001, 40, 70) },
-  3: { chapter: 3, seconds: 9, eye: at(CX + 9, 15, -112), look: at(CX - 4, 6, -60), to: at(CX + 1.6, 4.4, -98), toLook: at(CX, 6.4, -70) },
+  2: { chapter: 2, seconds: 9, eye: at(1001, 52, -88), look: at(1004, 39, -5), to: at(1006, 47.5, -90), toLook: at(1007, 41, -45) },
+  3: { chapter: 3, seconds: 9, eye: at(CX - 4, 24, -70), look: at(CX, 12, 60), to: at(CX + 0.5, 6, -89), toLook: at(CX, 6, -20) },
 };
 
 export const SCENES: Record<string, Direction> = {
