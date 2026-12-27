@@ -277,6 +277,8 @@ export class Atmosphere {
   /** How much warm light there is underground besides the flames nearest to Kael, from 0 to 1. Only four lamps can be real lights at once, so a square full of lamps needs help. */
   lamplight = 0;
   private lamps = 0;
+  /** How far the whole picture is darkened for a moment, from 0 to 1. Umbra and the Eclipse use it (see combat/Effects.ts). */
+  dimmed = 0;
 
   /** Works out all the light for this moment, from the hour, the weather and how deep Kael is. */
   private shine(): void {
@@ -293,7 +295,7 @@ export class Atmosphere {
     this.sunshine = byDay ? clamp(this.sun.intensity / 6) : this.sun.intensity / 40;
 
     this.scene.environmentIntensity = l.around; this.scene.fogDensity = l.fog; set(this.scene.fogColor, l.fogColour); tellMist(this.scene, sun.bearing, Math.max(sun.height, 0), l.glow * (1 - this.depth));
-    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1); if (this.pipeline) this.pipeline.imageProcessing.exposure = l.exposure;
+    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1); if (this.pipeline) this.pipeline.imageProcessing.exposure = l.exposure * (1 - this.dimmed);
 
     // The photographed light comes from one sunset. Turning it follows the sun, and tinting it suits it to the hour.
     const around = this.scene.environmentTexture as CubeTexture; around.rotationY = (PHOTO_SUN - sun.bearing) * Math.PI / 180 + 0.0001;

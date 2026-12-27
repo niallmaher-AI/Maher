@@ -66,6 +66,17 @@ This is the most useful separation in the project. Because the rules can run wit
 
 A fight can start in a doorway, where the camera has nowhere to go. Before each one, `Staging.ts` tries several hundred arrangements near Kael. Each is given a **cost**: a little for every step he has to move, more if the camera is squeezed, more if an enemy is hidden behind his back. The cheapest one wins. This idea, scoring many options and taking the best, is useful all over game development.
 
+### What a blow looks like cannot change when it lands
+
+`Effects.ts` and `Trail.ts` make everything in a fight that is only there to be seen: sword arcs, sparks, the light of each soul, and the short stop when a blow lands. They are kept apart from the timing on purpose.
+
+- **The stop.** Many games hold the picture for a moment as a sword strikes, because it makes the blow feel heavy. Here only the *figures* stop, for 0.05 to 0.14 seconds. The clock behind the ring goes on, so nothing arrives later. `tests/unit/effects.test.ts` runs the real `CombatStage` with a clock that moves in thousandths of a second, and compares every blow with what was measured before the effects existed.
+- **The arc.** `Trail.ts` remembers where the blade was in the last moments and draws a smooth ribbon through those places. A slow blade draws nothing, so no animation has to say when its swing begins.
+- **One lamp.** The graphics card can only use a few real lights at once. A fight has a single lamp of its own. It hangs over the camera's shoulder, flies to wherever there is a flash, and comes back.
+- **Less movement.** When Camera shake is off in Settings, or the computer asks for reduced motion, flashes are weaker and nothing rushes outwards.
+
+The effects need only a scene and places in it, not the whole game, so the campaign for two can use the same files.
+
 ### Village life is separate from the story
 
 `VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
@@ -320,6 +331,10 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
+| How close the camera stands in a fight | `LENS` and the first line of `chooseGround` in `src/combat/Staging.ts` |
+| Colours, length and raggedness of the sword arcs | `STEEL`, `GOLD`, `DARK` and `VIOLET` in `src/combat/Effects.ts` |
+| How long figures stop when a blow lands | `HOLD` in `src/combat/Effects.ts` |
+| When a blow lands. This changes how fights play | `CONTACT` in `src/combat/CombatStage.ts` |
 | How far away people become simpler | `REACH` in `src/world/Detail.ts` |
 | What automatic quality gives up, and in which order | `STEPS` in `src/game/AutoQuality.ts` |
 | Light, fog and sky at each hour, and how long a day lasts | `src/world/DayNight.ts` |

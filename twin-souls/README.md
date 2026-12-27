@@ -92,6 +92,8 @@ On **Story**, none of this applies.
 
 **Armour helps but never makes Kael safe.** It takes its number off each blow, up to half of it.
 
+**The two swords look and sound different.** Solara is gold: a rising ring, rays, and a bell. Umbra draws smoke and light inwards, and her stroke is torn at the edges. The Eclipse puts the day out for a moment, and then gives both back at once. Turning off **Settings > Camera shake** also makes the flashes weaker.
+
 **After losing**, fight again at once with the health and potions you had, or step away. **Settings > Timing help** gives more time for each press, or does the timing for you, on any difficulty.
 
 ## Building
@@ -389,7 +391,7 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
-| **Eclipse, the combined attack** | Locked until the end of Chapter Seven, and then works in every fight. It uses the movements and lights of the other sword powers |
+| **Eclipse, the combined attack** | Locked until the end of Chapter Seven, and then works in every fight. It has its own lights and sound, and uses the sword movements of Umbra's heavy blow |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone, the five households, Constance Vellacott the Archivist, Low Ferry, Kael's mother Annis, the two Humphreys and Dora, Hesper's grandmother, the Moss, the Sisters and the First Cut were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
 | **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is paid in Chapter Eight |

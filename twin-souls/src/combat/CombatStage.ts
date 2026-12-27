@@ -5,17 +5,19 @@
 import { Color3, Matrix, Vector3 } from '@babylonjs/core';
 import type { Game } from '../game/Game';
 import type { Actor } from '../world/Actor';
-import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 import type { Ally } from '../data/allies';
 import { CombatManager } from './CombatManager';
 import { TIMING, TIMING_TICKS, type Grade } from '../data/balance';
 import type { CombatEvent, Outcome } from './CombatTurn';
+import { Effects, HOLD, type SwordKind } from './Effects';
 import type { EncounterRule } from './EncounterRules';
-import { chooseGround, type Point } from './Staging';
+import { chooseGround, LENS, type Point } from './Staging';
 import { gradePress, timingWindow, type TimingResult } from './Timing';
 
 /** Seconds taken to step up to someone before striking. */
-const STEP = 0.2;
+export const STEP = 0.2;
+/** Seconds from the start of a movement until the blow lands. The timing ring is built on these, so changing one changes how fights feel to play. */
+export const CONTACT = { kael: 0.32, kaelHeavy: 0.62, foe: 0.34, foeHeavy: 0.65 };
 
 export interface FightOptions { enemies: string[]; actors: Actor[]; rule?: EncounterRule; /** Null for a fight that he has to fight alone. */ ally?: Ally | null;
   /** 'leap': they spring from where they are hiding, once Kael has had a moment to step in. Otherwise they walk up. */
@@ -31,7 +33,13 @@ export class CombatStage {
   /** Where an enemy stood before a move of several blows, so that it can step back afterwards. */
   private from: Point | null = null;
   private wards = { sun: true, moon: true };
-  constructor(private readonly game: Game) {}
+  /** What can be seen of a blow, besides the figures themselves. */
+  readonly effects: Effects;
+  /** Who struck last. Sparks from a block fly back that way. */
+  private striker: Point = { x: 0, z: 0 };
+  /** What the blow in progress is made of, and whether it is a heavy one. */
+  private heavy = false;
+  constructor(private readonly game: Game) { this.effects = new Effects(game.scene, game.world.atmosphere); }
 
   async run(o: FightOptions): Promise<Outcome> {
     const g = this.game, ui = g.combatUI, combat = new CombatManager(o.enemies, g.combatPlayer, o.rule, Math.random, o.ally ?? undefined, () => g.settings.difficulty);
@@ -49,7 +57,7 @@ export class CombatStage {
     }
     await g.clock.wait(0.7);
     const friend = g.story.companion; if (friend) { friend.model.clear(); friend.model.guard = false; friend.model.drawWeapons(false); }
-    ui.end(); g.kael.clear(); g.kael.guard = false; g.kael.drawWeapons(false); g.camera.frame(null);
+    ui.end(); g.kael.clear(); g.kael.guard = false; g.kael.drawWeapons(false); g.camera.frame(null); this.effects.end();
     this.current = null;
     return combat.outcome;
   }
@@ -60,7 +68,9 @@ export class CombatStage {
     const middle = (list: Point[]) => list.reduce((m, s) => ({ x: m.x + s.x / list.length, z: m.z + s.z / list.length }), { x: 0, z: 0 });
     const ground = chooseGround(g.world.collision, p, entrance === 'leap' ? middle(actors) : actors[0], actors.length, big, ideal), { kael, foes, angle, forward: f, camera } = ground, m = middle(foes);
     this.forward = f;
-    g.camera.frame(new Vector3(camera.x, camera.y, camera.z), new Vector3(kael.x * 0.4 + m.x * 0.6, y + (big ? 1.45 : 0.72), kael.z * 0.4 + m.z * 0.6));
+    g.camera.frame(new Vector3(camera.x, camera.y, camera.z), new Vector3(kael.x * 0.4 + m.x * 0.6, y + (big ? 1.45 : 0.86), kael.z * 0.4 + m.z * 0.6), LENS);
+    // The light of the fight hangs over the camera's shoulder, so that faces and armour stand out from what is behind them.
+    this.effects.begin({ x: camera.x * 0.62 + m.x * 0.38, y: y + (big ? 4.2 : 3), z: camera.z * 0.62 + m.z * 0.38 }, big ? 9 : 6);
 
     const turn = (from: number, to: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
     /** Takes someone smoothly from where they are to a spot. `hop` is the height of the leap on the way. */
@@ -96,7 +106,7 @@ export class CombatStage {
   private float(a: { x: number; y: number; z: number }, height: number, text: string, kind: string): void { const s = this.screen(a.x, a.y + height, a.z); this.game.combatUI.float(s.x + (Math.random() - 0.5) * 0.04, s.y, text, kind); }
 
   private async play(e: CombatEvent, actors: Actor[], combat: CombatManager): Promise<Grade | undefined> {
-    const g = this.game, { clock, combatUI: ui, audio, kael, player: p } = g, atmosphere = g.world.atmosphere;
+    const g = this.game, { clock, combatUI: ui, audio, kael, player: p } = g, atmosphere = g.world.atmosphere, fx = this.effects;
     switch (e.t) {
       case 'text': ui.say(e.text); await clock.wait(0.12); break;
       case 'player': {
@@ -104,47 +114,49 @@ export class CombatStage {
         if (e.anim === 'defend') { kael.play('defend'); await clock.wait(0.3); break; }
         if (e.anim === 'item') { kael.play('drink'); await clock.wait(0.8); break; }
         if (e.anim === 'speak') { kael.play('speak'); await clock.wait(0.6); break; }
-        if (e.anim === 'dash') { kael.play('dash'); audio.play('shadow'); atmosphere.burst(p.x, p.y + 1, p.z, UMBRA_COLOUR, 40); await clock.wait(0.5); break; }
-        if (e.anim === 'solara') { audio.play('light'); g.hud.hurt('gold'); kael.play('cast'); atmosphere.burst(p.x, p.y + 1, p.z, SOLARA_COLOUR, 50, true); await clock.wait(0.75); if (e.target !== undefined) atmosphere.burst(actors[e.target].x, actors[e.target].y + 1.2, actors[e.target].z, SOLARA_COLOUR, 45); break; }
-        const t = actors[e.target ?? 0]; if (e.anim === 'umbra') { audio.play('shadow'); g.hud.hurt('violet'); atmosphere.burst(p.x, p.y + 1, p.z, UMBRA_COLOUR, 35); await clock.wait(0.25); }
+        if (e.anim === 'dash') { kael.play('dash'); audio.play('umbra'); fx.umbra(p, 0.2); await clock.wait(0.5); break; }
+        if (e.anim === 'solara') { audio.play('solara'); kael.play('cast'); fx.solara(p); await clock.wait(0.75); if (e.target !== undefined) fx.sunbeam(actors[e.target], actors[e.target].model.height); this.heavy = true; break; }
+        const t = actors[e.target ?? 0]; if (e.anim === 'umbra') { audio.play('umbra'); fx.umbra(p); await clock.wait(0.25); }
         // Both swords: the day goes out, and then all of it comes back at once.
-        if (e.anim === 'eclipse') { audio.play('shadow'); audio.play('light'); g.hud.hurt('violet'); for (const [side, colour] of [[-0.5, SOLARA_COLOUR], [0.5, UMBRA_COLOUR]] as const) atmosphere.burst(p.x + side, p.y + 1.3, p.z, colour, 90, true); await clock.wait(0.7); }
-        const heavy = e.anim === 'umbra' || e.anim === 'eclipse', contact = heavy ? 0.62 : 0.32, blow = () => this.lunge({ x: p.x, z: p.z, move: (x, z) => p.place(x, p.y, z) }, t, () => { kael.play(heavy ? 'heavy' : 'attack'); audio.play('swing'); }, contact);
+        if (e.anim === 'eclipse') { audio.play('eclipse'); audio.hush(0.7 + TIMING.lead); kael.play('cast'); fx.eclipse(p, t, t.model.height, this.forward); await clock.wait(0.7); }
+        const heavy = this.heavy = e.anim === 'umbra' || e.anim === 'eclipse', contact = heavy ? CONTACT.kaelHeavy : CONTACT.kael, kind: SwordKind = e.anim === 'umbra' || e.anim === 'eclipse' ? e.anim : 'steel';
+        const blow = () => this.lunge({ x: p.x, z: p.z, move: (x, z) => p.place(x, p.y, z) }, t, () => { kael.play(heavy ? 'heavy' : 'attack'); audio.play(heavy ? 'cleave' : 'swing'); fx.swing(kael.root, kind); }, contact, { hold: kind === 'eclipse' ? HOLD.eclipse : heavy ? HOLD.heavy : HOLD.light });
         const grade = e.timed ? await this.timed('strike', () => this.screen(t.x, t.y + t.model.height * 0.6, t.z), TIMING.lead, STEP + contact, blow) : (await blow(), undefined);
         if (grade) this.show(t, t.model.height * 1.02, grade);
-        if (e.anim === 'umbra') atmosphere.burst(t.x, t.y + 1.2, t.z, UMBRA_COLOUR, 60);
-        if (e.anim === 'eclipse') { g.hud.hurt('gold'); g.camera.bump(0.35); actors.forEach((a, i) => { if (combat.alive(i)) { atmosphere.burst(a.x, a.y + 1.2, a.z, SOLARA_COLOUR, 80); atmosphere.burst(a.x, a.y + 1, a.z, UMBRA_COLOUR, 80); } }); await clock.wait(0.15); }
+        if (e.anim === 'umbra') { audio.play('umbraLands'); g.camera.lean(0.05); }
+        if (e.anim === 'eclipse') { audio.play('eclipseLands'); g.camera.bump(0.35); g.camera.lean(0.09); const others = actors.filter((a, i) => a !== t && combat.alive(i)); fx.eclipseEnds([t, ...others].map((a) => ({ at: a, height: a.model.height }))); await clock.wait(0.15); }
         return grade?.grade;
       }
       case 'ally': {
         const a = g.story.companion; if (!a || actors.includes(a)) { await clock.wait(0.2); break; }
         a.model.clear();
-        if (e.anim === 'strike') { const t = actors[e.target!]; a.face(t.x, t.z, 1); await this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, t, () => { a.model.play('attack'); audio.play('swing'); }, 0.32); break; }
+        if (e.anim === 'strike') { const t = actors[e.target!]; a.face(t.x, t.z, 1); await this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, t, () => { a.model.play('attack'); audio.play('swing'); fx.swing(a.model.root, 'steel'); }, CONTACT.kael, { hold: HOLD.light }); this.heavy = false; break; }
         a.model.play(e.anim === 'tend' ? 'reach' : 'defend'); audio.play(e.anim === 'tend' ? 'heal' : 'block'); this.float(a, a.model.height, e.anim === 'tend' ? 'Binds your wounds' : 'Covers you', 'light small'); await clock.wait(0.55); break;
       }
       case 'enemy': {
         const a = actors[e.enemy]; a.model.clear();
-        const contact = e.heavy ? 0.65 : 0.34, stab = !e.heavy && combat.enemies[e.enemy].def.thrusts, again = e.blow > 1;
+        this.striker = a; const contact = e.heavy ? CONTACT.foeHeavy : CONTACT.foe, stab = !e.heavy && combat.enemies[e.enemy].def.thrusts, again = e.blow > 1;
         if (!again) this.from = { x: a.x, z: a.z };
-        const blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : stab ? 'reach' : 'attack'); audio.play('swing'); }, contact, { back: this.from!, stay: e.blow < e.of });
+        const blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : stab ? 'reach' : 'attack'); audio.play(e.heavy ? 'cleave' : 'swing'); fx.swing(a.model.root, 'steel'); }, contact, { back: this.from!, stay: e.blow < e.of, hold: e.heavy ? HOLD.heavy : HOLD.light });
         if (!e.timed) { await blow(); break; }
         const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), again ? TIMING.quickLead : (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * (TIMING.vary + (combat.enemies[e.enemy].intent.uneven ?? 0)), STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
         this.show(p, 2.3, grade); return grade.grade;
       }
       case 'enemyHurt': {
         const a = actors[e.enemy]; ui.setFoe(e.enemy, e.health); audio.play(e.amount > 0 ? 'hit' : 'block'); if (e.health > 0 && e.amount > 0) a.model.play('hurt');
+        if (e.amount > 0) fx.hit(a, a.model.height * 0.66, p, e.kind, this.heavy); else fx.block(a, a.model.height * 0.66, p, false);
         this.float(a, a.model.height * 0.85, e.amount > 0 ? String(e.amount) : 'No effect', e.amount > 0 ? e.kind : 'small'); if (e.weak) this.float(a, a.model.height * 1.02, 'Weakness', `small ${e.kind}`);
         await clock.wait(0.42); break;
       }
       case 'playerHurt':
         ui.setHealth(e.health);
         if (e.result === 'evaded') { kael.play('dash'); this.float(p, 1.8, 'Evaded', 'shadow small'); }
-        else { this.float(p, 1.7, `${e.amount}`, 'hurt'); audio.play(e.result === 'hit' ? 'hurt' : e.grade === 'perfect' ? 'parry' : 'block'); g.camera.bump(e.result === 'hit' ? 0.12 : 0.05); if (e.result === 'hit') { kael.clear(); kael.play('hurt'); g.hud.hurt(); } else { this.float(p, 2.05, e.result === 'blocked' ? 'Blocked' : 'Shielded', 'light small'); if (e.result === 'shielded') atmosphere.burst(p.x + this.forward.x * 0.6, p.y + 1.2, p.z + this.forward.z * 0.6, SOLARA_COLOUR, 40); } }
+        else { this.float(p, 1.7, `${e.amount}`, 'hurt'); audio.play(e.result === 'hit' ? 'hurt' : e.grade === 'perfect' ? 'parry' : 'block'); g.camera.bump(e.result === 'hit' ? 0.12 : 0.05); if (e.result === 'hit') { kael.clear(); kael.play('hurt'); g.hud.hurt(); fx.hit(p, 1.2, this.striker, 'steel'); } else { if (e.result === 'blocked') fx.block(p, 1.25, this.striker, e.grade === 'perfect'); this.float(p, 2.05, e.result === 'blocked' ? 'Blocked' : 'Shielded', 'light small'); if (e.result === 'shielded') fx.shield(p, 1.2, this.forward); } }
         await clock.wait(0.45); break;
       case 'playerHeal': ui.setHealth(e.health); audio.play('heal'); this.float(p, 1.8, `+${e.amount}`, 'heal'); await clock.wait(0.5); break;
       case 'energy': ui.setEnergy(e.energy); break;
       case 'meter': ui.setMeter(e.value); await clock.wait(0.25); break;
-      case 'ward': this.wards[e.ward] = e.up; ui.setWards(this.wards); if (!e.up) { audio.play('shatter'); atmosphere.burst(actors[0].x, actors[0].y + 1.8, actors[0].z, e.ward === 'sun' ? SOLARA_COLOUR : UMBRA_COLOUR, 90); g.camera.bump(0.15); } await clock.wait(0.35); break;
+      case 'ward': this.wards[e.ward] = e.up; ui.setWards(this.wards); if (!e.up) { audio.play('shatter'); fx.hit(actors[0], 1.8, p, e.ward === 'sun' ? 'light' : 'shadow', true); g.camera.bump(0.15); } await clock.wait(0.35); break;
       case 'interrupted': {
         const a = actors[e.enemy], broken = e.how === 'broken'; ui.interrupted(e.enemy, e.how); this.float(a, a.model.height * 1.15, broken ? 'Broken' : 'Weakened', 'perfect timing');
         audio.play(broken ? 'shatter' : 'parry'); if (broken) { a.model.clear(); a.model.play('hurt'); g.camera.bump(0.1); } await clock.wait(0.45); break;
@@ -197,7 +209,7 @@ export class CombatStage {
     await g.dialogueUI.read('Timing your blows', 'Just before a blow lands, a white ring closes on a circle. Press {jump}, or click, as the two meet.\n\nA soft tick counts you in: tick, tick, now. On your own attacks, good timing does more damage. On an enemy\'s attack, it blocks part of the blow, even if you did not choose Defend. Both fill your Spirit Energy much faster.\n\nOnly the first press counts, so wait for it. Settings can allow more time, or do the timing for you.\n\nTry it three times now. Nothing can hurt you yet.');
     for (let i = 1; i <= 3; i++) {
       ui.say(`Practice ${i} of 3`);
-      const r = await this.timed('strike', () => this.screen(p.x + this.forward.x * 2, p.y + 1.2, p.z + this.forward.z * 2), TIMING.lead + 0.25, STEP + 0.32, async () => { await clock.wait(STEP); g.kael.play('attack'); g.audio.play('swing'); await clock.wait(0.32); });
+      const r = await this.timed('strike', () => this.screen(p.x + this.forward.x * 2, p.y + 1.2, p.z + this.forward.z * 2), TIMING.lead + 0.25, STEP + CONTACT.kael, async () => { await clock.wait(STEP); g.kael.play('attack'); g.audio.play('swing'); this.effects.swing(g.kael.root, 'steel'); await clock.wait(CONTACT.kael); });
       if (r.note) this.show(p, 2.2, r); else this.float(p, 2.2, 'No press', 'miss small');
       await clock.wait(0.7);
     }
@@ -205,10 +217,10 @@ export class CombatStage {
   }
 
   /** Step in, strike, step back. With `stay`, wait there for the next blow; `back` is where to return to in the end. */
-  private async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number, { back = { x: who.x, z: who.z }, stay = false }: { back?: Point; stay?: boolean } = {}): Promise<void> {
+  private async lunge(who: { x: number; z: number; move: (x: number, z: number) => void }, at: { x: number; z: number }, strike: () => void, contact: number, { back = { x: who.x, z: who.z }, stay = false, hold = 0 }: { back?: Point; stay?: boolean; /** Seconds for which everybody stands still as it lands. The clock goes on, so nothing comes later for it. */ hold?: number } = {}): Promise<void> {
     const { clock } = this.game, d = Math.hypot(at.x - who.x, at.z - who.z), reach = Math.max(0, (d - 1.35) / d), x0 = who.x, z0 = who.z, dx = (at.x - x0) * reach, dz = (at.z - z0) * reach;
     await clock.tween(STEP, (k) => who.move(x0 + dx * k, z0 + dz * k));
-    strike(); await clock.wait(contact);
+    strike(); await clock.wait(contact); this.effects.land(hold);
     const x1 = x0 + dx, z1 = z0 + dz;
     if (!stay) void clock.wait(0.35).then(() => clock.tween(0.3, (k) => who.move(x1 + (back.x - x1) * k, z1 + (back.z - z1) * k)));
   }

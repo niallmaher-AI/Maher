@@ -30,15 +30,20 @@ export class CameraManager {
     this.yaw += dx * 0.0024 * this.sensitivity;
     this.pitch = Math.max(-0.55, Math.min(1.15, this.pitch + dy * 0.002 * this.sensitivity * (this.invertY ? -1 : 1)));
   }
-  frame(position: Vector3 | null, target?: Vector3): void {
-    this.shot = position && target ? { position, target } : null;
+  /** `lens` is how much the shot sees, like the lens of a film. A smaller number brings people closer. */
+  frame(position: Vector3 | null, target?: Vector3, lens = LENS): void {
+    this.shot = position && target ? { position, target } : null; if (position) this.lens = lens;
   }
+  private lens = LENS;
+  /** Leans in for a moment, as a heavy blow lands. It goes with shaking: whoever has turned that off does not get this either. */
+  lean(amount: number): void { if (this.shakes) this.leaning = Math.max(this.leaning, amount); }
+  private leaning = 0;
   /** Hands the camera to a film (see cinema/Cinema.ts). It cuts there at once, and back when this is null. */
   view(film: { position: Vector3; target: Vector3; lens: number } | null): void { this.film = film; this.camera.fov = film?.lens ?? LENS; }
   private film: { position: Vector3; target: Vector3 } | null = null;
   bump(amount: number): void { if (this.shakes) this.shake = Math.max(this.shake, amount); }
   /** Jump straight to the follow position, for example after loading a save. */
-  snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; }
+  snap(): void { this.blend = 0; this.shot = null; this.distance = 4.6; this.leaning = 0; }
 
   update(dt: number, x: number, y: number, z: number): void {
     // Orbit point: slightly above and to the right of Kael's shoulder, so that he does not cover what is ahead.
@@ -62,7 +67,9 @@ export class CameraManager {
     const k = this.blend * this.blend * (3 - 2 * this.blend), mix = (a: number, b: number) => a + (b - a) * k;
     this.shake *= Math.exp(-dt * 7);
     const jolt = () => (Math.random() - 0.5) * this.shake;
+    this.leaning *= Math.exp(-dt * 5);
     if (this.film) { const { position: e, target: t } = this.film; this.camera.position.set(e.x + jolt(), e.y + jolt(), e.z + jolt()); this.camera.setTarget(t); return; }
+    this.camera.fov = mix(LENS, this.lens) * (1 - this.leaning);
     this.camera.position.set(mix(follow.x, this.position.x) + jolt(), mix(follow.y, this.position.y) + jolt(), mix(follow.z, this.position.z) + jolt());
     this.camera.setTarget(new Vector3(mix(px + sin * cp * 4, this.target.x), mix(py - sp * 4, this.target.y), mix(pz + cos * cp * 4, this.target.z)));
   }
