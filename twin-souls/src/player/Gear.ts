@@ -113,8 +113,6 @@ export class Cloak {
   private static fold(u: number): number { return u * 11 + Math.sin(u * 4.3 + 1) * 1.3; }
 
   update(time: number, speed: number, lean: number, dt: number): void {
-    // Somebody who leans forward has a cloak that hangs away from the back. On somebody who lies down, it lies on the back.
-    if (lean > 0.7) lean += (-0.16 - lean) * Math.min(1, (lean - 0.7) / 0.7);
     const { W, H } = Cloak, wanted = Math.min(0.55, speed * 0.062); this.lift += (wanted - this.lift) * (1 - Math.exp(-dt * 6));
     for (let y = 0, i = 0; y <= H; y++) for (let x = 0; x <= W; x++, i += 3) {
       const u = x / W * 2 - 1, v = y / H, flutter = 0.012 + Math.min(speed, 7) * 0.011, swing = (this.lift + lean) * v * v * 0.9 + v * 0.05;
