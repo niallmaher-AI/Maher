@@ -260,6 +260,8 @@ export class TwinGame extends Game {
     if (this.resting || this.sceneOn) return new Promise((done) => { this.sudden.push({ scene, done }); this.propose('scene'); });
     return this.stageScene(scene);
   }
+  /** Only for the hero of this browser. The friend walks on. */
+  override aside(scene: () => Promise<void>): Promise<void> { return this.sceneOn ? Promise.resolve() : super.playScene(scene); }
   private async stageScene(scene: () => Promise<void>): Promise<void> {
     const { epoch } = pact, here = () => epoch === pact.epoch, never = new Promise<void>(() => {});
     this.sceneOn = true; this.closePanels(); this.build.close(); this.hud.setPrompt(null); this.walkers.forEach((p) => p.stop()); this.state.mode = 'dialogue'; this.wear(0); this.souls = this.all; this.friend.forget(); this.gather();

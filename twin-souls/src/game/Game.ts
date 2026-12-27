@@ -305,6 +305,8 @@ export class Game {
     this.camera.frame(null); this.lookAway(); this.state.mode = 'explore';
     this.input.endFrame(); // The key that closed the conversation must not start another.
   }
+  /** Something small that happens to whoever is walking here, and to nobody else, such as a foot in the bog. */
+  aside(scene: () => Promise<void>): Promise<void> { return this.playScene(scene); }
   async fight(o: FightOptions): Promise<Outcome> {
     this.life.clearTheWay(); this.cityLife.clearTheWay(o.actors[0]);
     const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : this.story.ally ? allyWith(this.state.data.flags, this.chapter) : undefined;

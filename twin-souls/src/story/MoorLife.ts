@@ -58,7 +58,7 @@ export class MoorLife {
   /** Up to the knee, and out again on the bank where he began. It costs him nothing but the walk. */
   private async sink(): Promise<void> {
     const g = this.game, { player: p } = g; if (this.sinking) return; this.sinking = true; const { x, y, z, yaw } = p;
-    await g.playScene(async () => {
+    await g.aside(async () => {
       g.kael.play('stagger'); g.audio.play('jump'); await g.clock.tween(0.7, (k) => p.place(x, y - 0.55 * k, z, yaw));
       await g.fade(async () => { p.place(Math.max(TUSSOCKS.minX, Math.min(TUSSOCKS.maxX, x)), 0, MOSS.minZ - 1.3, 0); g.camera.yaw = 0; g.camera.snap(); });
     });
