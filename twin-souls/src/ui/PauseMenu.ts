@@ -5,6 +5,9 @@ import { CITY_DECISIONS } from '../data/city';
 import { ARCHIVE_DECISIONS } from '../data/archive';
 import { MOOR_DECISIONS } from '../data/moor';
 import { FALLEN_DECISIONS } from '../data/fallen';
+import { ENDINGS, LAST_DECISIONS, type Ending } from '../data/last';
+import { LAMPS_NEEDED } from '../story/LastPuzzles';
+import { hopes } from '../story/Legacy';
 import { QUIET_DECISIONS } from '../data/quiet';
 import { CAMP_DECISIONS } from '../data/camp';
 import { UNDER_DECISIONS } from '../data/under';
@@ -219,7 +222,7 @@ export class PauseMenu {
   /** What Kael did in this chapter, by the names of the decisions. */
   private deeds(ids: string[]): HTMLElement { return el('ul', { class: 'deeds' }, ...this.game.state.data.decisions.filter((x) => ids.includes(x.id)).map((x) => el('li', { text: controls.fill(x.text) }))); }
   private tally(found: string): HTMLElement { const d = this.game.state.data; return el('p', { class: 'sub', text: `Level ${d.stats.level}. ${minutes(d)}. ${found}` }); }
-  private found(what: string): string { const { finds } = CHAPTERS[this.game.chapter], { flags } = this.game.state.data; return `${finds.filter((f) => flags[f]).length} of ${finds.length} ${what} found.`; }
+  private found(what: string, chapter = this.game.chapter): string { const { finds } = CHAPTERS[chapter], { flags } = this.game.state.data; return `${finds.filter((f) => flags[f]).length} of ${finds.length} ${what} found.`; }
   /** The end of Chapter Two, which leads on into the city. */
   partEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Two' }), el('p', { class: 'sub', text: `${CHAPTERS[2].title}: what the mountain will remember` }), this.deeds(['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll', 'west_watch', 'nameless', 'army', 'vanguard']), this.tally(this.found('pieces of hidden gear'))]);
@@ -244,6 +247,16 @@ export class PauseMenu {
     return this.onward([el('h1', { text: 'End of Chapter Seven' }), el('p', { class: 'sub', text: `${CHAPTERS[7].title}: what the two of them will remember` }), this.deeds(MOOR_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** The end of Chapter Eight. */
+  /** The end of the whole story: how it went, what lit the lamps, and, for a player who missed the hopeful ending, what would have changed it. */
+  lastPage(): Promise<'stay' | 'again' | 'menu'> {
+    const { data } = this.game.state, f = data.flags, end = f.last_end as Ending, all = hopes(data), lit = all.filter((h) => h.met), dark = all.filter((h) => !h.met), seen = (Object.keys(ENDINGS) as Ending[]).filter((e) => f[`ln_seen_${e}`]);
+    const lamps = dark.length === 0 ? 'All sixteen lamps were burning.' : `${lit.length} of the sixteen lamps ${lit.length === 1 ? 'was' : 'were'} burning.`, short = lit.length < LAMPS_NEEDED;
+    return new Promise((r) => { const pick = (text: string, choice: 'stay' | 'again' | 'menu') => this.item(text, () => { this.close(); r(choice); });
+      this.show('ending', el('h1', { text: 'The End' }), el('p', { class: 'sub', text: `The Twin Souls. ${ENDINGS[end]}` }), this.deeds(LAST_DECISIONS),
+        el('p', { class: 'sub', text: short ? `${lamps} It takes ${LAMPS_NEEDED} before he can believe that he may go. These would have been lit, if things had gone differently:` : end === 'free' ? `${lamps} That is why he believed you.` : `${lamps} It takes ${LAMPS_NEEDED}. He would have believed you, if you had told him that he could go.` }),
+        ...(short ? [el('ul', { class: 'deeds' }, ...dark.map((h) => el('li', { text: controls.fill(h.missed) })))] : []), this.tally(this.found('hidden places', 10)), el('p', { class: 'sub', text: `Endings seen: ${seen.length} of 3. ${seen.map((e) => ENDINGS[e]).join('. ')}.` }),
+        ...this.notesButton(), pick('Stay in Harrowmere', 'stay'), ...(data.lastStand ? [pick('Stand before him again, and choose differently', 'again')] : []), pick('Main menu', 'menu')); });
+  }
   fallenEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Nine' }), el('p', { class: 'sub', text: `${CHAPTERS[9].title}: what Ostrey will remember, this time` }), this.deeds(FALLEN_DECISIONS), this.tally(this.found('hidden places'))]);
   }
@@ -253,8 +266,8 @@ export class PauseMenu {
   /** Which place to travel to. Null for staying where he is. */
   travel(): Promise<Chapter | null> {
     const g = this.game, { chapter } = g.state.data, stirred = g.state.has('chapter_four_complete');
-    // Chapter Nine is in Ostrey too, so the Ostrey of Chapter Three cannot be visited while it lasts.
-    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || (VISITS[c] && !(c === 3 && chapter === 9)))).reverse();
+    // Chapter Nine is in Ostrey too, so from then on there is only the later Ostrey to go back to.
+    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || (VISITS[c] && !(c === 3 && chapter >= 9)))).reverse();
     return new Promise((r) => { const go = (to: Chapter | null) => () => { this.close(); r(to); };
       this.show('pause cards travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
         el('div', { class: 'cards' }, ...places.map((c) => { const v = VISITS[c]; return this.card(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before, go(c)); })), this.item('Stay here', go(null))); });

@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished' | 'gateUsher' | 'nameTaker' | 'unrelieved' | 'gateWarden' | 'gatekeeper' | 'lateCourtier' | 'householdGuard' | 'bellWatchman' | 'longDead' | 'oldKing' | 'fallenKing';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished' | 'gateUsher' | 'nameTaker' | 'unrelieved' | 'gateWarden' | 'gatekeeper' | 'lateCourtier' | 'householdGuard' | 'bellWatchman' | 'longDead' | 'oldKing' | 'fallenKing' | 'hearthKeeper' | 'calledKnight' | 'fordMan' | 'wallBuilder' | 'knightBefore' | 'firstKingNear';
 
 export interface EnemyDef {
   id: string;
@@ -338,6 +338,54 @@ const list: EnemyDef[] = [
       { name: 'Flint, and flint', power: 42, blows: 2, weight: 2, telegraph: 'knocks two stones together. Block twice' },
       { name: 'The hill comes down', power: 117, heavy: true, weight: 2, telegraph: 'goes down on one knee, and gets both hands under something' },
     ] },
+  // --- Below the door. They have been here for longer than there has been a kingdom.
+  { id: 'hearth_keeper', name: 'Keeper of the Fire', appearance: 'hearthKeeper', health: 178, armour: 5, weakness: 'shadow', xp: 150, gold: 0,
+    lore: 'She had it from her mother. It has never once gone out.',
+    moves: [
+      { name: 'Mind yourself, it is hot', power: 77, weight: 3, telegraph: 'puts the poker back into the coal, and takes it out again' },
+      { name: 'Feet. FEET', power: 45, blows: 2, weight: 2, telegraph: 'sweeps at the floor, one way and then the other. Block twice' },
+      { name: 'Who left that door open?', power: 121, heavy: true, weight: 2, telegraph: 'draws herself up to her full height, which is more than you had thought' },
+    ] },
+  { id: 'called_knight', name: 'A Knight Who Was Called', appearance: 'calledKnight', health: 200, armour: 9, weakness: 'light', xp: 164, gold: 0,
+    lore: 'There were four of them called Hugh. They all got up.',
+    moves: [
+      { name: 'Present', power: 79, weight: 3, telegraph: 'comes to attention, and brings his sword down with it' },
+      { name: 'Present. Present', power: 45, blows: 2, weight: 2, telegraph: 'answers for himself, and then for somebody else. Block twice' },
+      { name: 'I came as fast as I could', power: 124, heavy: true, weight: 2, telegraph: 'takes three steps back, and lowers his head' },
+      { name: 'Was it me that you wanted?', power: 80, uneven: 0.6, weight: 1, telegraph: 'stops, with a hand behind his ear. Wait for it' },
+    ] },
+  { id: 'ford_man', name: 'Man of the Ford', appearance: 'fordMan', health: 184, armour: 4, weakness: 'light', thrusts: true, xp: 152, gold: 0,
+    lore: 'He was here first. He does not make a point of it.',
+    moves: [
+      { name: 'As you would take a pike', power: 77, weight: 3, telegraph: 'stands on one leg, quite still, and looks at your feet' },
+      { name: 'Net, and pole', power: 45, blows: 2, weight: 2, telegraph: 'throws the net, and has the pole ready behind it. Block twice' },
+      { name: 'The river gets up', power: 122, heavy: true, weight: 2, telegraph: 'puts both arms into the water, up to the shoulder' },
+    ] },
+  { id: 'wall_builder', name: 'Builder of the Wall', appearance: 'wallBuilder', health: 206, armour: 8, weakness: 'shadow', xp: 160, gold: 0,
+    lore: 'He was told that he might stop when there were no more names.',
+    moves: [
+      { name: 'Tap it home', power: 78, weight: 3, telegraph: 'spits on his hands' },
+      { name: 'Chisel, mallet, mallet', power: 34, blows: 3, weight: 2, telegraph: 'has found his rhythm. Block three times' },
+      { name: 'Mind your heads below', power: 124, heavy: true, weight: 2, telegraph: 'gets his shoulder under a very large stone' },
+    ] },
+  /** The first who was ever sent down to be the third soul. His rule is in combat/BossRules.ts. */
+  { id: 'knight_before', name: 'Sir Emeric', appearance: 'knightBefore', health: 600, armour: 6, xp: 480, gold: 0,
+    lore: 'He was told to keep this post until he was relieved. Nobody came.',
+    moves: [
+      { name: 'As they taught us', power: 66, telegraph: 'salutes, and comes in under the salute' },
+      { name: 'Left, and right, and left', power: 33, blows: 3, telegraph: 'has a sword in each hand, as you have. Block three times' },
+      { name: 'Nobody goes through', power: 105, heavy: true, telegraph: 'crosses both of his swords above his head, and sets his back to the door' },
+      { name: 'Forgive me', power: 70, uneven: 0.6, telegraph: 'lowers his point, as if he had thought better of it. Wait for it' },
+    ], pattern: [0, 1, 2, 3, 0, 2] },
+  /** Wilf. His rule is in combat/BossRules.ts. */
+  { id: 'first_king', name: 'The First King', appearance: 'firstKingNear', health: 590, armour: 8, xp: 900, gold: 0,
+    lore: 'He went to look for a light on the stairs, and has not been able to stop.',
+    moves: [
+      { name: 'Come away from there', power: 67, telegraph: 'puts out a hand as big as a door, quite gently' },
+      { name: 'And one, and one, and one', power: 34, blows: 3, telegraph: 'is counting you. Block three times' },
+      { name: 'I will not lose another', power: 107, heavy: true, telegraph: 'lifts up his sword, and all of them lean forward with him' },
+      { name: 'What was that?', power: 74, uneven: 0.6, telegraph: 'turns his head to listen for something on the stairs. Wait for it' },
+    ], pattern: [0, 1, 2, 3, 0, 2, 1] },
   /** Halvard, father of the King, off his own plinth. His rule is in combat/BossRules.ts. */
   { id: 'old_king', name: 'Halvard the Elder', appearance: 'oldKing', health: 350, armour: 7, xp: 360, gold: 0,
     lore: 'He used to stand on the other side of the nursery door. He never told anybody.',

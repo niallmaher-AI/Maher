@@ -32,6 +32,8 @@ export interface Visit {
 /** From here on, people whom Kael knows are in the camp on the south road, and not in the places that they left. */
 const stayed: Condition = { notFlag: 'c_arrived' };
 const after: Condition = { flag: STIRRED }, before: Condition = { notFlag: STIRRED };
+/** And in Chapter Nine a great many of them went to Ostrey with Kael. */
+const marched: Condition = { notFlag: 'fk_arrived' };
 /** The middle of Ostrey, and the height of the ward at Cairnhold. Plain numbers, so that this file needs nothing of the 3D world. */
 const CX = 2000, WARD = 54, KX = 4000, AX = 5000, MX = 6000;
 
@@ -69,10 +71,10 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     name: 'The Long Camp', before: 'Four thousand people, behind an old sheep wall.', after: 'Four thousand people, behind an old sheep wall that held.',
     objective: 'You have come back to the camp. The north road will take you on again', road: [KX, 0, 61], arrive: { x: KX, y: 0, z: 55, yaw: Math.PI },
     people: [
-      { id: 'maren', name: 'Maren', look: 'maren', talk: 'visit_camp_maren', at: [KX + 1.8, 0, 45.6, 0] }, { id: 'tam', name: 'Tam', look: 'tam', talk: 'visit_camp_tam', at: [KX + 7.6, 0, -13.4, Math.PI] },
-      { id: 'brannoc', name: 'Brannoc', look: 'brannoc', talk: 'visit_camp_brannoc', at: [KX - 3.4, 0, -10.6, Math.PI] }, { id: 'wren', name: 'Wren', look: 'wren', talk: 'visit_camp_wren', at: [KX + 3.6, 0, 40.4, -0.6] },
-      { id: 'kerrow', name: 'Sergeant Kerrow', look: 'kerrow', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'refuse' }] }, { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'accept' }] },
-      { id: 'coyle', name: 'Everard Coyle', look: 'marshalAfter', talk: 'camp_marshal', at: [KX - 3, 0, 42.4, 1.2], if: [{ flag: 'marshal_fate', is: 'spared' }] },
+      { id: 'maren', name: 'Maren', look: 'maren', talk: 'visit_camp_maren', at: [KX + 1.8, 0, 45.6, 0], if: [{ notFlag: 'ln_arrived' }] }, { id: 'tam', name: 'Tam', look: 'tam', talk: 'visit_camp_tam', at: [KX + 7.6, 0, -13.4, Math.PI] },
+      { id: 'brannoc', name: 'Brannoc', look: 'brannoc', talk: 'visit_camp_brannoc', at: [KX - 3.4, 0, -10.6, Math.PI], if: [marched] }, { id: 'wren', name: 'Wren', look: 'wren', talk: 'visit_camp_wren', at: [KX + 3.6, 0, 40.4, -0.6], if: [marched] },
+      { id: 'kerrow', name: 'Sergeant Kerrow', look: 'kerrow', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'refuse' }, marched] }, { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'accept' }, marched] },
+      { id: 'coyle', name: 'Everard Coyle', look: 'marshalAfter', talk: 'camp_marshal', at: [KX - 3, 0, 42.4, 1.2], if: [{ flag: 'marshal_fate', is: 'spared' }, marched] },
       // The rest of the four thousand. They do not talk.
       ...FOLK.map(([look, x, z, yaw], i): Visitor => ({ id: `folk${i}`, name: '', look, talk: '', at: [x, 0, z, yaw] })),
     ],
@@ -82,7 +84,7 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     name: 'Greywater', before: 'The island where everything is written down.', after: 'The island where everything is written down, and open to everybody.',
     objective: 'You have come back to Greywater. The boat at the landing stage will take you on again', road: [AX + 1.2, 0.1, -46], arrive: { x: AX, y: 0.1, z: -40, yaw: 0 },
     people: [
-      { id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_grey_pell', at: PELL_IN }, { id: 'keeper', name: 'Constance Vellacott', look: 'archivistAfter', talk: 'visit_grey_keeper', at: KEEPER_AT, if: [{ flag: 'archivist_fate', is: 'spared' }] },
+      { id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_grey_pell', at: PELL_IN, if: [{ notFlag: 'ln_arrived' }] }, { id: 'keeper', name: 'Constance Vellacott', look: 'archivistAfter', talk: 'visit_grey_keeper', at: KEEPER_AT, if: [{ flag: 'archivist_fate', is: 'spared' }, marched] },
     ],
     patrols: [],
   },
@@ -90,7 +92,16 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     name: 'The High Moor', before: 'The moor, and the quarry where the swords were made.', after: 'The moor, and the quarry where Kael woke up again.',
     objective: 'You have come back to the high moor. Hesper\'s cart, at the south end of the drove road, will take you on again', road: [MX + 3.6, 0, -46.5], arrive: { x: MX, y: 0, z: 89, yaw: Math.PI },
     people: [
-      { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_moor_hesper', at: [MX - 3.4, 0, 86, 1.2] }, { id: 'smith', name: 'the smith', look: 'smith', talk: 'visit_moor_smith', at: SMITH_AT }, { id: 'gran', name: 'Gran', look: 'gran', talk: 'visit_moor_gran', at: GRAN_AT },
+      { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_moor_hesper', at: [MX - 3.4, 0, 86, 1.2], if: [marched] }, { id: 'smith', name: 'the smith', look: 'smith', talk: 'visit_moor_smith', at: SMITH_AT }, { id: 'gran', name: 'Gran', look: 'gran', talk: 'visit_moor_gran', at: GRAN_AT },
+    ],
+    patrols: [],
+  },
+  9: {
+    name: 'Ostrey', before: 'The King\'s city, with its people in it.', after: 'The King\'s city, with its people in it, and all of its lamps lit.',
+    objective: 'You have come back to Ostrey. The palace doors will take you down again', road: [CX, 0, 62.4], arrive: { x: CX, y: 0, z: 34, yaw: Math.PI },
+    people: [
+      { id: 'lamplighter', name: 'the lamplighter', look: 'camperOld', talk: 'visit_late_lamplighter', at: [CX - 15.4, 0, 4, 1] }, { id: 'townswoman', name: 'A woman with a cart', look: 'townswoman', talk: 'visit_late_townswoman', at: [CX - 2.4, 0, 14, 0.9] },
+      { id: 'boy', name: 'The boy', look: 'boy', talk: 'visit_late_boy', at: [CX + 9.4, 0, 20.6, -1.5], if: [{ flag: 'boy_home' }] }, { id: 'folk0', name: '', look: 'camperWoman', talk: '', at: [CX + 7.6, 0, 22.4, -2.2] }, { id: 'folk1', name: '', look: 'camperMan', talk: '', at: [CX - 4.6, 0, 24.8, 0.4] },
     ],
     patrols: [],
   },
@@ -253,4 +264,7 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
   visit_thrale: { start: [{ if: [after], node: 'after' }, { node: 'a' }], nodes: {
     a: { who: 'General Thrale', text: 'An empty city, Sir Kael. I have marched four hundred people for nine days to knock on a door, and there is nobody in. We are waiting. It is the thing that we are best at.' },
     after: { who: 'General Thrale', text: 'You heard it. It asked them to rise, and they were already standing. It was quite put out. Then it asked them whose they were. I did not like how long it took them to answer.' } } },
+  visit_late_lamplighter: { start: [{ if: [{ flag: 'ln_lamps_seen' }], node: 'b' }, { node: 'a' }], nodes: { b: { who: 'the lamplighter', text: 'Sixteen of them? In a row? And nobody to trim the wicks? Well, that is a disgrace. You tell whoever it is that I know a lad.' }, a: { who: 'the lamplighter', text: 'I lit every one of them again last night. All the way up to the doors. I thought that you might like to be able to see where you had come from.' } } },
+  visit_late_townswoman: { start: [{ if: [{ flag: 'ln_knight_down' }], node: 'b' }, { node: 'a' }], nodes: { b: { who: 'A woman with a cart', text: 'You have got stone dust all over you. Is it true that there is a hall down there with everybody in it? If you should see a man with a limp, who whistles, then tell him that I found the other shoe.' }, a: { who: 'A woman with a cart', text: 'They went by here at first light, eleven of them, with a basket. I said, "Where are you off to?" and the baker said, "Down." I gave them some spoons.' } } },
+  visit_late_boy: { start: [{ node: 'a' }], nodes: { a: { who: 'The boy', text: 'I wanted to go down with them, and they said NO, and I said that I had been there BEFORE. They said that that was why. Is he still counting?' } } },
 };

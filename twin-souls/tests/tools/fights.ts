@@ -8,13 +8,14 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule, gatekeeperRule, watchRule, fallenKingRule, oldKingRule } from '../../src/combat/BossRules';
+import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule, gatekeeperRule, watchRule, fallenKingRule, oldKingRule, firstKingRule, knightRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
 import { ARCHIVE_PATROLS } from '../../src/data/archive';
 import { MOOR_PATROLS } from '../../src/data/moor';
 import { FALLEN_PATROLS } from '../../src/data/fallen';
+import { LAST_PATROLS } from '../../src/data/last';
 import { QUIET_PATROLS, VOUCHERS } from '../../src/data/quiet';
 import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
@@ -63,6 +64,9 @@ export const KAELS = {
   /** Chapter Nine: on the way in with what Chapter Eight gave him, and before the King with what he has found since. */
   fallen: { level: 20, might: 20, vigour: 19, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'front_rank_plate', trinket: 'no_refunds_ring', cloak: 'white_cloak', umbraFitting: 'two_keys_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
   fallenEnd: { level: 21, might: 21, vigour: 20, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'wish_penny', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
+  /** Chapter Ten: at the foot of the stair, and before the First King. */
+  last: { level: 22, might: 22, vigour: 21, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'wish_penny', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'nightlight_pommel' }, potions: 4, powers: true },
+  lastEnd: { level: 23, might: 23, vigour: 22, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'sea_shell', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'candle_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -125,6 +129,9 @@ const standing: Plan = (c, can) => { const up = c.enemies.filter((e) => e.health
 const forward: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : low(c) && can('solara_heal') ? 'solara_heal' : c.enemies.some((_, i) => c.canBreak(i)) && can('umbra_strike') ? 'umbra_strike' : 'attack');
 const answered: Plan = (c, can) => { const speak = can('tell') ? 'tell' : 'vouch'; const id = sensible(c, can), stroke = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can(speak) && c.rule.meter!.value > 0 && (stroke && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 1) ? speak : id; };
 
+/** Before the First King: says a name when a great blow is coming that he cannot break, or when a crowd has gathered. */
+const naming: Plan = (c, can) => { const id = sensible(c, can), great = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can('name') && (great && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 7) ? 'name' : great ? id : eclipsing(c, can); };
+
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
 export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; first?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean } = {}): Result {
@@ -178,6 +185,9 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   { name: 'General Thrale again', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule, plan: varied }, { name: 'General Thrale again, repeating', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule },
   ...[0, 2, 4].flatMap((n) => [undefined, ALLIES.find((a) => a.id === 'edda')!].map((ally) => ({ name: `The Gatekeeper, ${n} answer for him${ally ? ', with Edda' : ''}`, enemies: ['gatekeeper'], kael: n ? 'gate' as const : 'quiet' as const, rule: () => gatekeeperRule(VOUCHERS.slice(0, n)), plan: answered, ally }))),
   { name: 'The Gatekeeper, saying nothing', enemies: ['gatekeeper'], kael: 'gate', rule: () => gatekeeperRule(VOUCHERS), plan: sensible },
+  ...LAST_PATROLS.flatMap((p) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `${p.id}${ally ? `, with ${ally.name}` : ''}`, enemies: p.members, kael: 'last' as const, plan: eclipsing, ally }))),
+  ...[undefined, IDONY].map((ally) => ({ name: `Sir Emeric${ally ? ', with Idony' : ''}`, enemies: ['knight_before'], kael: 'last' as const, rule: knightRule, ally })), { name: 'Sir Emeric, only hitting', enemies: ['knight_before'], kael: 'last', rule: knightRule, plan: forward },
+  ...[3, 5, 7].flatMap((n) => [false, true].map((minnow) => ({ name: `The First King, ${n} friends${minnow ? ', another name' : ''}`, enemies: ['first_king'], kael: 'lastEnd' as const, rule: () => firstKingRule(n, minnow), plan: naming }))), { name: 'The First King, saying nothing', enemies: ['first_king'], kael: 'lastEnd', rule: () => firstKingRule(5), plan: sensible },
   ...FALLEN_PATROLS.flatMap((p) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `${p.id}${ally ? `, with ${ally.name}` : ''}`, enemies: p.members, kael: 'fallen' as const, plan: eclipsing, ally }))),
   ...[['long_dead', 'bell_watchman'], ['household_guard', 'long_dead']].flatMap((enemies) => [undefined, IDONY].map((ally) => ({ name: `fk_dawn, ${enemies.join(' and ')}${ally ? ', with Idony' : ''}`, enemies, kael: 'fallen' as const, plan: eclipsing, ally }))),
   ...[undefined, IDONY].map((ally) => ({ name: `Halvard and his guards${ally ? ', with Idony' : ''}`, enemies: ['old_king', 'household_guard', 'household_guard'], kael: 'fallen' as const, rule: oldKingRule, plan: eclipsing, ally })),

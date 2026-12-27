@@ -126,4 +126,13 @@ export const RECAP: RecapLine[] = [
   { chapter: 9, flag: 'king_fate', is: 'spared', text: 'He beat the King, and took his crown, and let him live among the people whom he had wronged.' },
   { chapter: 9, flag: 'king_fate', is: 'daughter', text: 'He beat the King, and asked his daughter what she wanted. She wanted her hair brushed, and to be let go to sleep.' },
   { chapter: 9, flag: 'chapter_nine_complete', text: 'The door beneath the throne opened all the way. The First King came up and called the roll, and all of the dead who had stood with Kael went down to him. He is waiting at the bottom.' },
+  { chapter: 10, flag: 'ln_arrived', text: 'He went down after them, alone, and found when he got to the bottom that eleven people had come down the stair behind him with a basket.' },
+  { chapter: 10, flag: 'ln_names_done', text: 'He gave four people back their names. One name was missing from the top of the wall, and somebody had taken a chisel to it.' },
+  { chapter: 10, flag: 'ln_bed_done', text: 'In a room with two beds he did what Sunny and Moth had done on their last evening, in the same order, and something drew back a bolt.' },
+  { chapter: 10, flag: 'ln_knight_down', text: 'Sir Emeric, who had been the first to be sent down as the third soul, held the last post against him. He yielded, and was very glad of it.' },
+  { chapter: 10, flag: 'ln_name_known', text: 'In a very small house he read the First King\'s own name, on a mug. It is Wilf.' },
+  { chapter: 10, flag: 'ln_lamps_seen', text: 'He walked between sixteen lamps, one for every time that somebody had been in his hands.' },
+  { chapter: 10, flag: 'last_end', is: 'free', text: 'He beat the First King, and called him by his name, and told him that he could go. All of the dead are free, and he went home with two silent swords.' },
+  { chapter: 10, flag: 'last_end', is: 'hold', text: 'He beat the First King, and then he put his own back against the door, and held it. The kingdom is safe.' },
+  { chapter: 10, flag: 'last_end', is: 'crown', text: 'He beat the First King, and picked up his crown, and took everybody home.' },
 ];

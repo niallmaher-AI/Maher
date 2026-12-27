@@ -93,6 +93,8 @@ export class FilmSet {
   }
   /** The same, for one of the other people in the scene. */
   hideOther(i: number): void { const o = this.others[i]; if (o) this.hide(o); }
+  /** And brings in somebody who was hidden when the film began. */
+  showOther(i: number): void { const o = this.others[i]; if (o) { this.gone.delete(o); o.model.setVisible(true); } }
   hide(who = this.boss): void { this.gone.add(who); who.model.setVisible(false); }
 
   // --- Souls and dust ------------------------------------------------------------

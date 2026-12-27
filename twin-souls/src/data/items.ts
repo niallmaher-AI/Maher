@@ -134,6 +134,17 @@ const list: ItemDef[] = [
     description: 'One silver penny, which never went into the water. Adds 9 attack and 24 maximum health.' },
   { id: 'ringers_knot', name: 'The Ostrey Knot', kind: 'treasure', slots: ['trinket'], maxHealth: 40, maxEnergy: 24,
     description: 'It holds as long as somebody is pulling on the other end. Adds 40 maximum health and 24 maximum Spirit Energy.' },
+  // --- Below the door ------------------------------------------------------------
+  { id: 'last_harness', name: 'Harness Without a Badge', kind: 'armour', slots: ['armour'], armour: 15, maxHealth: 44,
+    description: 'Steel that is nearly black, with a thread of gold round every plate. The smith left off the badge, so that you might belong to yourself. Adds 44 maximum health.' },
+  { id: 'candle_pommel', name: 'The Last Candle', kind: 'treasure', slots: ['solaraFitting'], attack: 12, maxEnergy: 30,
+    description: 'The stub of a candle that two children blew out before they went to shut a door. It is lit again. Adds 12 attack and 30 maximum Spirit Energy.' },
+  { id: 'latch_guard', name: 'The First Latch', kind: 'treasure', slots: ['umbraFitting'], attack: 13, maxHealth: 26,
+    description: 'Iron, off a very small house. Anybody could open it, from either side. Umbra has asked to keep it. Adds 13 attack and 26 maximum health.' },
+  { id: 'goose_feather', name: 'The Twenty-first Goose', kind: 'treasure', slots: ['trinket'], attack: 10, maxHealth: 30,
+    description: 'One white feather. She did always say that there was one missing. Adds 10 attack and 30 maximum health.' },
+  { id: 'sea_shell', name: 'IOU One Sea', kind: 'treasure', slots: ['trinket'], maxHealth: 44, maxEnergy: 28,
+    description: 'If you hold it to your ear you can hear it. They used to take turns. Adds 44 maximum health and 28 maximum Spirit Energy.' },
   { id: 'button_collar', name: 'Button\'s Collar', kind: 'keepsake', description: 'Red leather, and very small, with a brass button where the buckle should be.' },
   // --- The quiet country -----------------------------------------------------
   { id: 'front_rank_plate', name: 'Front Rank, Spare', kind: 'armour', slots: ['armour'], armour: 13, maxHealth: 32,

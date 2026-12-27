@@ -31,6 +31,7 @@ import { CampLife } from '../story/CampLife';
 import { ArchiveLife } from '../story/ArchiveLife';
 import { MoorLife } from '../story/MoorLife';
 import { FallenLife } from '../story/FallenLife';
+import { LastLife } from '../story/LastLife';
 import { QuietLife } from '../story/QuietLife';
 import { QUIET_EDGE } from '../world/QuietShape';
 import { CLEFT, MOSS } from '../world/MoorShape';
@@ -98,6 +99,7 @@ export class Game {
   readonly moorLife: MoorLife;
   readonly quietLife: QuietLife;
   readonly fallenLife: FallenLife;
+  readonly lastLife: LastLife;
   /** Puts the puzzle beside Kael back to its start. */
   readonly again: StartAgain;
   private readonly wardrobe: Wardrobe;
@@ -140,7 +142,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -173,7 +175,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
     this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
-    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 9 ? (this.player.z > 60 ? 'Stone, and more stone. The way is through the front door, for once.' : 'Doors, all shut, and somebody behind every one of them. I am on the right side of these.') : this.chapter === 8 ? (this.player.z > -7 && this.player.z < 9 ? 'It is only water, and it does not move. I do not want to find out what happens to somebody who gets into it.' : this.player.z > 48 ? 'White stone, and a sky with nothing in it. There is one way out of this place, and he is standing in front of it.' : 'Hedges, all exactly the same height. I do not believe that there is anything behind them.') : this.chapter === 7 ? (this.player.z > MOSS.minZ - 1 && this.player.z < MOSS.maxZ + 1 ? 'Black water, and no bottom that I should like to find. The only way over is by the tussocks.' : this.player.z > 50 ? 'Straight up, and as smooth as a table. They were good at this.' : 'An old wall, and more moor behind it, and nobody at all. She did not go that way.') : this.chapter === 6 ? (this.player.y < -5 ? 'Shelves, and behind them rock, and then the sea.' : 'Cold, and a good deal deeper than it looks. I came here in a boat for a reason.') : this.chapter === 5 ? (this.player.z < -30 ? 'That is where they are coming from. I am no use to anybody out there.' : 'More tents, and more people, and all of them behind me. My place is at the wall.') : this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 10 ? 'A wall, and it is very well made. Whoever built this had all the time that there is.' : this.chapter === 9 ? (this.player.z > 60 ? 'Stone, and more stone. The way is through the front door, for once.' : 'Doors, all shut, and somebody behind every one of them. I am on the right side of these.') : this.chapter === 8 ? (this.player.z > -7 && this.player.z < 9 ? 'It is only water, and it does not move. I do not want to find out what happens to somebody who gets into it.' : this.player.z > 48 ? 'White stone, and a sky with nothing in it. There is one way out of this place, and he is standing in front of it.' : 'Hedges, all exactly the same height. I do not believe that there is anything behind them.') : this.chapter === 7 ? (this.player.z > MOSS.minZ - 1 && this.player.z < MOSS.maxZ + 1 ? 'Black water, and no bottom that I should like to find. The only way over is by the tussocks.' : this.player.z > 50 ? 'Straight up, and as smooth as a table. They were good at this.' : 'An old wall, and more moor behind it, and nobody at all. She did not go that way.') : this.chapter === 6 ? (this.player.y < -5 ? 'Shelves, and behind them rock, and then the sea.' : 'Cold, and a good deal deeper than it looks. I came here in a boat for a reason.') : this.chapter === 5 ? (this.player.z < -30 ? 'That is where they are coming from. I am no use to anybody out there.' : 'More tents, and more people, and all of them behind me. My place is at the wall.') : this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
     this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
@@ -212,7 +214,7 @@ export class Game {
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore(); this.campLife.reset(); this.archiveLife.reset(); this.moorLife.reset();
-    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.quietLife.reset(); this.fallenLife.reset(); this.underLife.reset(); this.again.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.quietLife.reset(); this.fallenLife.reset(); this.lastLife.reset(); this.underLife.reset(); this.again.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
   /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
@@ -224,9 +226,15 @@ export class Game {
     if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
   }
   /** Goes to an earlier place, or back to where the story is. See Travel.ts. */
-  async travel(to: Chapter): Promise<void> {
-    this.save(); this.state.mode = 'scripted'; this.curtain.classList.add('on'); this.audio.play('step'); await this.clock.wait(0.7);
-    this.begin(travelTo(this.state.data, to, this.saves.load(to))); this.state.mode = 'explore'; this.save(); this.hud.notice(VISITS[to] && this.state.data.visiting ? VISITS[to]!.name : CHAPTERS[to].title, 'story');
+  async travel(to: Chapter, change?: (d: SaveData) => void): Promise<void> {
+    // `change` is for the end of the story, which cannot be saved until Kael has arrived.
+    if (!change) this.save(); this.state.mode = 'scripted'; this.curtain.classList.add('on'); this.audio.play('step'); await this.clock.wait(0.7);
+    const next = travelTo(this.state.data, to, this.saves.load(to)); change?.(next); this.begin(next); this.state.mode = 'explore'; this.save(); this.hud.notice(VISITS[to] && this.state.data.visiting ? VISITS[to]!.name : CHAPTERS[to].title, 'story');
+  }
+  /** Back to the moment before the last fight, to see how else it might end. The endings that have been seen are remembered. */
+  standAgain(): void {
+    const { lastStand, flags } = this.state.data; if (!lastStand) return; const next = structuredClone(lastStand); for (const e of ['free', 'hold', 'crown']) if (flags[`ln_seen_${e}`]) next.flags[`ln_seen_${e}`] = true;
+    this.begin(next); this.state.mode = 'explore'; this.save(); this.hud.notice('He is still counting', 'story');
   }
   toMenu(): void { this.begin(newGame()); this.state.mode = 'menu'; this.menu.main(); }
   get canSave(): boolean { return (this.state.mode === 'explore' || (this.state.mode === 'paused' && this.pausedFrom === 'explore')) && this.player.grounded; }
@@ -352,7 +360,7 @@ export class Game {
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left);
+    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left, state.data.flags.last_end === 'crown' ? 'crown' : state.data.flags.last_end === 'hold' && state.data.flags.ln_home ? 'wren' : undefined);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
@@ -360,7 +368,7 @@ export class Game {
     this.camera.update(dt, p.x, p.y, p.z);
     // Two scenes of Chapter Eight are played in the quarry.
     const quiet = this.chapter === 8 && p.x > QUIET_EDGE;
-    this.audio.setPlace(this.chapter === 8 && !quiet ? 7 : this.chapter, this.chapter === 9 ? (p.z > 67 ? 'palace' : 'city') : quiet ? (p.z > 50 ? 'gate' : 'quiet') : this.chapter >= 7 ? (p.z > CLEFT.minZ + 4 ? 'quarry' : 'moor') : this.chapter === 6 ? (p.y < -5 ? 'archive' : 'island') : this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter === 8 && !quiet ? 7 : this.chapter, this.chapter === 10 ? (p.z > 142 ? 'calling' : p.z > 104 ? 'lamps' : 'below') : this.chapter === 9 ? (p.z > 67 ? 'palace' : 'city') : quiet ? (p.z > 50 ? 'gate' : 'quiet') : this.chapter >= 7 ? (p.z > CLEFT.minZ + 4 ? 'quarry' : 'moor') : this.chapter === 6 ? (p.y < -5 ? 'archive' : 'island') : this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }

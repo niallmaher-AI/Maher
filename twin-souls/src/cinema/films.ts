@@ -510,4 +510,89 @@ const kingDaughter: Film = {
   end: (s) => { s.hideOther(0); },
 };
 
-export const FILMS = { kingJudged, kingSpared, kingDaughter, gateNamed, gateSlain, sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };
+/**
+ * The First King, when it is over. In the first film he opens his hand. `other(0)` and `other(1)` are his two daughters, who come out of
+ * the swords for as long as it takes. In the second he goes in, and Kael (who has his back to the door) stays. In the third he gets up
+ * again, because Kael has told him to.
+ */
+const firstFree: Film = {
+  seconds: 29.5, kael: 2.6, others: [{ right: 1.0, ahead: 0.5 }, { right: -1.0, ahead: 0.5 }],
+  shots: [
+    { at: 0, eye: [2.4, 1.4, 3.2], toEye: [2.0, 1.35, 2.8], look: [0, 1.0, 0] },
+    { at: 5.2, eye: [-1.5, 1.4, 0.4], toEye: [-1.3, 1.45, 0.7], look: [0, 1.25, 2.6], lens: 0.75 },
+    { at: 11.0, eye: [0.3, 1.1, 3.6], toEye: [0.2, 1.1, 3.1], look: [0, 0.95, 0] },
+    { at: 17.0, eye: [-2.4, 1.0, 2.8], toEye: [-3.0, 1.6, 4.2], look: [0, 1.0, 0], toLook: [0, 2.2, -1.4] },
+    { at: 23.0, eye: [1.7, 1.5, 0.2], toEye: [2.8, 3.0, -1.8], look: [0, 1.2, 2.6] },
+  ],
+  captions: [
+    { at: 0.8, until: 4.6, who: 'Wilf', text: 'I have only to open it? That is all that it is?' },
+    { at: 5.6, until: 10.4, who: 'Solara', text: 'You carried us such a long way, Kael. We can walk from here.' },
+    { at: 11.8, until: 15.2, who: 'Sunny', text: 'Come on, Papa. It is only the stairs.' },
+    { at: 15.4, until: 18.6, who: 'Moth', text: 'I have got the lantern.' },
+    { at: 19.0, until: 22.4, who: 'Wilf', text: 'Good night, everybody. I shall not come and look.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.hideOther(0); s.hideOther(1); s.pose('kneel', false); s.kael(null); s.lamp([1.6, 2.4, 2.0], GOLD, 10, 10); s.other(0, null); s.other(1, null); } },
+    { at: 3.4, do: (s) => { s.pose('reach', false); } },
+    { at: 6.0, do: (s) => { s.kael('gaze'); s.sound('light'); s.soul(SOLARA_COLOUR, [[0.4, 1.2, 2.5], [1.0, 1.9, 1.9], [1.5, 1.6, 1.0], [1.0, 0.9, 0.5]], 4.6, () => { s.showOther(0); s.burst([1.0, 0.9, 0.5], SOLARA_COLOUR, 60, true); s.sound('perfect'); }); } },
+    { at: 6.8, do: (s) => { s.sound('shadow'); s.soul(UMBRA_COLOUR, [[-0.4, 1.2, 2.5], [-1.0, 1.9, 1.9], [-1.5, 1.6, 1.0], [-1.0, 0.9, 0.5]], 4.0, () => { s.showOther(1); s.burst([-1.0, 0.9, 0.5], UMBRA_COLOUR, 60, true); }); } },
+    { at: 12.0, do: (s) => { s.other(0, 'reach'); s.other(1, 'reach'); s.pose('gaze', false); s.sheathe(); } },
+    { at: 18.4, do: (s) => { s.sound('bell'); s.other(0, null); s.other(1, null); } },
+    { at: 21.6, do: (s) => { s.hide(); s.hideOther(0); s.hideOther(1); s.burst([0, 1.0, 0.2], FREED, 160, true); s.sound('perfect'); for (const [x, c] of [[0, FREED], [0.9, SOLARA_COLOUR], [-0.9, UMBRA_COLOUR]] as const) s.soul(c, [[x, 1, 0.3], [x * 1.6, 2.4, 0], [x * 0.6, 4.6, -1.2], [0, 9, -3]], 6); } },
+    { at: 23.0, do: (s) => { s.kael(null); for (let i = 0; i < 9; i++) { const x = (i - 4) * 1.5; s.soul(i % 2 ? FREED : GOLD, [[x, 0.6, 3.4 + (i % 3)], [x * 1.1, 2, 3.6], [x * 0.9, 4.4, 3.2], [x * 0.5, 8.5, 2]], 4.4 + (i % 4) * 0.5); } } },
+  ],
+  end: (s) => { s.hide(); s.hideOther(0); s.hideOther(1); },
+};
+const firstHold: Film = {
+  seconds: 26, kael: 4.6,
+  shots: [
+    { at: 0, eye: [2.2, 1.5, 0.6], toEye: [1.8, 1.5, 1.0], look: [0, 1.25, 4.6], lens: 0.85 },
+    { at: 5.4, eye: [-1.4, 1.2, 1.9], toEye: [-1.2, 1.2, 1.7], look: [0, 1.0, 0], lens: 0.7 },
+    { at: 10.6, eye: [0.2, 1.4, 1.6], toEye: [0.1, 1.45, 2.4], look: [0, 1.3, 4.6] },
+    { at: 16.4, eye: [-2.6, 1.0, 1.4], toEye: [-3.2, 1.6, -1.0], look: [0, 1.7, 4.6] },
+    { at: 21.0, eye: [0, 2.2, -2.0], toEye: [0, 3.4, -9.5], look: [0, 1.8, 4.6] },
+  ],
+  captions: [
+    { at: 0.8, until: 4.6, who: 'Kael', text: 'Go to bed, Wilf. I have got the door.' },
+    { at: 5.8, until: 10.0, who: 'Wilf', text: 'You will count them? You will not leave anybody out?' },
+    { at: 11.0, until: 15.6, who: 'Kael', text: 'Nobody will need to be counted. That is what a door is for.' },
+    { at: 17.0, until: 20.4, who: 'Umbra', text: 'I have got your left hand.' },
+    { at: 21.0, until: 24.4, who: 'Solara', text: 'And I have got the other one.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel', false); s.kael(null, true); s.lamp([-1.8, 2.6, 3.0], GOLD, 11, 11); s.lamp([1.8, 2.6, 3.0], new Color3(0.55, 0.4, 1), 11, 11); } },
+    { at: 5.4, do: (s) => { s.pose('gaze', false); } },
+    { at: 9.6, do: (s) => { s.pose(null, false); s.eyes(0, 1.4); } },
+    { at: 10.6, do: (s) => { s.hide(); s.sound('stone'); s.shake(0.05); s.burst([0, 0.9, 0], FREED, 50, true); } },
+    { at: 16.4, do: (s) => { s.sound('shadow'); s.burst([-0.7, 1.2, 4.6], UMBRA_COLOUR, 70, true); } },
+    { at: 18.6, do: (s) => { s.sound('light'); s.burst([0.7, 1.2, 4.6], SOLARA_COLOUR, 70, true); } },
+    { at: 21.0, do: (s) => { s.sound('crumble'); s.shake(0.08); s.kael('defend', true); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+const firstCrown: Film = {
+  seconds: 24, kael: 2.2,
+  shots: [
+    { at: 0, eye: [1.6, 0.7, 0.6], toEye: [1.4, 0.8, 0.8], look: [0, 1.0, 2.2] },
+    { at: 5.2, eye: [-1.4, 0.7, 0.7], toEye: [-1.2, 0.7, 0.9], look: [0, 1.55, 2.2], lens: 0.7 },
+    { at: 10.6, eye: [2.2, 1.6, 3.6], toEye: [1.9, 1.6, 3.2], look: [0, 1.15, 0], lens: 0.8 },
+    { at: 16.4, eye: [0, 0.6, -0.9], toEye: [0, 0.4, -4.2], look: [0, 1.5, 2.2] },
+  ],
+  captions: [
+    { at: 0.8, until: 4.8, who: 'Umbra', text: 'Kael. You said that you would not stop anybody.' },
+    { at: 5.8, until: 9.8, who: 'Kael', text: 'I am not stopping them. I am looking after them.' },
+    { at: 11.4, until: 15.6, who: 'Kael', text: 'Thank you, Wilf. You may get up. You can go and stand with the others.' },
+    { at: 17.0, until: 21.0, who: 'Wilf', text: 'YES, KAEL.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel', false); s.kael(null); s.sheathe(); s.lamp([-1.4, 2.6, 2.4], PALE, 9, 10); } },
+    { at: 3.8, do: (s) => { s.sound('whisper'); } },
+    { at: 5.2, do: (s) => { s.kael(null); s.sheathe(); s.sound('shadow'); s.burst([0, 1.9, 2.2], PALE, 70, true); } },
+    { at: 11.0, do: (s) => { s.pose('gaze', false); } },
+    { at: 14.6, do: (s) => { s.pose(null, false); s.sound('horn'); } },
+    { at: 16.4, do: (s) => { s.shake(0.05); s.sound('bell'); } },
+  ],
+  end: () => {},
+};
+
+export const FILMS = { firstFree, firstHold, firstCrown, kingJudged, kingSpared, kingDaughter, gateNamed, gateSlain, sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };

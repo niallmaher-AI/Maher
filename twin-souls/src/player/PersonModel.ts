@@ -12,7 +12,7 @@ export function createCharacter(scene: Scene, materials: Materials, look: LookId
 
 class PersonModel implements CharacterModel {
   readonly root: TransformNode;
-  readonly height: number;
+  height: number;
   speed = 0;
   guard = false;
   climbing = false;
@@ -48,7 +48,7 @@ class PersonModel implements CharacterModel {
   }
   change(part: Partial<Look>): void {
     this.cloak?.dispose(); this.cloak = null; this.figure.skeleton.dispose(); for (const n of this.body.getChildren()) n.dispose(false, false);
-    this.look = { ...this.look, ...part }; this.dress(); this.drawWeapons(this.armed); this.update(0);
+    this.look = { ...this.look, ...part }; const scale = this.look.scale ?? 1; this.body.scaling.setAll(scale); this.height = 1.8 * scale; this.dress(); this.drawWeapons(this.armed); this.update(0);
   }
 
   /** Turns the body into light or shadow. */

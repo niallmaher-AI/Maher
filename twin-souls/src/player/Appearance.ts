@@ -35,6 +35,8 @@ export interface Look {
   lampglass?: boolean; keys?: boolean;
   /** From Ostrey, the second time: a caged night-light, a guard of green bell metal with a clapper in it, and the badge of the Ninth. */
   nightlight?: boolean; bell?: boolean; ninth?: boolean;
+  /** From below the door: a candle in a gold cup, an iron latch bent into a ring, and a gold thread round every plate. */
+  candle?: boolean; latch?: boolean; thread?: boolean;
   /** A robe that covers his knees when he kneels. */
   robe?: boolean;
   /** The crown of Ostrey, or the first one, which was made for a smaller head. */
@@ -63,7 +65,7 @@ const SEA: Rgb = [0.35, 0.85, 0.8];
 /** Those who belong to the quiet country, and have no colour left. */
 const SILVER: Rgb = [0.75, 0.85, 1];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter' | 'archivistAfter' | 'solaraShade' | 'umbraShade' | 'gran' | 'smith' | 'edda' | 'eddaHome' | 'voss' | 'annis' | 'col' | 'rankAnsel' | 'rankDunn' | 'rankFerris' | 'rankHobb' | 'rankNell' | 'ismay' | 'halAfter' | 'firstKing', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter' | 'archivistAfter' | 'solaraShade' | 'umbraShade' | 'gran' | 'smith' | 'edda' | 'eddaHome' | 'voss' | 'annis' | 'col' | 'rankAnsel' | 'rankDunn' | 'rankFerris' | 'rankHobb' | 'rankNell' | 'ismay' | 'halAfter' | 'firstKing' | 'wilf', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -124,6 +126,9 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   bellWatchman: { model: 'kaelBronze', scale: 1.02, hunch: 0.16, dead: true, eyes: PALE, cloak: [0.12, 0.26, 0.24] }, longDead: { model: 'forsakenVillager', scale: 1.12, hunch: 0.2, dead: true, eyes: PALE, cloak: [0.3, 0.24, 0.16] },
   oldKing: { model: 'thrale', scale: 1.3, weapon: 'greatsword', stone: true, crown: 'king' }, fallenKing: { model: 'king', scale: 1.24, weapon: 'greatsword', eyes: PALE, crown: 'king' }, halAfter: { model: 'king', scale: 1.01, robe: true },
   ismay: { model: 'tam', scale: 0.66, eyes: SILVER, cloak: [0.62, 0.7, 0.86] }, firstKing: { model: 'king', scale: 4.4, dead: true, eyes: PALE, crown: 'first', cloak: [0.16, 0.1, 0.24] },
+  // Below the door. He is only as big as he needs to be: he stoops to fight, and when he has yielded he is a man of an ordinary size.
+  hearthKeeper: { model: 'nurse', scale: 1.06, hunch: 0.16, dead: true, eyes: HEARTH, weapon: 'sword', cloak: [0.26, 0.12, 0.08] }, calledKnight: { model: 'kaelBronze', scale: 1.1, dead: true, eyes: SILVER, weapon: 'greatsword', cloak: [0.16, 0.18, 0.26] }, fordMan: { model: 'forsakenVillager', scale: 1.06, hunch: 0.06, dead: true, eyes: SEA, cloak: [0.34, 0.27, 0.16] }, wallBuilder: { model: 'brannoc', scale: 1.1, dead: true, eyes: SILVER, weapon: 'greatsword', cloak: [0.62, 0.6, 0.58] },
+  knightBefore: { model: 'kaelPlate', scale: 1.02, dead: true, eyes: SILVER, weapon: 'twin', cloak: [0.4, 0.08, 0.08] }, firstKingNear: { model: 'king', scale: 1.7, dead: true, eyes: PALE, weapon: 'greatsword', crown: 'first', cloak: [0.16, 0.1, 0.24] }, wilf: { model: 'king', scale: 1.08, dead: true, eyes: SILVER, robe: true, cloak: [0.3, 0.32, 0.2] },
   // The quiet country. All of them borrow the figures of others.
   gateUsher: { model: 'garrison', scale: 1.13, dead: true, eyes: SILVER, cloak: [0.62, 0.64, 0.68] }, nameTaker: { model: 'forsakenVillager', scale: 1.02, hunch: 0.26, dead: true, eyes: SILVER, cloak: [0.2, 0.2, 0.24] },
   unrelieved: { model: 'kaelBronze', scale: 1.06, hunch: 0.1, dead: true, eyes: SILVER, cloak: [0.4, 0.42, 0.42] }, gateWarden: { model: 'firstRank', scale: 1.34, dead: true, eyes: SILVER, weapon: 'greatsword', cloak: [0.8, 0.82, 0.88] },
@@ -142,5 +147,5 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },
 };
 /** The figure Kael wears for each armour that is not part of his usual coat. */
-export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail', sealbearer_harness: 'kaelPlate', quarry_harness: 'kaelMail', front_rank_plate: 'kaelPlate', ninth_harness: 'kaelMail' };
+export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail', sealbearer_harness: 'kaelPlate', quarry_harness: 'kaelMail', front_rank_plate: 'kaelPlate', ninth_harness: 'kaelMail', last_harness: 'kaelPlate' };
 export const MODEL_FILES = [...new Set([...Object.values(LOOKS).map((l) => l.model), ...Object.values(ARMOUR_MODELS)])];

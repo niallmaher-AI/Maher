@@ -11,9 +11,10 @@ import { CHAPTER_SIX } from './chapterSix';
 import { CHAPTER_SEVEN } from './chapterSeven';
 import { CHAPTER_EIGHT } from './chapterEight';
 import { CHAPTER_NINE } from './chapterNine';
+import { CHAPTER_TEN } from './chapterTen';
 import type { Piece, Place, Scene, Score } from './types';
 
-export const SCORES: Score[] = [CHAPTER_ONE, CHAPTER_TWO, CHAPTER_THREE, CHAPTER_FOUR, CHAPTER_FIVE, CHAPTER_SIX, CHAPTER_SEVEN, CHAPTER_EIGHT, CHAPTER_NINE];
+export const SCORES: Score[] = [CHAPTER_ONE, CHAPTER_TWO, CHAPTER_THREE, CHAPTER_FOUR, CHAPTER_FIVE, CHAPTER_SIX, CHAPTER_SEVEN, CHAPTER_EIGHT, CHAPTER_NINE, CHAPTER_TEN];
 export const scoreFor = (chapter: number): Score => SCORES[chapter - 1] ?? SCORES[SCORES.length - 1];
 
 const own = <T>(map: Partial<Record<Place, T>>, place: Place): T => map[place] ?? map[place === 'peace' ? 'surface' : place] ?? Object.values(map)[0]!;
