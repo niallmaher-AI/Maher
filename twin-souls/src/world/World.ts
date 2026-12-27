@@ -3,10 +3,13 @@ import { Color3, TransformNode, type Scene } from '@babylonjs/core';
 import type { GameState } from '../game/GameState';
 import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
+import { buildCamp, type CampParts } from './Camp';
+import { BARN, CAMP_EDGE, campHeight, HEALER, INN, keepInCamp, KX, TOLL } from './CampShape';
 import { buildCity, type CityParts } from './City';
 import { CITY_EDGE, CITY_ROOFS, CX, cityHeight, keepInCity, LODGING_ROOF } from './CityShape';
 import { buildUnderCity, lamplightAt, type UnderCityParts } from './UnderCity';
 import { keepUnder, UNDER_EDGE, underHeight } from './UnderShape';
+import { readPitches } from '../story/CampDefence';
 import { readLamps, readToys } from '../story/UnderPuzzles';
 import { buildFinds } from './Finds';
 import { buildMountain, type MountainParts } from './Mountain';
@@ -25,6 +28,8 @@ import { climateOf } from '../data/climates';
 
 /** Mirror angles 0 to 3 are 0, 45, 90 and 135 degrees. These are the ones that carry the light to the seal. */
 export const MIRROR_START = [0, 0, 2];
+/** The four houses in the camp, for the rain. */
+const CAMP_ROOFS: Roof[] = [HEALER, BARN, INN, TOLL].map((h) => ({ ...h, w: 5, d: 5, turn: 0, top: 4 }));
 const BEAM_HEIGHT = HALL_Y + 1.62;
 
 export class World {
@@ -47,6 +52,7 @@ export class World {
   mountain: MountainParts | null = null;
   city: CityParts | null = null;
   older: UnderCityParts | null = null;
+  camp: CampParts | null = null;
 
   constructor(private readonly scene: Scene, camera: Camera, private readonly state: GameState) {
     this.materials = new Materials(scene);
@@ -54,8 +60,8 @@ export class World {
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;
-    this.collision.terrain = (x, z) => (x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
-    this.collision.limit = (x, y, z) => { if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
+    this.collision.terrain = (x, z) => (x > CAMP_EDGE ? campHeight(x, z) : x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
+    this.collision.limit = (x, y, z) => { if (x > CAMP_EDGE) return keepInCamp(x, z); if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
@@ -63,7 +69,7 @@ export class World {
   }
 
   /** What a building at this place belongs to, so that it is drawn only while that place is. */
-  landAt(x: number): TransformNode { return x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
+  landAt(x: number): TransformNode { return x > CAMP_EDGE && this.camp ? this.camp.root : x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
   private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? []), ...(this.city?.movables ?? []), ...(this.older?.movables ?? [])]; }
 
   private chapter = 1;
@@ -73,7 +79,8 @@ export class World {
     if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 3) this.city ??= buildCity(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 4) this.older ??= buildUnderCity(this.scene, this.materials, this.collision, this.atmosphere);
-    this.older?.root.setEnabled(chapter === 4);
+    if (chapter === 5) this.camp ??= buildCamp(this.scene, this.materials, this.collision, this.atmosphere);
+    this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
     const climate = climateOf(chapter);
     this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
   }
@@ -82,6 +89,7 @@ export class World {
   shelter(built: Roof[]): void {
     const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
     if (this.chapter === 3) { this.atmosphere.falling.setRoofs([...CITY_ROOFS, ...(this.state.has('home_roof') ? [LODGING_ROOF] : []), ...built], { minX: CX - half, minZ: 8 - half, size: GROUND_SIZE }, 0); return; }
+    if (this.chapter === 5) { this.atmosphere.falling.setRoofs([...CAMP_ROOFS, ...built], { minX: KX - half, minZ: 10 - half, size: GROUND_SIZE }, 0); return; }
     const old = mountain ? CAIRNHOLD_ROOFS : ALL_BUILDINGS.filter((h) => h.damage < 0.6).map((h): Roof => ({ x: h.x, z: h.z, w: h.width / 2 + 0.2, d: h.depth / 2 + 0.2, turn: h.faces * Math.PI / 180, top: (h.wall ?? 2.9) + 1.2 }));
     this.atmosphere.falling.setRoofs([...old, ...built], { minX: (mountain ? 1000 : 0) - half, minZ: (mountain ? 20 : 0) - half, size: GROUND_SIZE }, mountain ? 30 : 0);
   }
@@ -96,6 +104,10 @@ export class World {
       const { lamps, toys, gap } = this.older, lit = s.has('lamps_done') ? lamps.map(() => true) : readLamps(s.data.flags.u_lamps), at = readToys(s.data.flags.u_toys), ajar = s.has('door_ajar');
       lamps.forEach((l, i) => { l.flame.setEnabled(lit[i]); if (l.light) l.light.enabled = lit[i]; }); toys.forEach((t, i) => t.put(at[i]));
       gap.node.setEnabled(ajar); gap.light.enabled = ajar;
+    }
+    if (this.camp) {
+      const { households, pitches, torches } = this.camp, at = readPitches(s.data.flags.c_pitches), lit = s.has('c_wave3') && !s.has('chapter_five_complete');
+      households.forEach((h, i) => h.put(at[i])); pitches.forEach((b, i) => { b.enabled = at.includes(i); }); torches.node.setEnabled(lit); if (torches.light) torches.light.enabled = lit;
     }
     const awake = s.has('swords_stirred'), open = s.has('altar_open'), touched = String(s.data.flags.altar_order ?? '').split(',');
     const light = (glyph: Glyph, colour: Color3, on: number) => { (this.village.glyphs[glyph].material as PBRMaterial).emissiveColor = awake ? colour.scale(open || touched.includes(glyph) ? on : 0.35) : new Color3(0.07, 0.065, 0.06); };

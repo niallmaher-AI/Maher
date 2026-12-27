@@ -26,6 +26,8 @@ export interface Visit {
   people: Visitor[]; patrols: PatrolDef[];
 }
 
+/** From here on, people whom Kael knows are in the camp on the south road, and not in the places that they left. */
+const stayed: Condition = { notFlag: 'c_arrived' };
 const after: Condition = { flag: STIRRED }, before: Condition = { notFlag: STIRRED };
 /** The middle of Ostrey, and the height of the ward at Cairnhold. Plain numbers, so that this file needs nothing of the 3D world. */
 const CX = 2000, WARD = 54;
@@ -35,10 +37,10 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     name: 'Harrowmere', before: 'The burned village. There are people in it again.', after: 'The burned village, and six graves that would not lie still.',
     objective: 'You have come back to Harrowmere. The road by the chapel will take you on again', road: [15, 0, 49], arrive: { x: 12.6, y: 0, z: 45.4, yaw: Math.PI },
     people: [
-      { id: 'maren', name: 'Maren', look: 'maren', talk: 'visit_maren', at: [-0.4, 0, 6.4, 2.9] }, { id: 'tam', name: 'Tam', look: 'tam', talk: 'visit_tam', at: [-3.4, 0, 5.4, 2.4] },
-      { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_hesper', at: [-56, 0.02, 45.6, 2.4], if: [before] }, { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_hesper', at: [1.9, 0, 6.6, 3.4], if: [after] },
-      { id: 'brannoc', name: 'Brannoc', look: 'brannoc', talk: 'visit_brannoc', at: [20.4, 0, 49.6, -2.4], if: [{ flag: 'brannoc_helped' }] },
-      { id: 'wren', name: 'Wren', look: 'wren', talk: 'visit_wren', at: [4.4, 0, 3.4, -2.2], if: [{ flag: 'wren_freed' }] }, { id: 'corin', name: 'Corin', look: 'corinSaved', talk: 'visit_corin', at: [5.6, 0, 2.2, -1.9], if: [{ flag: 'corin_saved' }] },
+      { id: 'maren', name: 'Maren', look: 'maren', talk: 'visit_maren', at: [-0.4, 0, 6.4, 2.9], if: [stayed] }, { id: 'tam', name: 'Tam', look: 'tam', talk: 'visit_tam', at: [-3.4, 0, 5.4, 2.4], if: [stayed] },
+      { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_hesper', at: [-56, 0.02, 45.6, 2.4], if: [before] }, { id: 'hesper', name: 'Hesper', look: 'hesper', talk: 'visit_hesper', at: [1.9, 0, 6.6, 3.4], if: [after, stayed] },
+      { id: 'brannoc', name: 'Brannoc', look: 'brannoc', talk: 'visit_brannoc', at: [20.4, 0, 49.6, -2.4], if: [{ flag: 'brannoc_helped' }, stayed] },
+      { id: 'wren', name: 'Wren', look: 'wren', talk: 'visit_wren', at: [4.4, 0, 3.4, -2.2], if: [{ flag: 'wren_freed' }, stayed] }, { id: 'corin', name: 'Corin', look: 'corinSaved', talk: 'visit_corin', at: [5.6, 0, 2.2, -1.9], if: [{ flag: 'corin_saved' }, stayed] },
     ],
     patrols: [{ id: 'v_graves', level: 'surface', y: 0, members: ['risen_neighbour', 'risen_neighbour'], route: [[-0.6, -32], [0.6, -50]], speed: 0.7, bark: '"Is that you? Is it morning? Where has everybody got to?"', loot: [['potion', 1]] }],
   },
@@ -52,11 +54,11 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
     name: 'Ostrey', before: 'The King\'s city. Thirty-odd people are awake in it, and cross.', after: 'The King\'s city, with the dead of its own churchyards in the streets.',
     objective: 'You have come back to Ostrey. The stair behind the throne will take you down again', road: [CX - 2.8, 0, 103.4], arrive: { x: CX, y: 0, z: 92, yaw: Math.PI },
     people: [
-      { id: 'baker', name: 'The baker', look: 'baker', talk: 'visit_baker', at: [CX + 9, 0, 21.4, -1.7] },
-      { id: 'boy', name: 'The boy', look: 'boy', talk: 'visit_boy', at: [CX + 7.6, 0, 19.6, -1.2], if: [{ flag: 'boy_home' }] },
-      { id: 'townswoman', name: 'A woman with a cart', look: 'townswoman', talk: 'visit_townswoman', at: [CX - 2.4, 0, 14, 0.9], if: [{ flag: 'ch3_bell', is: 'rung' }] },
-      { id: 'kerrow', name: 'Sergeant Kerrow', look: 'kerrow', talk: 'visit_kerrow', at: [CX + 1, 0, -84, 0], if: [{ flag: 'm_choice', is: 'refuse' }] },
-      { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'visit_thrale', at: [CX + 1, 0, -84, 0], if: [{ flag: 'm_choice', is: 'accept' }] },
+      { id: 'baker', name: 'The baker', look: 'baker', talk: 'visit_baker', at: [CX + 9, 0, 21.4, -1.7], if: [stayed] }, { id: 'baker', name: 'The baker', look: 'baker', talk: 'visit_baker_alone', at: [CX + 9, 0, 21.4, -1.7], if: [{ flag: 'c_arrived' }, { flag: 'ch3_bell', is: 'rung' }] },
+      { id: 'boy', name: 'The boy', look: 'boy', talk: 'visit_boy', at: [CX + 7.6, 0, 19.6, -1.2], if: [{ flag: 'boy_home' }, stayed] },
+      { id: 'townswoman', name: 'A woman with a cart', look: 'townswoman', talk: 'visit_townswoman', at: [CX - 2.4, 0, 14, 0.9], if: [{ flag: 'ch3_bell', is: 'rung' }, stayed] },
+      { id: 'kerrow', name: 'Sergeant Kerrow', look: 'kerrow', talk: 'visit_kerrow', at: [CX + 1, 0, -84, 0], if: [{ flag: 'm_choice', is: 'refuse' }, { notFlag: 'c_wave2' }] },
+      { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'visit_thrale', at: [CX + 1, 0, -84, 0], if: [{ flag: 'm_choice', is: 'accept' }, { notFlag: 'c_wave2' }] },
     ],
     patrols: [{ id: 'v_market', level: 'surface', y: 0, members: ['half_woken', 'tally_guard', 'half_woken'], route: [[CX - 1.2, -34], [CX + 1, -60]], speed: 0.7, bark: '"Everybody up. Everybody up. He is asking for us."', loot: [['potion', 1]] }],
   },
@@ -144,6 +146,10 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
     a: { who: 'The baker', text: 'Eleven days! I lay down for an hour, and I have lost eleven days, and a batch of forty. I have got them all walking. Round and round. Anybody who sits down gets a bucket.', choices: [{ text: '"Is there any bread?"', if: [{ notFlag: 'baker_bread' }], to: 'bread', do: [{ set: 'baker_bread' }, { give: 'ration', count: 3 }] }, { text: '"Keep them walking."' }] },
     bread: { who: 'The baker', text: 'Is there any bread, he says. Is there any bread. Here. It is the first out of the oven, and it is a disgrace, and I have never been so happy in my life.' },
     after: { who: 'The baker', text: 'They\'ve come up out of the churchyard. My own mother has been to the shop door. She wanted to know why the oven wasn\'t lit. I have lit the oven. I didn\'t know what else to do.' } } },
+  visit_baker_alone: { start: [{ if: [{ flag: 'chapter_five_complete' }], node: 'end' }, { node: 'a' }], nodes: {
+    a: { who: 'The baker', text: 'They went. I told them to go. I have got forty of them out there, walking round the square, and not one of them has touched me. I think that it is the smell. They stop at the door, and breathe in, and go round again.', to: 'b' },
+    b: { who: 'The baker', text: 'Is there a place by the fire for me, down there? Is there really? Well. Tell them to sit in it. No, do not. Tell them that I said to leave it.', do: [{ set: 'baker_heard' }] },
+    end: { who: 'The baker', text: 'Somebody has eaten the loaf? Which one, the little one? Ha! Then it was not so stale as all that.' } } },
   visit_boy: { start: [{ if: [after], node: 'after' }, { node: 'a' }], nodes: {
     a: { who: 'The boy', text: 'Three hundred and eleven! I reported to the baker, and he said "At ease," and gave me a bun. I\'m on duty now. I\'m guarding the bun.' },
     after: { who: 'The boy', text: 'It tried it on again. It did my mum. But my mum\'s over there, by the cart, and I could see her. So I said "No, thank you."' } } },

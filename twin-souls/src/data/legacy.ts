@@ -19,6 +19,8 @@ export const HOPES: Hope[] = [
   { id: 'truth', chapter: 4, about: 'The swords were told who they had been', if: [{ flag: 'u_choice', is: 'told' }], missed: 'In the children\'s house, the swords could have been told who they were. He can only be answered by somebody who knows what he is to them.' },
   { id: 'nan', chapter: 4, about: 'Nan had her answer', if: [{ flag: 'nan_settled' }], missed: 'Nan asked whether the children were coming home, and nobody told her.' },
   { id: 'guard', chapter: 4, about: 'The King\'s guard yielded, and were let go', if: [{ flag: 'guard_fate', is: 'relieved' }], missed: 'The King\'s guard yielded in a fair fight, and could have been let go. It was the first proof that he can be made to open his hand.' },
+  { id: 'camp', chapter: 5, about: 'The dead were let in among the living', if: [{ flag: 'camp_dead', is: 'in' }], missed: 'On the south road, the dead asked to stand inside the wall with the living, and could have been let in.' },
+  { id: 'marshal', chapter: 5, about: 'The King\'s Marshal was allowed to live', if: [{ flag: 'marshal_fate', is: 'spared' }], missed: 'The King\'s Marshal yielded, and could have been made to live with what he had come to do.' },
 ];
 
 export type Sword = 'solara' | 'umbra';
@@ -30,4 +32,8 @@ export const LEANINGS: Leaning[] = [
   { to: 'solara', chapter: 4, about: 'You kept the truth from them, as Solara had asked', if: [{ flag: 'u_choice', is: 'kept' }] },
   { to: 'solara', chapter: 4, about: 'You let the King\'s guard go', if: [{ flag: 'guard_fate', is: 'relieved' }] },
   { to: 'umbra', chapter: 4, about: 'You did what the King\'s guard had coming to them', if: [{ flag: 'guard_fate', is: 'slain' }] },
+  { to: 'solara', chapter: 5, about: 'You opened the wall to the dead', if: [{ flag: 'camp_dead', is: 'in' }] },
+  { to: 'umbra', chapter: 5, about: 'You would not let anything in that might turn', if: [{ flag: 'camp_dead', is: 'out' }] },
+  { to: 'solara', chapter: 5, about: 'You let the Marshal live', if: [{ flag: 'marshal_fate', is: 'spared' }] },
+  { to: 'umbra', chapter: 5, about: 'You finished the Marshal', if: [{ flag: 'marshal_fate', is: 'slain' }] },
 ];

@@ -54,6 +54,18 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
     if (accent === 'umbra' && look.nightiron) part(parent, (b) => { for (const s of [-1, 1]) { b.beam('black', [0, 0, 0.045], [0, s * 0.10, 0.06], 0.03, {}, 0.034); b.beam('black', [0, s * 0.09, 0.055], [0, s * 0.155, 0.14], 0.012, {}, 0.026); } b.ball('black', 0, 0, 0.05, 0.05, 0.07, 0.05); });
     // Two pairs of wings in black silver, spread over the plain guard.
     if (accent === 'umbra' && look.mothguard) part(parent, (b) => { for (const s of [-1, 1]) { b.beam('metal', [0, s * 0.02, 0.05], [0, s * 0.15, 0.15], 0.012, { tint: 0.3 }, 0.075); b.beam('metal', [0, s * 0.02, 0.05], [0, s * 0.12, 0.01], 0.012, { tint: 0.42 }, 0.055); b.ball('metal', 0, s * 0.10, 0.09, 0.022, 0.03, 0.03, { tint: 1.5 }); } b.ball('metal', 0, 0, 0.05, 0.045, 0.04, 0.09, { tint: 0.35 }); });
+    // Two stems of iron bramble, wound round the plain guard, with thorns that point every way.
+    if (accent === 'umbra' && look.thornguard) part(parent, (b) => {
+      for (const s of [-1, 1]) for (const wind of [0, Math.PI]) {
+        const at = (i: number): [number, number, number] => [Math.cos(i * 1.1 + wind) * 0.018, s * (0.012 + i * 0.022), 0.045 + Math.sin(i * 1.1 + wind) * 0.018 + i * i * 0.0011];
+        for (let i = 0; i < 7; i++) { const p = at(i), q = at(i + 1); b.beam('black', p, q, 0.013, {}, 0.013); if (i % 2 === (wind ? 1 : 0)) b.beam('metal', p, [p[0] * 2.6, p[1] + s * 0.012, p[2] + 0.035], 0.003, { tint: 0.45 }, 0.011); }
+      }
+    });
+    // A lamp in a cage of gold bars.
+    if (accent === 'solara' && look.beacon) {
+      const z = -0.02 - 0.13 * Math.sqrt(big), lamp = CreateSphere('beacon', { diameter: 0.044, segments: 12 }, scene); lamp.parent = parent; lamp.position.z = z; lamp.material = dawnglass(scene); lamp.isPickable = false;
+      part(parent, (b) => { for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3, c = Math.cos(t) * 0.031, d = Math.sin(t) * 0.031; b.beam('gold', [c, d, z - 0.034], [c, d, z + 0.034], 0.007, { tint: 1.3 }); } for (const e of [-0.036, 0.036]) b.ball('gold', 0, 0, z + e, 0.07, 0.07, 0.014, { tint: 1.2 }); b.ball('gold', 0, 0, z - 0.05, 0.02, 0.02, 0.022, { tint: 1.4 }); });
+    }
     // A yellow stone with eight short rays round it.
     if (accent === 'solara' && look.noonstone) {
       const z = -0.012 - 0.13 * Math.sqrt(big), stone = CreateSphere('noonstone', { diameter: 0.05, segments: 12 }, scene); stone.parent = parent; stone.position.z = z; stone.material = dawnglass(scene); stone.isPickable = false;
@@ -78,6 +90,9 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
   else if (look.weapon === 'greatsword') sword(hand('R'), 1.35, 0.13);
   else if (look.weapon === 'hammer') part(hand('R'), (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.44], 0.028, { tint: 3 }, 0.036); b.box('metal', 0, -0.10, 0.42, 0.065, 0.19, 0.065, { tint: 0.6, rough: 0.003 }); b.box('metal', 0, -0.012, 0.415, 0.05, 0.024, 0.085, { tint: 0.35 }); });
+  if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateSphere('torch-fire', { diameterX: 0.11, diameterY: 0.11, diameterZ: 0.24, segments: 10 }, scene); fire.parent = t; fire.position.z = 0.56; fire.material = dawnglass(scene); fire.isPickable = false; }
+  // Three overlapping plates on each shoulder, and a strap across to hold them.
+  if (look.plates) part(at(j.chest, 0, 0, 0), (b) => { for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) b.ball('metal', s * (0.165 + i * 0.022), 0.295 - i * 0.045, -0.005, 0.135 + i * 0.012, 0.075, 0.18 + i * 0.012, { tint: 0.75 - i * 0.12 }); b.ball('gold', s * 0.15, 0.335, 0.03, 0.022, 0.016, 0.022, { tint: 0.9 }); } });
   // Worn over the glove, on the finger next to the smallest.
   if (look.ring) part(at(j.gripAL, 0, 0, 0), (b) => b.cylinder('gold', 0, -0.022, -0.012, 0.027, 0.01, { sides: 12, tint: 1.4 }));
   if (look.shield) {

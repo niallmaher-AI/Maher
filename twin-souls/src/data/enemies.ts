@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal';
 
 export interface EnemyDef {
   id: string;
@@ -177,6 +177,37 @@ const list: EnemyDef[] = [
       { name: 'Where is everybody?', power: 36, weight: 3, telegraph: 'catches hold of your coat with both hands' },
       { name: 'Get up, get up', power: 57, heavy: true, weight: 2, telegraph: 'lifts its hands, as if to shake somebody awake' },
     ] },
+
+  // --- Chapter Five -------------------------------------------------------
+  { id: 'risen_walker', name: 'One of the Walkers', appearance: 'counted', health: 132, armour: 1, weakness: 'light', xp: 70, gold: 3,
+    lore: 'Forty miles in good shoes. It would like to know whether this is the place.',
+    moves: [
+      { name: 'Mind, please', power: 40, weight: 3, telegraph: 'puts a shoulder down, as one does in a crowd' },
+      { name: 'Are we there?', power: 24, blows: 2, weight: 1, telegraph: 'reaches for you with one hand, and then the other. Block twice' },
+      { name: 'Straight through', power: 66, heavy: true, weight: 2, telegraph: 'leans forward, and begins to walk as if you were a door' },
+    ] },
+  { id: 'risen_levy', name: 'Soldier of a Lost War', appearance: 'risenLevy', health: 158, armour: 3, weakness: 'light', xp: 92, gold: 9,
+    lore: 'Nobody remembers what the war was about. He has asked.',
+    moves: [
+      { name: 'Point, and edge', power: 27, blows: 2, weight: 3, telegraph: 'drops the point, and turns his wrist. Block twice' },
+      { name: 'Wait for the word', power: 45, uneven: 0.6, weight: 2, telegraph: 'holds quite still, listening for an order. Wait for it' },
+      { name: 'Over the wall', power: 70, heavy: true, weight: 2, telegraph: 'takes his sword in both hands, and looks at something behind you' },
+    ] },
+  { id: 'marshals_man', name: 'Marshal\'s Man', appearance: 'marshalsMan', health: 146, armour: 4, weakness: 'shadow', xp: 88, gold: 18,
+    lore: 'He was told that it was a matter of counting. He is good at counting.',
+    moves: [
+      { name: 'By the drill', power: 42, weight: 3, telegraph: 'steps in behind his shield' },
+      { name: 'Shield, and sword', power: 25, blows: 2, weight: 2, telegraph: 'knocks at you with the rim first. Block twice' },
+      { name: 'Put him down', power: 68, heavy: true, weight: 2, telegraph: 'looks across at his friend, and lifts his arm' },
+    ] },
+  { id: 'marshal', name: 'Everard Coyle, the King\'s Marshal', appearance: 'marshal', health: 450, armour: 5, weakness: 'shadow', xp: 420, gold: 0,
+    lore: 'He is alive. He has a house, and a pear tree, and goes to bed at nine. He has done the sum many times.',
+    moves: [
+      { name: 'As it is written', power: 45, telegraph: 'comes on in a straight line, without hurrying' },
+      { name: 'First, second, third', power: 27, blows: 3, telegraph: 'says the numbers under his breath. Block three times' },
+      { name: 'Fire the row', power: 77, heavy: true, telegraph: 'takes the torch in his left hand, and turns towards the tents' },
+      { name: 'With regret', power: 51, uneven: 0.6, telegraph: 'lowers his sword, as though he had thought better of it. Wait for it' },
+    ], pattern: [0, 1, 2, 3, 0, 2] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

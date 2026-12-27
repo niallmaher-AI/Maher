@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two to Four. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Five. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -24,6 +24,8 @@ export const BOSS = {
   company: { through: 0.84, power: 1.27 },
   /** Swords that know who they are strike this much harder. But once, when the three have this share of their health left, they are called for a round. */
   known: 1.13, calledAt: 0.5,
+  /** The camp, from 0 to 100, and what changes in him if Kael has brought somebody: what a round adds, what each pair of hands takes off that, what the Marshal's torch adds, and what beating at the flames takes away. */
+  fire: { start: 26, round: 11, hands: 2, torch: 24, beaten: 60, scorchAt: 60, scorch: 18, ablaze: 42, ablazePower: 1.3, through: 0.84, power: 1.2 },
 };
 
 /**
@@ -132,6 +134,45 @@ export function guardRule(told = false): EncounterRule {
       c.enemies.forEach((_, i) => { c.power[i] = BOSS.gap ** fallen * (c.ally ? BOSS.company.power : 1); });
       if (fallen > down && up.length) { down = fallen; c.say(up.length > 1 ? 'The two who are left step together, and close the gap.' : 'The last of them looks to the left, and to the right, and lifts the sword in both hands.'); }
       if (told && !called && up.reduce((n, e) => n + e.health, 0) < c.enemies.reduce((n, e) => n + e.maxHealth, 0) * BOSS.calledAt) { called = c.round + 1; c.say('From beyond the hall somebody calls two names, the way that one calls children in to supper. Both swords turn in your hands.'); }
+    },
+  };
+}
+
+/** A NIGHT AT THE WALL. Whoever has had to climb over Kael's barricades is tired before the fight begins. */
+export function waveRule(tired: number): EncounterRule {
+  return {
+    begin: (c) => { if (tired) for (const e of c.enemies) e.health = Math.max(1, Math.round(e.health * (1 - tired))); },
+    status: (c) => c.advice() || (tired && c.round === 1 ? 'They have come over your barricades, and it has cost them.' : ''),
+  };
+}
+
+/**
+ * THE KING'S MARSHAL. He has not come to fight Kael. He has come to burn the camp, and the fire is the second thing to beat.
+ * It grows by itself, and leaps up whenever he gets his torch to the tents, unless a sword's power has broken that move. Kael
+ * can spend a turn beating it out. `hands` is how many have come to help: whoever slept, and whoever was let in.
+ */
+export function marshalRule(hands = 0): EncounterRule {
+  const F = BOSS.fire, meter = { label: 'The camp burning', value: F.start, max: 100 }; let torch = false, spoiled: 'broken' | 'weakened' | null = null, warned = false;
+  const set = (c: CombatManager, value: number) => { meter.value = Math.max(0, Math.min(meter.max, Math.round(value))); c.push({ t: 'meter', value: meter.value }); };
+  const look = (c: CombatManager) => { torch = !!c.enemies[0].intent.heavy; spoiled = null; };
+  return {
+    meter,
+    begin: (c) => { look(c); if (c.ally) c.power[0] = F.power; },
+    status: (c) => c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'He is going for the tents. Break it with a sword\'s power, or the fire will leap up.' : meter.value >= 100 ? 'The whole row is alight. Beat it out!' : meter.value >= F.scorchAt ? 'The fire is close enough to burn you. Beat it out.' : 'Watch the fire as well as the man.',
+    actions: () => [{ id: 'beat', label: 'Beat out the flames', hint: 'Spend this turn on the fire, and not on him. It dies down a good deal.', cost: 0, group: 'speak', needsTarget: false, blocked: meter.value <= 0 ? 'Nothing is burning' : undefined }],
+    perform: (c, action) => {
+      if (action !== 'beat') return false;
+      c.push({ t: 'player', anim: 'speak' }); set(c, meter.value - F.beaten); c.say(hands > 1 ? 'You beat at it with your cloak. On both sides of you people are doing the same.' : 'You beat at it with your cloak until your eyes stream.'); return true;
+    },
+    modifyDamage: (c, _t, damage) => (c.ally ? damage * F.through : damage),
+    afterAbility: (c) => { const { interrupted } = c.enemies[0]; if (interrupted === 'broken' || interrupted === 'weakened') spoiled = interrupted; },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return;
+      if (torch && spoiled !== 'broken') c.say('The torch goes in under the canvas, and the next tent takes it up.');
+      set(c, meter.value + Math.max(3, F.round - F.hands * hands) + (torch && spoiled !== 'broken' ? F.torch * (spoiled ? 0.5 : 1) : 0)); look(c);
+      const { stats } = c.player, burn = meter.value >= 100 ? F.ablaze : meter.value >= F.scorchAt ? F.scorch : 0;
+      c.power[0] = (c.ally ? F.power : 1) * (meter.value >= 100 ? F.ablazePower : 1);
+      if (burn) { stats.damage(burn); c.push({ t: 'playerHurt', amount: burn, health: stats.health, result: 'hit', grade: 'ordinary' }); if (!warned) { warned = true; c.say('The heat comes across the grass like something with hands.'); } }
     },
   };
 }

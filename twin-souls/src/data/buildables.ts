@@ -5,7 +5,7 @@
  * stands on the edge between two cells (a wall), which is why pieces always meet neatly. On uneven land, the height a piece
  * starts from is rounded to steps of half a metre (GROUND_STEP), so that neighbours still line up.
  */
-export type PieceId = 'floor' | 'wall' | 'stone_wall' | 'doorway' | 'window' | 'stairs' | 'roof' | 'fence' | 'campfire' | 'bridge' | 'ramp' | 'ladder';
+export type PieceId = 'floor' | 'wall' | 'stone_wall' | 'doorway' | 'window' | 'stairs' | 'roof' | 'fence' | 'campfire' | 'bridge' | 'ramp' | 'ladder' | 'barricade';
 export type MaterialId = 'timber' | 'stone';
 
 export const CELL = 2, LEVEL_HEIGHT = 2.5, MAX_LEVEL = 3, MAX_PIECES = 400;
@@ -61,6 +61,8 @@ export const BUILDABLES: PieceDef[] = [
     solids: Array.from({ length: 4 }, (_, i) => ({ x: 0, y: i * 0.25 - 0.2, z: -0.75 + i * 0.5, sx: 1.9, sy: 0.25, sz: 0.5 })) },
   // A ladder stands just in front of its edge, so that it can lean on a wall or a rock face.
   { id: 'ladder', name: 'Ladder', cost: { timber: 2 }, fits: 'edge', middle: { y: 1.25, z: -0.2 }, solids: [{ x: 0, y: 0, z: -0.2, sx: 0.8, sy: LEVEL_HEIGHT, sz: 0.12 }] },
+  // Stakes on a trestle, sharp towards whoever is coming. Chest high, so that those behind it can see. Made for the camp in Chapter Five.
+  { id: 'barricade', name: 'Barricade', cost: { timber: 2 }, fits: 'edge', middle: { y: 0.6, z: 0 }, solids: [{ x: 0, y: 0, z: 0, sx: CELL, sy: 1.15, sz: 0.5 }] },
 ];
 export const PIECES = Object.fromEntries(BUILDABLES.map((p) => [p.id, p])) as Record<PieceId, PieceDef>;
 
@@ -68,6 +70,7 @@ export const PIECES = Object.fromEntries(BUILDABLES.map((p) => [p.id, p])) as Re
 export const PAGES: { name: string; pieces: PieceId[] }[] = [
   { name: 'Houses', pieces: ['floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'] },
   { name: 'Ways across and up', pieces: ['bridge', 'ramp', 'ladder', 'stairs', 'floor', 'fence'] },
+  { name: 'Defences', pieces: ['barricade', 'wall', 'stone_wall', 'doorway', 'window', 'fence', 'campfire', 'ladder'] },
 ];
 
 /** What each source gives. */

@@ -59,6 +59,7 @@ export class CombatManager {
       const health = Math.round(def.health * DIFFICULTY[difficulty()].enemyHealth);
       return { def, health, maxHealth: health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
     });
+    rule.begin?.(this);
   }
 
   alive(index: number): boolean { return !!this.enemies[index] && this.enemies[index].health > 0; }

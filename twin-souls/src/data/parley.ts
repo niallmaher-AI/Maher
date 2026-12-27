@@ -7,6 +7,7 @@
  */
 import type { Conversation } from './dialogue';
 import { CITY_PARLEY } from './cityTalk';
+import { CAMP_AT_REST, CAMP_PARLEY } from './campTalk';
 import { UNDER_AT_REST, UNDER_PARLEY } from './underTalk';
 import { VISIT_AT_REST, VISIT_PARLEY } from './visits';
 
@@ -16,6 +17,7 @@ export const PARLEY: Record<string, Conversation> = {
   ...CITY_PARLEY,
   ...UNDER_PARLEY,
   ...VISIT_PARLEY,
+  ...CAMP_PARLEY,
   parley_kings_patrol: {
     start: [{ node: 'a' }],
     nodes: {
@@ -107,4 +109,4 @@ export const PARLEY: Record<string, Conversation> = {
   },
 };
 /** With this flag set, the dead of that patrol lie down where they are. Otherwise a patrol that has been talked round walks away. */
-export const AT_REST: Record<string, string> = { field_forsaken: 'field_mercy', lone_soldier: 'soldier_mercy', road_soldiers: 'road_mercy', c_lantern: 'lantern_mercy', c_square: 'square_mercy', ...UNDER_AT_REST, ...VISIT_AT_REST };
+export const AT_REST: Record<string, string> = { field_forsaken: 'field_mercy', lone_soldier: 'soldier_mercy', road_soldiers: 'road_mercy', c_lantern: 'lantern_mercy', c_square: 'square_mercy', ...UNDER_AT_REST, ...VISIT_AT_REST, ...CAMP_AT_REST };

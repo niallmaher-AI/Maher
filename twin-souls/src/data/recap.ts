@@ -49,4 +49,17 @@ export const RECAP: RecapLine[] = [
   { chapter: 4, flag: 'guard_fate', is: 'relieved', text: 'The King\'s guard yielded in a fair fight. He let them go, and the voice below had to let go of them too.' },
   { chapter: 4, flag: 'guard_fate', is: 'slain', text: 'The King\'s guard yielded in a fair fight, and he finished it with the sword.' },
   { chapter: 4, flag: 'chapter_four_complete', text: 'He found the King alive, kneeling at the great door and listening to a voice that sounded like his dead daughter. The door opened by the width of a hand. The King slipped away, and every grave in the kingdom stirred.' },
+
+  { chapter: 5, flag: 'c_arrived', text: 'Kael came to the camp on the south road, where the King had sent everybody. The dead were walking to Ostrey, and the camp was in their way.' },
+  { chapter: 5, flag: 'c_wave1', text: 'He built across the gaps in the old sheep wall, and held it through the first night.' },
+  { chapter: 5, flag: 'wren_told', is: 'truth', text: 'Wren asked him how her father died, and he told her.' },
+  { chapter: 5, flag: 'wren_told', is: 'lie', text: 'Wren asked him how her father died, and he told her that it had been quick.' },
+  { chapter: 5, flag: 'camp_settled', text: 'He found five households the right place to sleep.' },
+  { chapter: 5, flag: 'c_wave2', text: 'He held the wall through the second night.' },
+  { chapter: 5, flag: 'camp_dead', is: 'in', text: 'The army of the dead asked to be let in, to help. He opened the gaps, and they stood in them.' },
+  { chapter: 5, flag: 'camp_dead', is: 'out', text: 'The army of the dead asked to be let in, to help. He sent them out to hold the field, and many of them were lost there.' },
+  { chapter: 5, flag: 'c_wave3', text: 'He held the wall through the third night, and in the morning the dead lay down.' },
+  { chapter: 5, flag: 'marshal_fate', is: 'spared', text: 'The King\'s Marshal came to burn the camp, and was beaten. Kael gave him a bucket.' },
+  { chapter: 5, flag: 'marshal_fate', is: 'slain', text: 'The King\'s Marshal came to burn the camp, and Kael killed him.' },
+  { chapter: 5, flag: 'chapter_five_complete', text: 'The Marshal\'s orders were older than the burning of Harrowmere. All of it had been planned. The fair copy is with the Archivist, on Greywater, where the red wax is kept.' },
 ];

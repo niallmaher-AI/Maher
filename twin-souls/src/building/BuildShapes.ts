@@ -42,6 +42,12 @@ export function drawPiece(b: MeshBatch, kind: PieceId, upstairs: boolean): void 
       for (const y of [0.38, 0.82]) b.box('wood', 0, y, 0, 2, 0.1, 0.05, { tint: 0.95, rough: 0.012 });
       for (const x of [-0.6, 0, 0.6]) b.box('planks', x, 0.08, 0.05, 0.13, 0.98, 0.04, { tint: FRESH, rough: 0.012 });
       break;
+    case 'barricade':
+      // Crossed stakes at both ends and in the middle, a rail through the crossings, and a row of points between them.
+      for (const x of [-0.82, 0, 0.82]) for (const s of [-1, 1]) b.beam('wood', [x + s * 0.03, 0, s * 0.42], [x + s * 0.03, 1.12, -s * 0.34], 0.1, { tint: 0.9 }, 0.09);
+      b.beam('wood', [-1, 0.62, 0], [1, 0.62, 0], 0.13, { tint: 0.8 }); b.beam('wood', [-1, 0.2, 0.32], [1, 0.2, 0.32], 0.09, { tint: 0.8 });
+      for (let i = 0; i < 5; i++) { const x = -0.62 + i * 0.31, tip = i % 2 ? 1.1 : 0.96; for (const s of [-1, 1]) { b.beam('wood', [x, 0.3, -s * 0.22], [x, tip - 0.12, s * 0.4], 0.075, { tint: 1.05 }); b.beam('wood', [x, tip - 0.13, s * 0.395], [x, tip, s * 0.46], 0.012, { tint: 1.7 }, 0.07); } }
+      break;
     case 'campfire':
       for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; b.rock('rock', Math.cos(a) * 0.45, 0.07, Math.sin(a) * 0.45, 0.24, 0.2, 0.2, { ry: a, tint: 0.85 }); }
       for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; b.beam('charred', [Math.cos(a) * 0.36, 0.06, Math.sin(a) * 0.36], [0, 0.34, 0], 0.09, { tint: 2 }); }

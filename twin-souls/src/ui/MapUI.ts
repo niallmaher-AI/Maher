@@ -4,7 +4,9 @@ import { PIECES } from '../data/buildables';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { CITY_PLACES } from '../data/city';
+import { CAMP_PLACES } from '../data/camp';
 import { UNDER_PLACES } from '../data/under';
+import { BARN, CAMP, HEALER, INN, KX, PITCHES, STONE, TOLL, WALL_PARTS, WALL_Z } from '../world/CampShape';
 import { OPEN, THE_DOOR, UX } from '../world/UnderShape';
 import { ALMSHOUSE, BARGE, CANAL, CISTERN, CITY, COURT, CX, LODGING, rowBase, ROWS, SQUARE, STATUES, THRONE, THRONE_HALL, TOWER, type Rect } from '../world/CityShape';
 import { GATE, halfWidth, LEDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
@@ -13,11 +15,11 @@ import { HALL, HALL_X, regionAt, VAULT } from '../world/VaultShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
-type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city' | 'older';
+type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city' | 'older' | 'camp';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
   surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
-  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' }, older: { scale: 4.15, x: UX, z: 97, name: 'The Older City' },
+  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' }, older: { scale: 4.15, x: UX, z: 97, name: 'The Older City' }, camp: { scale: 7.2, x: KX, z: 9, name: 'The Long Camp' },
 };
 const SHEET_OF = { above: 'mountain', vault: 'vault', hall: 'hall' } as const;
 /** The older city as rooms, like the vault. */
@@ -44,7 +46,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 4 ? 'older' : this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 5 ? 'camp' : this.game.chapter === 4 ? 'older' : this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -58,10 +60,10 @@ export class MapUI {
     const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
   }
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'older' ? UNDER_PLACES : level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'camp' ? CAMP_PLACES : level === 'older' ? UNDER_PLACES : level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
-    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', mountain = this.level === 'mountain' || city, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', camp = this.level === 'camp', mountain = this.level === 'mountain' || city || camp, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
     this.title.textContent = name;
     this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && !deep && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
     const X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
@@ -71,7 +73,7 @@ export class MapUI {
     for (const k of data.explored) { const [l, i, j] = k.split(':'); if (l === this.level) c.rect(X(+i * CELL) - 0.5, Y((+j + 1) * CELL) - 0.5, CELL * scale + 1, CELL * scale + 1); }
     c.clip(); c.fillStyle = '#dccba3'; c.fillRect(0, 0, W, H);
     c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
-    if (city) this.drawCity(c, X, Y, scale); else if (mountain) this.drawPass(c, X, Y, scale);
+    if (camp) this.drawCamp(c, X, Y, scale); else if (city) this.drawCity(c, X, Y, scale); else if (mountain) this.drawPass(c, X, Y, scale);
     else if (deep) for (const r of [...deep].sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)) { c.fillStyle = '#9a8fa8'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); }
     else if (!under) {
       c.lineCap = 'round';
@@ -110,6 +112,14 @@ export class MapUI {
     box({ minX: LODGING.x - LODGING.width / 2, maxX: LODGING.x + LODGING.width / 2, minZ: LODGING.z - LODGING.depth / 2, maxZ: LODGING.z + LODGING.depth / 2 }, '#a5622f');
     for (const r of [TOWER, ALMSHOUSE, THRONE_HALL]) box(r, '#7d6a4d');
     c.fillStyle = '#5b5044'; for (const s of [...STATUES, THRONE]) { c.beginPath(); c.arc(X(s.x), Y(s.z), 5, 0, 7); c.fill(); }
+  }
+  /** The camp: the road, the old wall with its three gaps, the houses, and the five pitches. */
+  private drawCamp(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (z: number) => number, scale: number): void {
+    const box = (x0: number, x1: number, z0: number, z1: number, fill: string) => { c.fillStyle = fill; c.fillRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); c.strokeRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); };
+    c.fillStyle = '#b79c6c'; c.fillRect(X(KX - 2.4), Y(CAMP.maxZ + 8), 4.8 * scale, (CAMP.maxZ - CAMP.minZ + 16) * scale);
+    for (const [a, b] of WALL_PARTS) box(a, b, WALL_Z - 0.4, WALL_Z + 0.4, '#6f6656');
+    box(STONE.minX, STONE.maxX, STONE.minZ, STONE.maxZ, '#8a8172'); for (const h of [HEALER, BARN, INN, TOLL]) box(h.x - 4, h.x + 4, h.z - 4, h.z + 4, '#8d7650'); for (const p of PITCHES) box(p.x - 1.3, p.x + 1.3, p.z - 1.5, p.z + 1.5, '#cdb98d');
+    this.drawBuilt(c, X, Y, scale);
   }
   /** The pass, from the same functions that shape the ground. */
   private drawPass(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (z: number) => number, scale: number): void {

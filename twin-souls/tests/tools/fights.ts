@@ -8,10 +8,11 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { captainRule, firstRankRule, guardRule, heraldRule, thraleRule, wardensRule } from '../../src/combat/BossRules';
+import { captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
+import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
 import { UNDER_PATROLS } from '../../src/data/under';
 import { VISITS } from '../../src/data/visits';
@@ -44,6 +45,8 @@ export const KAELS = {
   cityEnd: { level: 9, might: 10, vigour: 9, spirit: 5, guard: 2, gear: { ...twins, armour: 'garrison_mail', trinket: 'banner_ring', cloak: 'white_cloak' }, potions: 4, powers: true },
   under: { level: 10, might: 10, vigour: 9, spirit: 6, guard: 3, gear: { ...twins, armour: 'watch_cuirass', trinket: 'almoner_ring', cloak: 'white_cloak', umbraFitting: 'nightiron_guard' }, potions: 4, powers: true },
   underEnd: { level: 11, might: 11, vigour: 10, spirit: 6, guard: 3, gear: { ...twins, armour: 'watch_cuirass', trinket: 'tally_cord', cloak: 'white_cloak', umbraFitting: 'nightiron_guard' }, potions: 4, powers: true },
+  camp: { level: 12, might: 12, vigour: 11, spirit: 6, guard: 3, gear: { ...twins, armour: 'bronze_harness', trinket: 'tally_cord', cloak: 'white_cloak', umbraFitting: 'dusk_guard', solaraFitting: 'noon_pommel' }, potions: 4, powers: true },
+  campEnd: { level: 14, might: 14, vigour: 13, spirit: 6, guard: 3, gear: { ...twins, armour: 'bronze_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'dusk_guard', solaraFitting: 'beacon_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -75,6 +78,9 @@ export const plans: Record<string, Plan> = {
   wrath: (c, can) => (c.enemies[0].intent.heavy ? (can('umbra_dash') ? 'umbra_dash' : 'defend') : low(c) && can('potion') ? 'potion' : can('umbra_strike') ? 'umbra_strike' : low(c, 0.5) ? 'defend' : 'attack'),
   unity: (c, can) => { const s = c.rule.status!(c), heavy = c.enemies[0].intent.heavy, open = s.startsWith('Exposed'); if (heavy && !open && can('solara_shield')) return 'solara_shield'; if (low(c, 0.4)) return can('potion') ? 'potion' : can('solara_heal') ? 'solara_heal' : 'defend'; if (s.startsWith('The Sun') || open) return can('umbra_strike') ? 'umbra_strike' : open ? 'attack' : 'defend'; return 'defend'; },
 };
+
+/** Beats out the fire whenever it is close to burning him, unless the Marshal is about to add to it. */
+const firefighter: Plan = (c, can) => { const id = sensible(c, can); return id === 'potion' || c.enemies[0].intent.heavy && c.canBreak(0) && id === 'umbra_strike' ? id : c.rule.meter!.value >= 48 && can('beat') ? 'beat' : id; };
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
@@ -113,4 +119,8 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   ...[...UNDER_PATROLS, ...Object.values(VISITS).flatMap((v) => v.patrols)].flatMap((p) => [undefined, IDONY].map((ally) => ({ name: `${p.id}${ally ? ', with Idony' : ''}`, enemies: p.members, kael: 'under' as const, ally }))),
   ...[false, true].flatMap((told) => [undefined, IDONY].map((ally) => ({ name: `King's guard, ${told ? 'told' : 'kept'}${ally ? ', with Idony' : ''}`, enemies: GUARD, kael: 'underEnd' as const, rule: () => guardRule(told), turns: true, ally }))),
   { name: 'King\'s guard, one at a time', enemies: GUARD, kael: 'underEnd', rule: () => guardRule() },
+  ...CAMP_PATROLS.flatMap((p) => [undefined, IDONY].map((ally) => ({ name: `${p.id}${ally ? ', with Idony' : ''}`, enemies: p.members, kael: 'camp' as const, ally }))),
+  ...([1, 2, 3] as const).flatMap((night) => FOES[night].flatMap((enemies, i) => [undefined, IDONY].map((ally) => ({ name: `Night ${night}, ${['held well', 'held badly', 'hardly held'][i]}${ally ? ', with Idony' : ''}`, enemies, kael: night < 3 ? 'camp' as const : 'campEnd' as const, rule: () => waveRule(i ? 0.06 : 0.18), ally })))),
+  ...[0, 2].flatMap((hands) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Marshal, ${hands ? 'with help' : 'without help'}${ally ? `, with ${ally.name}` : ''}`, enemies: ['marshal'], kael: 'campEnd' as const, rule: () => marshalRule(hands), plan: firefighter, ally }))),
+  { name: 'The Marshal, ignoring the fire', enemies: ['marshal'], kael: 'campEnd', rule: () => marshalRule(2) },
 ];

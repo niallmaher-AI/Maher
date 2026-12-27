@@ -240,4 +240,58 @@ const guardSlain: Film = {
   end: (s) => { s.plantSword([-0.7, 0, 0.8]); s.hide(); s.others.forEach((a) => s.hide(a)); },
 };
 
-export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain };
+/** The Marshal is alive, and stays alive. Nothing leaves him but the certainty. Somebody hands him a bucket. */
+const marshalSpared: Film = {
+  seconds: 24, kael: 2.1, others: [{ right: -1.9, ahead: -2.4 }, { right: 1.9, ahead: -2.4 }],
+  shots: [
+    { at: 0, eye: [2.6, 1.5, 3.6], toEye: [2.1, 1.4, 3.1], look: [0, 1.0, 0] },
+    { at: 4.2, eye: [-0.95, 1.2, 1.9], toEye: [-0.8, 1.2, 1.7], look: [0, 1.15, 0], lens: 0.6 },
+    { at: 8.4, eye: [3.0, 1.1, 0.4], toEye: [2.6, 1.1, 0.2], look: [-1.4, 1.2, -2.4], lens: 0.7 },
+    { at: 12.4, eye: [0.8, 1.3, 1.8], toEye: [0.7, 1.35, 1.6], look: [0, 1.15, 0], lens: 0.58 },
+    { at: 17.2, eye: [-2.4, 1.2, 3.8], toEye: [-3.6, 2.6, 6.0], look: [0, 1.0, 0.4] },
+  ],
+  captions: [
+    { at: 4.6, until: 8.1, who: 'The Marshal', text: 'I have not got an order for this.' },
+    { at: 8.8, until: 12.0, who: 'One of his men', text: 'It is a bucket, sir. You put water in it.' },
+    { at: 13.0, until: 16.8, who: 'The Marshal', text: 'I did the sum so many times. I never once thought to ask who had set it.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.other(0, null); s.other(1, null); s.kael(null); s.plantSword([-0.9, 0, 0.9]); s.lamp([2.4, 1.6, 1.4], new Color3(1, 0.62, 0.3), 10, 9); } },
+    { at: 2.2, do: (s) => { s.sound('knock'); } },
+    { at: 4.2, do: (s) => { s.pose('gaze', false); } },
+    { at: 8.4, do: (s) => { s.other(0, 'reach'); s.sound('step'); } },
+    { at: 12.4, do: (s) => { s.pose('gaze', false); } },
+    { at: 17.2, do: (s) => { s.pose(null); s.sound('bell'); } },
+  ],
+  end: (s) => { s.plantSword([-0.9, 0, 0.9]); },
+};
+
+/** The Marshal, if Kael finishes it. He is an ordinary man, and it is an ordinary death. Sixty torches go into the mud. */
+const marshalSlain: Film = {
+  seconds: 24, kael: 1.75, others: [{ right: -2.1, ahead: -2.4 }, { right: 2.1, ahead: -2.4 }],
+  shots: [
+    { at: 0, eye: [3.2, 1.35, 1.8], toEye: [2.7, 1.3, 1.6], look: [0, 1.2, 0.8] },
+    { at: 2.9, eye: [-1.6, 1.0, 1.4], toEye: [-1.4, 1.0, 1.25], look: [0, 1.0, 0], lens: 0.62 },
+    { at: 7.2, eye: [1.1, 1.3, 1.8], toEye: [1.0, 1.25, 1.6], look: [0, 1.05, 0], lens: 0.58 },
+    { at: 11.8, eye: [3.2, 0.6, 2.6], toEye: [2.9, 0.6, 2.3], look: [0, 0.5, 0.2] },
+    { at: 16.0, eye: [-1.4, 1.5, 3.4], toEye: [-2.3, 2.6, 5.4], look: [0, 0.9, -1.4] },
+  ],
+  captions: [
+    { at: 3.4, until: 6.9, who: 'The Marshal', text: 'I should like it noted that I was not afraid of you.' },
+    { at: 7.6, until: 11.5, who: 'The Marshal', text: 'There is a pear tree. Somebody ought to be told that it wants picking.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.speed = 0.36; s.pose(null); s.other(0, null); s.other(1, null); s.kael('heavy', true); s.sound('swing'); s.lamp([2.4, 1.8, 1.4], new Color3(1, 0.62, 0.3), 10, 9); } },
+    { at: 1.9, do: (s) => { s.sound('hit'); s.shake(0.1); s.pose('stagger'); } },
+    { at: 2.9, do: (s) => { s.speed = 1; s.pose('kneel'); s.sound('knock'); s.kael(null, true); } },
+    { at: 4.6, do: (s) => { s.kael(null); } },
+    { at: 7.2, do: (s) => { s.pose('gaze'); } },
+    { at: 11.9, do: (s) => { s.pose('fall'); } },
+    { at: 12.8, do: (s) => { s.sound('knock'); } },
+    { at: 16.0, do: (s) => { s.plantSword([-0.8, 0, 0.9]); s.other(0, 'kneel'); s.other(1, 'kneel'); s.sound('crumble'); } },
+    { at: 18.4, do: (s) => { s.sound('bell'); } },
+  ],
+  end: (s) => { s.plantSword([-0.8, 0, 0.9]); s.hide(); },
+};
+
+export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { UNDER_PATROLS } from '../../src/data/under';
 import { VISITS } from '../../src/data/visits';
 import { CITY_PATROLS } from '../../src/data/city';
+import { CAMP_PATROLS } from '../../src/data/camp';
 import { SNEAK } from '../../src/data/balance';
 import { DIALOGUE } from '../../src/data/dialogue';
 import { PATROLS } from '../../src/data/enemies';
@@ -38,7 +39,7 @@ describe('slipping past', () => {
 });
 
 describe('talking to patrols', () => {
-  const patrols = [...PATROLS, ...MOUNTAIN_PATROLS, ...CITY_PATROLS, ...UNDER_PATROLS, ...Object.values(VISITS).flatMap((v) => v.patrols)], setsOf = (id: string) => Object.values(PARLEY[id].nodes).flatMap((n) => n.do ?? []).flatMap((e) => ('set' in e ? [e.set] : []));
+  const patrols = [...PATROLS, ...MOUNTAIN_PATROLS, ...CITY_PATROLS, ...UNDER_PATROLS, ...CAMP_PATROLS, ...Object.values(VISITS).flatMap((v) => v.patrols)], setsOf = (id: string) => Object.values(PARLEY[id].nodes).flatMap((n) => n.do ?? []).flatMap((e) => ('set' in e ? [e.set] : []));
   it('every conversation belongs to a patrol, and the tunnel ambush has none', () => {
     for (const id of Object.keys(PARLEY)) { const p = patrols.find((q) => `parley_${q.id}` === id)!; expect(p, id).toBeDefined(); expect(p.ambush).toBeUndefined(); expect(DIALOGUE[id]).toBe(PARLEY[id]); }
   });

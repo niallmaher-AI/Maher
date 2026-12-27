@@ -25,6 +25,10 @@ export interface Look {
   nightiron?: boolean;
   /** The fittings from the older city: a noonstone set in rays, and a guard like a moth's wings. */
   noonstone?: boolean; mothguard?: boolean;
+  /** From the camp: a caged lamp, a guard of iron thorns, and plates over the shoulders. */
+  beacon?: boolean; thornguard?: boolean; plates?: boolean;
+  /** A burning torch in the left hand. */
+  torch?: boolean;
   /** A gold ring on the left hand. */
   ring?: boolean;
   /** Replaces every material: a spirit made of light or shadow, or a statue. */
@@ -39,7 +43,7 @@ const HEARTH: Rgb = [1, 0.45, 0.15];
 /** Those who have answered the voice beneath Ostrey have a violet light. */
 const PALE: Rgb = [0.62, 0.42, 1];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'townswoman', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'townswoman' | 'marshalAfter', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -71,6 +75,11 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   royalGuard: { model: 'royalGuard', scale: 1.08, dead: true, eyes: PALE, weapon: 'greatsword', cloak: [0.44, 0.05, 0.06] },
   nan: { model: 'nurse', scale: 0.88, eyes: HEARTH },
   boy: { model: 'tam', scale: 0.7 },
+  risenLevy: { model: 'forsakenSoldier', scale: 1.03, hunch: 0.12, dead: true, eyes: PALE, weapon: 'sword', cloak: [0.17, 0.16, 0.13] },
+  marshalsMan: { model: 'kingsman', scale: 1.03, weapon: 'sword', shield: true, cloak: [0.3, 0.31, 0.33] },
+  marshal: { model: 'captain', scale: 1.12, weapon: 'greatsword', cloak: [0.27, 0.28, 0.3], torch: true },
+  /** Once he has put them down. */
+  marshalAfter: { model: 'captain', scale: 1.12 },
   // People of Ostrey who have come home. They borrow the figures of others.
   baker: { model: 'lowrie', scale: 1 }, townswoman: { model: 'hesper', scale: 0.97 },
   /** The King himself. `king` below is a statue in the Court of Kings. */
@@ -81,5 +90,5 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },
 };
 /** The figure Kael wears for each armour that is not part of his usual coat. */
-export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze' };
+export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail' };
 export const MODEL_FILES = [...new Set([...Object.values(LOOKS).map((l) => l.model), ...Object.values(ARMOUR_MODELS)])];

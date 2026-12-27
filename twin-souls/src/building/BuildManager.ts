@@ -178,9 +178,16 @@ export class BuildManager {
     this.clearGrass(); this.keepDry();
   }
 
+  /** Something in the story has knocked these down. The material is lost. */
+  breakDown(pieces: readonly Placed[]): void {
+    for (const p of pieces) { this.erase(p); this.plan.remove(p); }
+    for (const p of pieces) this.redrawAround(p);
+    if (pieces.length) { this.keepDry(); this.game.state.data.built = this.plan.store(); }
+  }
+
   /** How far the ground lies below a piece on the lowest storey, where a footing is needed to fill the gap. 0 if none is. */
   private gap(p: Placed): number {
-    if (p.level || PIECES[p.kind].spans || p.kind === 'ladder' || p.kind === 'fence') return 0;
+    if (p.level || PIECES[p.kind].spans || p.kind === 'ladder' || p.kind === 'fence' || p.kind === 'barricade') return 0;
     const g = p.base - groundUnder(p, this.site, p.base + 0.25).low; return g > 0.06 && g <= 1.01 ? g : 0;
   }
 
@@ -219,7 +226,7 @@ export class BuildManager {
     const { scene, world } = this.game, b = new MeshBatch(), posts = new Map<string, { x: number; z: number; y: number; kind: 'timber' | 'stone' | 'fence' }>(), rank = { fence: 0, timber: 1, stone: 2 };
     this.dropChunk(key);
     for (const p of this.plan.pieces) {
-      if (PIECES[p.kind].fits === 'edge' && p.kind !== 'ladder') for (const s of [-1, 1]) {
+      if (PIECES[p.kind].fits === 'edge' && p.kind !== 'ladder' && p.kind !== 'barricade') for (const s of [-1, 1]) {
         const [x, z] = toWorld(p, s, 0), y = heightOf(p), id = `${x}:${z}:${y}`, kind = p.kind === 'fence' ? 'fence' : p.kind === 'stone_wall' ? 'stone' : 'timber', old = posts.get(id);
         if (chunkOf(x, z) === key && (!old || rank[kind] > rank[old.kind])) posts.set(id, { x, z, y, kind });
       }

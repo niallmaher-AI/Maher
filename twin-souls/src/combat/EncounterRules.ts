@@ -12,6 +12,8 @@ export interface EncounterRule {
   breakable?: false;
   /** False if the rest should not fight harder when one falls, because the fight has its own answer to that. */
   fury?: false;
+  /** Once, before anybody has moved. */
+  begin?(c: CombatManager): void;
   /** One line of guidance shown above the actions. */
   status?(c: CombatManager): string;
   actions?(c: CombatManager): ActionView[];

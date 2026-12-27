@@ -27,6 +27,7 @@ import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
 import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
+import { CampLife } from '../story/CampLife';
 import { CityLife } from '../story/CityLife';
 import { UnderLife } from '../story/UnderLife';
 import { MountainLife } from '../story/MountainLife';
@@ -85,6 +86,7 @@ export class Game {
   readonly mountainLife: MountainLife;
   readonly cityLife: CityLife;
   readonly underLife: UnderLife;
+  readonly campLife: CampLife;
   private readonly wardrobe: Wardrobe;
   private readonly pull = new SwordsPull(this);
   private readonly gamepad = new Gamepad(this);
@@ -125,7 +127,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -146,7 +148,7 @@ export class Game {
     this.state.onFlag = (flag) => {
       this.quests.flagSet(flag); this.hearOfDeeds(); this.world.sync(false);
       if (['hatch_open', 'altar_open', 'door_open', 'hoard_open', 'read_prophecy', 'trial_light', 'trial_shadow'].includes(flag)) this.audio.play('stone');
-      if (flag === 'wren_freed' || flag === 'patrol_dismissed' || flag === 'tam_safe' || flag === 'with_idony' || flag === 'boy_home') this.refreshPeople = true;
+      if (flag === 'wren_freed' || flag === 'patrol_dismissed' || flag === 'tam_safe' || flag === 'with_idony' || flag === 'boy_home' || flag === 'corin_saved' || flag === 'camp_dead') this.refreshPeople = true;
     };
     this.state.onModeChange = (mode) => { if (mode === 'explore') this.input.lock(); else { this.input.unlock(); this.build.close(); } };
     this.quests.region = () => (this.chapter === 2 ? regionAt(this.player.x, this.player.y) : 'above');
@@ -158,7 +160,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
     this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
-    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 5 ? (this.player.z < -30 ? 'That is where they are coming from. I am no use to anybody out there.' : 'More tents, and more people, and all of them behind me. My place is at the wall.') : this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
     this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
@@ -196,7 +198,7 @@ export class Game {
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
-    this.gathering.restore(); this.build.restore();
+    this.gathering.restore(); this.build.restore(); this.campLife.reset();
     this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.underLife.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
@@ -337,13 +339,13 @@ export class Game {
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.wardrobe.show(this.state.data.equipment);
+    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.wardrobe.show(this.state.data.equipment);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
     this.glints.forEach((g, i) => { const { def } = g, on = g.chapter === this.chapter && this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(this.chapter, this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter, this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }

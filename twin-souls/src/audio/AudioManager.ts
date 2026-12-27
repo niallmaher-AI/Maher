@@ -14,7 +14,7 @@ import type { Place } from './scores/types';
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings' | 'crumble' | 'mew' | 'purr' | 'greatBell' | 'deepDrum';
 
 /** Places where the weather can be heard. */
-const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain', 'city']);
+const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain', 'city', 'camp']);
 
 export class AudioManager {
   private context: AudioContext | null = null;

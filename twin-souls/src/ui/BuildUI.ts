@@ -8,7 +8,7 @@ import { el, fixedKey, keycap } from './dom';
 const ICONS: Record<BuildTool, string> = {
   floor: 'M2 14l10-5 10 5-10 5zM7 11.5l10 5M12 9l-10 5', wall: 'M4 4h16v16H4zM4 20L20 4M9.3 4v16M14.7 4v16', stone_wall: 'M3 5h18v14H3zM3 9.7h18M3 14.4h18M9 5v4.7M15 9.7v4.7M9 14.4V19M15 5v0',
   doorway: 'M4 4h16v16h-4V9H8v11H4z', window: 'M4 4h16v16H4zM8.5 8.5h7v7h-7zM12 8.5v7', stairs: 'M3 20h4.5v-4H12v-4h4.5V8H21v12z', roof: 'M2 17L12 6l10 11M5.5 17L12 10l6.5 7',
-  fence: 'M5 6v14M12 6v14M19 6v14M2 10h20M2 15h20', campfire: 'M12 4c4 4 5 6 5 8.5a5 5 0 0 1-10 0C7 10 9 8.5 12 4zM4 20l16-3M4 17l16 3', bridge: 'M2 9c6 4 14 4 20 0M2 13c6 4 14 4 20 0M2 6v12M22 6v12M7 11v4.3M12 12v4M17 11v4.3', ramp: 'M2 19h20V8zM8 16v3M14 12.6V19', ladder: 'M8 2v20M16 2v20M8 6h8M8 10.5h8M8 15h8M8 19.5h8', remove: 'M5 5l14 14M19 5L5 19',
+  fence: 'M5 6v14M12 6v14M19 6v14M2 10h20M2 15h20', barricade: 'M3 4l6 15M9 4L3 19M9 4l6 15M15 4L9 19M15 4l6 15M21 4l-6 15M2 12h20', campfire: 'M12 4c4 4 5 6 5 8.5a5 5 0 0 1-10 0C7 10 9 8.5 12 4zM4 20l16-3M4 17l16 3', bridge: 'M2 9c6 4 14 4 20 0M2 13c6 4 14 4 20 0M2 6v12M22 6v12M7 11v4.3M12 12v4M17 11v4.3', ramp: 'M2 19h20V8zM8 16v3M14 12.6V19', ladder: 'M8 2v20M16 2v20M8 6h8M8 10.5h8M8 15h8M8 19.5h8', remove: 'M5 5l14 14M19 5L5 19',
 };
 function icon(tool: BuildTool): SVGElement {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');

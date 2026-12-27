@@ -3,6 +3,7 @@ import { PLAYER } from '../data/balance';
 import { BASIC_ABILITIES } from '../data/abilities';
 import { CHAPTERS } from '../data/chapters';
 import { CITY_START } from '../data/city';
+import { CAMP_START } from '../data/camp';
 import { UNDER_START } from '../data/under';
 import { ALL_CHAPTERS } from '../data/chapters';
 import { climateOf } from '../data/climates';
@@ -10,7 +11,7 @@ import { MOUNTAIN_START } from '../data/mountain';
 import { newSky } from '../world/Weather';
 import { newGame, START_POSITION, type Chapter, type SaveData } from './GameState';
 
-const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START };
+const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START };
 /** Where Kael stands when he goes back to where the story is. */
 export const startOf = (chapter: Chapter) => STARTS[chapter];
 /** The chapter after this one, if it has been made. */
@@ -29,7 +30,7 @@ export function carryOver(from: SaveData): SaveData {
 
 /** A ready-made Kael, for players who start here. He matches the shortest route through the chapters before. */
 export function readyMade(chapter: Chapter = 2): SaveData {
-  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4;
+  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5;
   // Each level brings two attribute points. They are spent for him, so that nobody has to choose before the first fight.
   d.stats.level = late ? 8 : 4; d.stats.attributes = late ? { might: might + 6, vigour: vigour + 5, spirit: spirit + 2, guard: guard + 1 } : { might: might + 2, vigour: vigour + 2, spirit: spirit + 1, guard: guard + 1 };
   d.gold = late ? 120 : 60; d.skills = [...BASIC_ABILITIES];
@@ -43,6 +44,13 @@ export function readyMade(chapter: Chapter = 2): SaveData {
     // The doors of the places he might travel back to are open, as they would be for somebody who had been there.
     for (const f of ['m_ravine', 'm_timber', 'm_crossed', 'm_challenged', 'm_admitted', 'm_watch_found', 'ch3_canal', 'ch3_level', 'ch3_crossed', 'idony_met', 'ch3_wardens', 'rhyme_read', 'ch3_ropes', 'ch3_kings', 'ch3_herald', 'ch3_slab', 'ch3_grating', 'chapter_three_complete']) d.flags[f] = true;
     d.flags.ch3_bell = 'rung'; d.flags.locks = '2,2,0';
+  }
+  if (below) {
+    d.stats.level = 12; d.stats.attributes = { might: might + 9, vigour: vigour + 8, spirit: spirit + 3, guard: guard + 2 }; d.gold = 230;
+    for (const id of ['bronze_harness', 'dusk_guard', 'noon_pommel', 'twins_letter']) d.inventory[id] = 1;
+    d.equipment = { ...d.equipment, armour: 'bronze_harness', umbraFitting: 'dusk_guard', solaraFitting: 'noon_pommel' };
+    for (const f of ['u_opened', 'with_idony', 'u_street', 'u_square', 'nan_met', 'lamps_done', 'room_seen', 'toys_done', 'u_gate', 'u_guard', 'u_king', 'chapter_four_complete']) d.flags[f] = true;
+    Object.assign(d.flags, { u_choice: 'told', guard_fate: 'relieved', king_words: 'truth' });
   }
   return arriveIn(chapter, d);
 }

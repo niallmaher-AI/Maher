@@ -28,9 +28,9 @@ export class Wardrobe {
   private worn = '';
   constructor(private readonly model: CharacterModel, private readonly atmosphere: Atmosphere) {}
   show(e: Partial<Record<EquipSlot, string>>): void {
-    const now = [ARMOUR_MODELS[e.armour ?? ''] ?? '', e.cloak ?? '', e.solaraFitting ?? '', e.umbraFitting ?? '', e.trinket === 'roll_ring'].join(); if (now === this.worn) return;
+    const now = [ARMOUR_MODELS[e.armour ?? ''] ?? '', e.cloak ?? '', e.solaraFitting ?? '', e.umbraFitting ?? '', e.armour === 'wallwarden_harness', e.trinket === 'roll_ring'].join(); if (now === this.worn) return;
     this.worn = now; this.atmosphere.removeCasters(this.model.root.getChildMeshes());
-    this.model.change({ model: ARMOUR_MODELS[e.armour ?? ''] ?? LOOKS.kael.model, cloak: CLOAKS[e.cloak ?? ''] ?? LOOKS.kael.cloak, nightiron: e.umbraFitting === 'nightiron_guard', mothguard: e.umbraFitting === 'dusk_guard', noonstone: e.solaraFitting === 'noon_pommel', dawnglass: e.solaraFitting === 'dawnglass_pommel', ring: e.trinket === 'roll_ring' });
+    this.model.change({ model: ARMOUR_MODELS[e.armour ?? ''] ?? LOOKS.kael.model, cloak: CLOAKS[e.cloak ?? ''] ?? LOOKS.kael.cloak, nightiron: e.umbraFitting === 'nightiron_guard', mothguard: e.umbraFitting === 'dusk_guard', noonstone: e.solaraFitting === 'noon_pommel', thornguard: e.umbraFitting === 'thorn_guard', beacon: e.solaraFitting === 'beacon_pommel', plates: e.armour === 'wallwarden_harness', dawnglass: e.solaraFitting === 'dawnglass_pommel', ring: e.trinket === 'roll_ring' });
     this.atmosphere.castShadow(this.model.root.getChildMeshes());
   }
 }

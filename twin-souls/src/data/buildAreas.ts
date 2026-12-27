@@ -8,7 +8,9 @@ import { CAIRNHOLD_INTERACTIONS, CAIRNHOLD_PATROLS, CAIRNHOLD_PILES, KERROW_FIRE
 import { CITY_INTERACTIONS, CITY_PATROLS, CITY_PILES } from './city';
 import { INTERACTIONS } from './interactions';
 import { LIFE_CLEAR } from './life';
+import { CAMP_CLEAR, CAMP_PATROLS, CAMP_PILES } from './camp';
 import { MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_START } from './mountain';
+import { CAMP, CAMP_EDGE } from '../world/CampShape';
 import { CX } from '../world/CityShape';
 import { CAIRNHOLD, STAIR, WARD } from '../world/CairnholdShape';
 import { VAULT_Y } from '../world/VaultShape';
@@ -87,5 +89,13 @@ const LANTERN_STREET: BuildArea = {
   shut: [], piles: CITY_PILES,
 };
 
-export const BUILD_AREAS: BuildArea[] = [HARROWMERE, VAULT_HALL, CAIRN_PASS, FORTRESS, LANTERN_STREET];
+/** The whole of the camp on the south road, and the field in front of it. The spots where Kael makes his stand stay clear. */
+const LONG_CAMP: BuildArea = {
+  id: 'long_camp',
+  inside: (x, z, y) => x > CAMP_EDGE && y > -0.5 && x > CAMP.minX && x < CAMP.maxX && z > CAMP.minZ && z < CAMP.maxZ - 8,
+  reserved: [...CAMP_CLEAR, ...CAMP_PATROLS.flatMap((p) => along([...p.route, p.route[0]], 0.8))],
+  shut: [], piles: CAMP_PILES,
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE, VAULT_HALL, CAIRN_PASS, FORTRESS, LANTERN_STREET, LONG_CAMP];
 export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));
