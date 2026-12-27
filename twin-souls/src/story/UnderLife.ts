@@ -7,7 +7,8 @@ import { ITEMS } from '../data/items';
 import type { Game } from '../game/Game';
 import { BASIN, BEDS, LAMPS, openPlace, STREET_Y, TOYS_AT, UX } from '../world/UnderShape';
 import { within } from '../world/CityShape';
-import { allLit, layToy, readLamps, readToys, tapsToTurn, TOYS, toysHome, turnTap, writeLamps, type Child } from './UnderPuzzles';
+import type { Restart } from './StartAgain';
+import { allLit, LAMPS_START, layToy, readLamps, readToys, tapsToTurn, TOYS, toysHome, turnTap, writeLamps, type Child } from './UnderPuzzles';
 
 const LAMP_NAMES = ['north', 'north-east', 'south-east', 'south-west', 'north-west'];
 const BED_NAMES: Record<Child, string> = { sun: 'the bed with the sun', moon: 'the bed with the moon' };
@@ -32,7 +33,7 @@ export class UnderLife {
   turnTap(tap: number): void {
     const g = this.game, after = turnTap(this.lamps, tap); g.kael.play('reach'); g.state.set('u_lamps', writeLamps(after)); g.audio.play('stone');
     if (allLit(after)) { g.state.set('lamps_done'); g.audio.play('light'); g.camera.bump(0.08); g.hud.think('Five. The whole square is lit from end to end, and on the west side of it a door that has a sun and a moon on it has come open.'); g.save(); return; }
-    const lit = after.filter(Boolean).length; g.hud.think(`The ${LAMP_NAMES[tap]} tap. ${lit === 0 ? 'Now they are all out.' : lit === 1 ? 'One lamp is burning.' : `${['', '', 'Two', 'Three', 'Four'][lit]} lamps are burning.`}`); g.saveSoon();
+    const lit = after.filter(Boolean).length; g.hud.think(`The ${LAMP_NAMES[tap]} tap. ${lit === 0 ? 'Now they are all out.' : lit === 1 ? 'One lamp is burning.' : `${['', '', 'Two', 'Three', 'Four'][lit]} lamps are burning.`}`); g.again.turned('lamps'); g.saveSoon();
   }
 
   // --- The children's things --------------------------------------------------------
@@ -56,7 +57,7 @@ export class UnderLife {
     const at = layToy(this.toys, i, child); g.state.set('u_toys', at.join());
     if (toysHome(at)) { g.state.set('toys_done'); g.audio.play('stone'); void this.letter(true); return; }
     if (at.every((s) => s !== 'shelf')) { const wrong = at.filter((s, n) => s !== TOYS[n].whose).length; g.hud.think(`Everything is on a bed, and nothing has happened. ${wrong === 1 ? 'One of them does not look at home.' : 'It does not look right to me. Nan would say so.'}`); }
-    g.saveSoon();
+    g.again.turned('toys'); g.saveSoon();
   }
   /** The letter, and what Kael does about it. It can be read again, for as long as he has not made up his mind and after that. */
   async letter(found = false): Promise<void> {
@@ -77,10 +78,17 @@ export class UnderLife {
     if (s.has('room_seen') && !s.has('toys_done') && within(openPlace('children_house'), p.x, p.z)) return 'toys';
     return null;
   }
+  /** Puts the lamps or the children's things back as they were. See StartAgain.ts. */
+  get restart(): Restart {
+    const s = this.game.state, id = this.puzzle;
+    if (id === 'lamps' && writeLamps(this.lamps) !== writeLamps(LAMPS_START)) return () => s.set('u_lamps', writeLamps(LAMPS_START));
+    if (id === 'toys' && (this.carried !== null || this.toys.some((at) => at !== 'shelf'))) return () => { this.carried = null; this.laid = -1; s.set('u_toys', TOYS.map(() => 'shelf').join()); };
+    return null;
+  }
   /** As in Ostrey: a small hint, a plainer one, then the next step. A cat saves him the first, and walks to the last. */
   hint(): string | null {
     const id = this.puzzle; if (!id) return null;
-    const g = this.game, cat = g.cityLife.withKael, step = this.told[id] ?? (cat ? 1 : 0); this.told[id] = Math.min(2, step + 1);
+    const g = this.game, cat = g.cityLife.withKael, step = g.again.isLost(id) ? 2 : this.told[id] ?? (cat ? 1 : 0); this.told[id] = Math.min(2, step + 1);
     if (step === 0) return UNDER_HINTS[id].small;
     const next = this.nextStep(id); if (cat) g.cityLife.showTheWay(next.x, next.z); return step === 1 ? UNDER_HINTS[id].plain : next.text;
   }

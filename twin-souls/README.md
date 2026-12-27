@@ -194,6 +194,8 @@ This part contains spoilers.
 
 **Hints:** press **F** beside a puzzle. The first press gives a small hint, the second a plainer one, and the third the next step. With the cat, the second comes at once, and the cat walks to the place.
 
+**Lost in a puzzle?** Stand beside it, press **Esc** and choose **Start this puzzle again**. It appears for a puzzle that you have changed and not solved: the mirrors in Chapter One, the canal locks and the four statues in Chapter Three, and the five lamps and the children's house in Chapter Four. Nothing else is lost. After twelve turns the game reminds you, and from then on **F** names the next step at once.
+
 **Hidden places:** seven.
 
 ## Chapter Four: Beneath the Throne

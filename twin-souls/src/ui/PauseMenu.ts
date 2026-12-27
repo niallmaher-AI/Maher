@@ -122,6 +122,7 @@ export class PauseMenu {
   pause(): void {
     const g = this.game;
     this.show('pause', el('h1', { text: 'Paused' }), this.item('Resume', () => g.resume()),
+      ...(g.canSave && g.again.possible ? [this.item('Start this puzzle again', () => { g.resume(); g.again.run(); })] : []),
       this.item('Save game', () => { const ok = g.save(); this.pause(); this.note(ok ? 'Game saved.' : 'This browser window will not allow saving.'); }, !g.canSave),
       this.item('Load last save', () => g.continueGame(), !g.saves.load(g.state.data.chapter)),
       this.item('The story so far', () => this.storySoFar('Back', () => this.pause())),
