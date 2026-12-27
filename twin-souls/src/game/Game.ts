@@ -17,6 +17,7 @@ import { VISITS } from '../data/visits';
 import type { InteractionDef } from '../data/interactions';
 import { MANNERS, type Manner } from '../data/reputation';
 import { Cinema } from '../cinema/Cinema';
+import { Director } from '../cinema/Director';
 import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
 import { TwinSouls } from '../magic/TwinSouls';
@@ -119,7 +120,8 @@ export class Game {
   readonly combatUI: CombatUI;
   readonly dialogueUI: DialogueUI;
   /** The one a conversation is with, and whose mouth is moving now. */
-  private facing: Actor | null = null;
+  /** Whoever a conversation is with, if it is with one person. */
+  facing: Actor | null = null;
   private speaking: CharacterModel | null = null;
   readonly dialogue: DialogueManager;
   readonly inventoryUI: InventoryUI;
@@ -127,6 +129,8 @@ export class Game {
   readonly menu: PauseMenu;
   /** Short films, such as the death of a boss. */
   readonly cinema: Cinema;
+  /** The camera, light and music of story scenes. */
+  readonly director: Director;
   readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'auto', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
   /** Measures how fast this computer draws the busiest places. */
@@ -151,9 +155,9 @@ export class Game {
     this.player = new PlayerController(this.input, this.world.collision, this.kael);
     this.combatPlayer = { stats: this.stats, energy: this.energy, inventory: this.inventory, souls: this.souls };
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
-    this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
+    this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); this.director = new Director(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogueUI.heard = (who, text) => this.speak(who, text);
-    this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
+    this.dialogue = new DialogueManager(this.dialogueUI, this.consequences, this.director);
     this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
@@ -221,7 +225,7 @@ export class Game {
 
   private begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
-    this.lookAway(); this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
+    this.lookAway(); this.clock.clear(); this.cinema.clear(); this.director.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
@@ -231,9 +235,9 @@ export class Game {
   }
   /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
   passHours(hours: number): void { const { sky } = this.state.data; sky.hour = (sky.hour + hours) % 24; }
-  startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; }
+  startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; this.director.arrive(1); }
   /** A later chapter, with the Kael who finished the one before or with a ready-made one. The earlier chapter's own save stays as it is. */
-  startChapter(chapter: Chapter, own: boolean): void { const old = chapter > 1 ? this.saves.load((chapter - 1) as Chapter) : null; this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade(chapter)); this.save(); this.state.mode = 'explore'; }
+  startChapter(chapter: Chapter, own: boolean): void { const old = chapter > 1 ? this.saves.load((chapter - 1) as Chapter) : null; this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade(chapter)); this.save(); this.state.mode = 'explore'; this.director.arrive(chapter); }
   continueGame(chapter: Chapter = this.state.data.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded');
     if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
   }
@@ -301,11 +305,15 @@ export class Game {
     this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * (h > 2.6 ? 0.66 : 0.82), a.z), h > 2.6 ? undefined : TALK_LENS); // A giant needs the wide lens.
     this.lookAway(); this.facing = a; a.model.watch(this.kael); this.kael.watch(a.model);
   }
+  /** Who says a line, by the name in the text: somebody near by, Kael, or nobody whom one can see. */
+  voice(who: string | undefined, about: Actor | null = this.facing): Actor | 'kael' | null {
+    const { x, z } = this.player, near = this.story.people.filter((p) => p.actor.distanceTo(x, z) < 12).sort((a, b) => a.actor.distanceTo(x, z) - b.actor.distanceTo(x, z)).map(({ name, actor }) => ({ name, actor }));
+    const said = speakerOf(who, near, about && (near.find((p) => p.actor === about) ?? { name: '', actor: about })); return said === 'kael' ? said : said?.actor ?? null;
+  }
   /** Moves the mouth of whoever says this line, and stops everybody else's. An empty text ends the talking. */
   speak(who: string | undefined, text: string, film?: { boss: Actor; others?: Actor[] }): void {
     this.speaking?.say(''); this.speaking = null; if (!text) return;
-    const near = this.story.people.filter((p) => p.actor.distanceTo(this.player.x, this.player.z) < 12).sort((a, b) => a.actor.distanceTo(this.player.x, this.player.z) - b.actor.distanceTo(this.player.x, this.player.z)).map(({ name, actor }) => ({ name, actor })), about = film?.boss ?? this.facing;
-    const said = speakerOf(who, near, about && (near.find((p) => p.actor === about) ?? { name: '', actor: about })), model = said === 'kael' ? this.kael : said?.actor.model; if (!model) return;
+    const said = this.director.speaker(who) ?? this.voice(who, film?.boss ?? this.facing), model = said === 'kael' ? this.kael : said?.model; if (!model) return;
     this.speaking = model; if (model !== this.kael) { model.watch(this.kael); this.kael.watch(model); } model.say(text);
   }
   /** After a scene, nobody is stared at. */
@@ -387,7 +395,7 @@ export class Game {
       if (p.y < -60) this.toSafety(); // Safety net: never fall forever.
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
-    Detail.of(this.scene).closeness = this.cinema.playing ? 2.5 : mode === 'explore' || mode === 'menu' ? 1 : 1.6; // Films, fights and conversations look closely at people.
+    Detail.of(this.scene).closeness = this.cinema.playing || this.director.filming ? 2.5 : mode === 'explore' || mode === 'menu' ? 1 : 1.6; // Films, fights and conversations look closely at people.
     if (mode === 'menu' && !this.speedTest.running) { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
     const pace = this.cinema.speed * this.stage.effects.pace; // A film can slow people down, and a blow that lands holds them for a moment.
     this.cinema.update(dt); this.kael.update(dt * pace); this.story.animate(dt * pace); this.stage.effects.update(dt); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left, state.data.flags.last_end === 'crown' ? 'crown' : state.data.flags.last_end === 'hold' && state.data.flags.ln_home ? 'wren' : undefined);
@@ -395,7 +403,7 @@ export class Game {
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
     this.glints.forEach((g, i) => { const { def } = g, on = g.chapter === this.chapter && this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
-    this.camera.update(dt, p.x, p.y, p.z);
+    this.director.update(dt); this.camera.update(dt, p.x, p.y, p.z);
     // Two scenes of Chapter Eight are played in the quarry.
     const quiet = this.chapter === 8 && p.x > QUIET_EDGE;
     this.audio.setPlace(this.chapter === 8 && !quiet ? 7 : this.chapter, this.chapter === 10 ? (p.z > 142 ? 'calling' : p.z > 104 ? 'lamps' : 'below') : this.chapter === 9 ? (p.z > 67 ? 'palace' : 'city') : quiet ? (p.z > 50 ? 'gate' : 'quiet') : this.chapter >= 7 ? (p.z > CLEFT.minZ + 4 ? 'quarry' : 'moor') : this.chapter === 6 ? (p.y < -5 ? 'archive' : 'island') : this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');

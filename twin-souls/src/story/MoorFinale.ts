@@ -54,7 +54,7 @@ export class MoorFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(MX, -48.5, 0); g.camera.frame(new Vector3(MX - 4.6, 3.4, -57), new Vector3(MX + 1.6, 1.9, -26)); });
+      await g.fade(async () => { this.arrive(MX, -48.5, 0); g.camera.frame(new Vector3(MX - 4.6, 3.4, -57), new Vector3(MX + 1.6, 1.9, -26)); g.director.title('mq_opening'); });
       await g.dialogue.run('mq_opening');
     });
     g.save();

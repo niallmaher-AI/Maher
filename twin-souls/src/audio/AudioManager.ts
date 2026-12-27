@@ -9,6 +9,7 @@
 import { Music } from './Music';
 import { FAIR, Soundscape, type Skies } from './Soundscape';
 import { pieceFor, sceneFor } from './scores';
+import { MOMENTS, type MomentId } from './scores/moments';
 import type { Place } from './scores/types';
 
 export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings' | 'crumble' | 'mew' | 'purr' | 'greatBell' | 'deepDrum' | 'cleave' | 'solara' | 'umbra' | 'umbraLands' | 'eclipse' | 'eclipseLands';
@@ -66,11 +67,15 @@ export class AudioManager {
 
   setPlace(chapter: number, place: Place, fighting: boolean): void {
     // The game asks every frame, but only a change needs a new fade.
-    const wanted = `${chapter} ${place} ${fighting}`; if (!this.context || wanted === this.place) return;
+    const wanted = `${chapter} ${place} ${fighting} ${this.scene}`; if (!this.context || wanted === this.place) return;
     this.place = wanted;
-    this.music?.play(pieceFor(chapter, place, fighting), fighting);
+    this.music?.play(this.scene && !fighting ? MOMENTS[this.scene] : pieceFor(chapter, place, fighting), fighting);
     this.nature?.setScene(sceneFor(chapter, place), fighting ? 0.5 : 1, OPEN_AIR.has(place));
   }
+
+  /** Music for a great moment of the story, until it is given null. Fights still have their own. */
+  moment(id: MomentId | null): void { this.scene = id; }
+  private scene: MomentId | null = null;
 
   private sky = '';
   /** The weather changes the background sounds of places in the open air. Null means fair weather by day, as on the title screen. */

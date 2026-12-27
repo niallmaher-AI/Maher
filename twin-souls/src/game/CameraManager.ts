@@ -17,7 +17,7 @@ export class CameraManager {
   private readonly position = new Vector3();
   private readonly target = new Vector3();
   /** Set during fights and conversations. The camera glides to it, and back when it is cleared. */
-  private shot: { position: Vector3; target: Vector3 } | null = null;
+  private shot: { position: Vector3; target: Vector3; lens: number } | null = null;
   private blend = 0;
   private shake = 0;
 
@@ -32,13 +32,17 @@ export class CameraManager {
   }
   /** `lens` is how much the shot sees, like the lens of a film. A smaller number brings people closer. */
   frame(position: Vector3 | null, target?: Vector3, lens = LENS): void {
-    this.shot = position && target ? { position, target } : null; if (position) this.lens = lens;
+    this.shot = position && target ? { position, target, lens } : null; if (position) this.lens = lens;
   }
   private lens = LENS;
+  /** The picture that the story has set up with frame(), if there is one. It is a new object whenever a new one is set up. */
+  get framed(): { position: Vector3; target: Vector3; lens: number } | null { return this.shot; }
+  /** Lets the camera glide away from here, wherever it is wanted next. The Director uses it when a scene is over. */
+  rest(position: Vector3, target: Vector3, lens: number): void { this.position.copyFrom(position); this.target.copyFrom(target); this.lens = lens; this.blend = 1; }
   /** Leans in for a moment, as a heavy blow lands. It goes with shaking: whoever has turned that off does not get this either. */
   lean(amount: number): void { if (this.shakes) this.leaning = Math.max(this.leaning, amount); }
   private leaning = 0;
-  /** Hands the camera to a film (see cinema/Cinema.ts). It cuts there at once, and back when this is null. */
+  /** Hands the camera to a film or a directed scene (see cinema/Cinema.ts and cinema/Director.ts). It cuts there at once, and back when this is null. */
   view(film: { position: Vector3; target: Vector3; lens: number } | null): void { this.film = film; this.camera.fov = film?.lens ?? LENS; }
   private film: { position: Vector3; target: Vector3 } | null = null;
   bump(amount: number): void { if (this.shakes) this.shake = Math.max(this.shake, amount); }
@@ -62,7 +66,7 @@ export class CameraManager {
 
     this.blend = Math.max(0, Math.min(1, this.blend + (this.shot ? dt : -dt) * 1.6));
     if (this.shot) { // Remember the shot so that we can glide away from it after it is cleared.
-      this.position.copyFrom(this.shot.position); this.target.copyFrom(this.shot.target);
+      this.position.copyFrom(this.shot.position); this.target.copyFrom(this.shot.target); this.lens = this.shot.lens;
     }
     const k = this.blend * this.blend * (3 - 2 * this.blend), mix = (a: number, b: number) => a + (b - a) * k;
     this.shake *= Math.exp(-dt * 7);

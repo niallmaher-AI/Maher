@@ -1,5 +1,5 @@
 /** A person: joins a figure (People.ts), its movements (Poses.ts) and its equipment (Gear.ts) behind the CharacterModel contract. */
-import { Color3, PBRMaterial, Scalar, TransformNode, type Scene } from '@babylonjs/core';
+import { Color3, PBRMaterial, Scalar, TransformNode, Vector3, type Scene } from '@babylonjs/core';
 import type { Materials } from '../world/Materials';
 import { LOOKS, type Look } from './Appearance';
 import type { ActionName, CharacterModel } from './CharacterModel';
@@ -11,6 +11,9 @@ import { ACTIONS, climb, crouched, gait, GUARD, POSE_JOINTS, standing, strideLen
 
 export type LookId = keyof typeof LOOKS;
 export function createCharacter(scene: Scene, materials: Materials, look: LookId): CharacterModel { return new PersonModel(scene, materials, LOOKS[look], look); }
+
+/** From the joint of the head to between the eyes, in metres. */
+const EYES = new Vector3(0, 0.09, 0.08);
 
 class PersonModel implements CharacterModel {
   readonly root: TransformNode;
@@ -83,6 +86,11 @@ class PersonModel implements CharacterModel {
     this.line = text ? speech(text) : []; this.spoken = this.word = 0; this.mood = text ? mood : 'calm'; if (!text) return;
     const gesture = gestureOf(text), headOnly = gesture === 'nod' || gesture === 'shake';
     if (gesture && !this.action && !this.guard && this.speed < 0.08 && (headOnly || !this.armed || !this.look.weapon)) this.play(gesture);
+  }
+  get head(): { x: number; y: number; z: number } {
+    // From the ground upwards, because Babylon works these out only when it draws, and somebody may just have been moved.
+    const chain: TransformNode[] = []; for (let n: TransformNode | null = this.figure.joints.head; n; n = n.parent as TransformNode | null) chain.unshift(n);
+    for (const n of chain) n.computeWorldMatrix(true); const at = Vector3.TransformCoordinates(EYES, this.figure.joints.head.getWorldMatrix()); return { x: at.x, y: at.y, z: at.z };
   }
   watch(other: CharacterModel | null): void { this.watching = other; }
   clear(): void { this.action = null; }

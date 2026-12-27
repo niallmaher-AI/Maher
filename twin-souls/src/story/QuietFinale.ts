@@ -81,7 +81,7 @@ export class QuietFinale {
   async opening(): Promise<void> {
     const g = this.game, z0 = 93.6, z1 = FIRST_CUT.z - 1.3;
     await g.playScene(async () => {
-      await g.fade(async () => { g.state.data.sky.hour = HOURS.morning; this.quarry(false); this.arrive(MX, z0, 0); g.camera.frame(new Vector3(MX + 3.6, 2.1, 87.6), new Vector3(MX - 0.3, 1.3, 97)); });
+      await g.fade(async () => { g.state.data.sky.hour = HOURS.morning; this.quarry(false); this.arrive(MX, z0, 0); g.camera.frame(new Vector3(MX + 3.6, 2.1, 87.6), new Vector3(MX - 0.3, 1.3, 97)); g.director.title('rd_fetch'); });
       await g.dialogue.run('rd_fetch');
       // No sudden noise and no shout: it leans on him, slowly, and he will not let go.
       g.audio.play('stone'); g.kael.drawWeapons(true); g.kael.guard = true; for (const s of [-1, 1]) g.world.atmosphere.burst(MX + s * 0.72, 1.1, FIRST_CUT.z - 0.8, s < 0 ? SOLARA_COLOUR : UMBRA_COLOUR, 50, true);

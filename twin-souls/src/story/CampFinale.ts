@@ -58,7 +58,7 @@ export class CampFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(KX - 0.8, 0, 54, Math.PI); g.camera.frame(new Vector3(KX + 2.4, 3.1, 60.5), new Vector3(KX - 1.2, 1.2, 40)); });
+      await g.fade(async () => { this.arrive(KX - 0.8, 0, 54, Math.PI); g.camera.frame(new Vector3(KX + 2.4, 3.1, 60.5), new Vector3(KX - 1.2, 1.2, 40)); g.director.title('camp_opening'); });
       const [maren] = this.find('maren'); if (maren) { maren.place(KX + 0.4, 0, 47.4, 0); void g.clock.wait(3).then(() => g.clock.tween(3, (k) => { maren.model.speed = k < 1 ? 1.3 : 0; maren.place(KX + 0.4, 0, 47.4 + k * 3.6, 0); })); }
       await g.dialogue.run('camp_opening'); await g.fade(async () => { this.settle(); if (maren) maren.stand(); });
     });
