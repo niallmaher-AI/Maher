@@ -47,6 +47,16 @@ const RUNS = {
     await press(a); await until(b, 'ready', () => wire.friend.ready); await press(b);
     check('After the host is back, the story goes on from the disk', await until(a, 'again', () => pact.epoch === 1 && wire.playing && game.state.mode === 'explore') && await b.evaluate(() => game.inventory.has('decree') && wire.slot === 1)); await alike('after a restart of the host');
   },
+  /** The mouse, on an ordinary page. Playwright's own questions count as something the player did, and then the browser never refuses the mouse. So these do not. */
+  async mouse() {
+    await begin(1); await ev(() => D.advance(2)); await ev(() => D.talk()); await ev(() => game.save()); await pause(500);
+    const quiet = await b.context().newCDPSession(b), look = async () => JSON.parse((await quiet.send('Runtime.evaluate', { returnByValue: true, userGesture: false, expression: `JSON.stringify({ on: !!window.wire?.playing && game.state.mode === 'explore', yaw: window.game?.camera.yaw, held: !!document.pointerLockElement, note: !!document.querySelector('.look-hint.on') })` })).result.value);
+    const sweep = async () => { const { yaw } = await look(); await b.mouse.move(400, 300); for (let i = 1; i <= 10; i++) await b.mouse.move(400 + i * 15, 300); await pause(400); return (await look()).yaw - yaw; };
+    const comeBack = async () => { await b.reload(); for (let i = 0; i < 300 && !(await look().catch(() => ({}))).on; i++) await pause(200); await pause(800); };
+    await comeBack(); const refused = await look(), free = await sweep(); check('Without the mouse the game says so, and the view turns all the same', !refused.held && refused.note && Math.abs(free) > 0.1, JSON.stringify({ ...refused, free }));
+    await b.mouse.click(640, 300); await pause(800); for (let i = 0; i < 20 && (await look()).note; i++) await pause(200); const clicked = await look(), held = await sweep(); check('A click on the game captures the mouse', clicked.held && !clicked.note && Math.abs(held) > 0.1, JSON.stringify({ ...clicked, turned: held }));
+    await comeBack(); const before = await look(); await b.keyboard.press('w'); await pause(800); for (let i = 0; i < 20 && (await look()).note; i++) await pause(200); const pressed = await look(); check('So does the first key', !before.held && pressed.held && !pressed.note, JSON.stringify({ before, pressed }));
+  },
 };
 /** From the great door to the end of Chapter One. */
 async function sanctuary() {

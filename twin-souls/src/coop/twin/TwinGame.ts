@@ -253,8 +253,9 @@ export class TwinGame extends Game {
   override playScene(scene: () => Promise<void>): Promise<void> {
     if (!this.ready || !pact.epoch) return super.playScene(scene);
     // Begun by an answer in a conversation: it follows when the conversation is over.
-    if (this.sceneOn) return new Promise((done) => { this.nested.push({ scene, done }); });
-    if (this.resting) return new Promise((done) => { this.sudden.push({ scene, done }); this.propose('scene'); });
+    // A scene that begins inside a scene follows it on both sides. One that begins by itself, from a frame, may find the last one over here and not there.
+    if (this.sceneOn && !this.inFrame) return new Promise((done) => { this.nested.push({ scene, done }); });
+    if (this.resting || this.sceneOn) return new Promise((done) => { this.sudden.push({ scene, done }); this.propose('scene'); });
     return this.stageScene(scene);
   }
   private async stageScene(scene: () => Promise<void>): Promise<void> {

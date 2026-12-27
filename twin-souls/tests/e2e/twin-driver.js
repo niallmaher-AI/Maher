@@ -12,7 +12,7 @@
     for (;;) {
       if (D.halt) { await D.real(20); continue; }
       D.steer?.(); g.update(DT); D.react(DT); if (wire.playing || !wire.room.epoch) clock += DT; for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].at <= clock) waiting.splice(i, 1)[0].go();
-      next = Math.max(next + DT * 1000 / SPEED, performance.now() - 40); do await breathe(); while (performance.now() < next);
+      next = Math.max(next + DT * 1000 / SPEED, performance.now() - 40); await breathe(); for (let rest = next - performance.now(); rest > 0; rest = next - performance.now()) await (rest > 3 ? D.real(rest - 1) : breathe());
     }
   })();
   D.advance = (seconds) => new Promise((go) => waiting.push({ at: clock + seconds, go }));
@@ -65,7 +65,7 @@
 
   const use = D.use; D.use = async (id, answers) => {
     const gate = gateOf(g, `i:${id}`), other = g.slot ? 0 : 1; if (gate?.hold && gate.only !== undefined && gate.only !== g.slot) { const r = await D.walk(...gate.hold.at, 0.5); if (r !== 'arrived') return `plate: ${r}`; await D.advance(0.4); }
-    if (gate?.only === other) { const r = await D.friend((x) => act(x), id); await D.settled(200); return r; }
+    if (gate?.only === other) { const r = await D.friend(async (x) => { const r = await act(x); if (r === 'ok') return r; game.goToFriend(); await D.advance(0.3); return act(x); }, id); await D.settled(200); return r; }
     if (gate?.hold) { const r = await D.hold(gate.hold.at); if (r !== 'ok') return `plate: ${r}`; } if (gate?.near) await D.beside(gate.near); await D.advance(0.4);
     const r = await use(id, answers); if (gate?.hold) await D.release(); return r;
   };
