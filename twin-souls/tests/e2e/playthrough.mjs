@@ -125,6 +125,7 @@ async function sanctuary(run, { ev, shot }) {
     game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (!film.seen) { film.seen = 1; film.hud = getComputedStyle(document.querySelector('.hud')).visibility; } t = now.time; film.time = t; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== last) { last = c; film.captions++; } if (skip && t > 2) D.tap('KeyX'); }; }, run === 'defeated');
   const f3 = await ev(() => settle('unity')); console.log(`      Trial of Unity: ${JSON.stringify(f3)}`);
   const three = await ev(() => game.state.has('trial_unity')); await shot('after-trial');
+  await ev(() => D.advance(1.5)); // The camera glides back behind Kael, and its lens with it.
   const film = await ev(() => ({ ...window.film, playing: game.cinema.playing, bars: getComputedStyle(document.querySelector('.cinema')).visibility, lens: game.camera.camera.fov, guardian: game.story.people.some((p) => p.id === 'guardian'), sword: !!game.scene.getTransformNodeByName('standing-sword'), rubble: game.scene.meshes.filter((m) => m.name === 'remains' && m.isEnabled()).length, mode: game.state.mode, lamps: game.world.atmosphere.sources.length }));
   check(run, 'film', run === 'defeated' ? 'The Guardian\'s death scene can be skipped' : 'The Guardian\'s death scene plays to the end', film.seen && (run === 'defeated' ? film.time < 3 : film.time > 18 && film.captions === 2) && !film.playing && film.bars === 'hidden' && film.lens === 0.95 && !film.guardian && film.sword && film.rubble === 1 && film.mode === 'explore', JSON.stringify(film));
   check(run, 15, 'All three trial stages can be completed', one && two && three, `Light ${one}, Shadow ${two}, Unity ${three}`);
@@ -664,7 +665,7 @@ async function weather() {
   const cost = await ev(async () => { const w = game.world.atmosphere, count = (sky) => { Object.assign(w.weather.sky, { weather: sky, left: 999 }); w.weather.settle(); game.world.update(0.01, game.player.x, 0, game.player.z); D.render(); return game.scene.getActiveMeshes().length; }; return { clear: count('clear'), rain: count('rain') }; });
   check(run, 'cost', 'Rain adds one drawn object', cost.rain - cost.clear <= 1, JSON.stringify(cost));
   // The same look at the King's city, whose streets are narrower and have hardly a lamp left burning.
-  await ev(async () => { game.startChapter(3, false); await D.advance(1); });
+  await ev(async () => { game.startChapter(3, false); game.director.clear(); await D.advance(1); });
   const city = await night([['c_gate', [2000, -78], [2000, -62]], ['c_lantern', [1987, -48], [1971, -48]], ['c_square', [1993, 10], [2007, 18]]]);
   check(run, 'city', 'The same is true in the streets of Ostrey, and the ground there stays readable', Object.values(city).every((s) => s.pixels > 500 && s.contrast >= 18 && s.turned > 400 && s.ground >= 22), JSON.stringify(city));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -1704,8 +1705,8 @@ async function scenes() {
       await D.advance(0.4); await D.real(0); const c = game.camera.camera; if (game.director.filming) seen.add([c.position.x, c.position.y, c.position.z].map((v) => v.toFixed(1)).join());
       if (i === 3 && how === 'left') { game.toMenu(); break; } if (i === 3 && how === 'skipped') D.tap('KeyX'); else if (i > 3) [...document.querySelectorAll('.dialogue.on .choices button')].at(-1)?.click();
     }
-    await D.advance(1); const p = game.player, c = game.camera.camera.position;
-    return { how, over, places: seen.size, filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8, flags: JSON.stringify(game.state.data.flags), before };
+    await D.advance(1.5); const p = game.player, c = game.camera.camera.position;
+    return { how, over, places: seen.size, filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8 && Math.abs(game.camera.camera.fov - 0.95) < 0.001, lens: game.camera.camera.fov, flags: JSON.stringify(game.state.data.flags), before };
   }, how);
   const watched = await film('watched'); await shot('after-a-scene'); const skipped = await film('skipped'), left = await film('left');
   check(run, 'watched', 'A great conversation is filmed from several places, and then the camera is behind Kael again', watched.over && watched.places > 5 && !watched.filming && !watched.bars && watched.mood === null && watched.mode === 'explore' && watched.near, JSON.stringify(watched));
