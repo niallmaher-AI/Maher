@@ -1702,14 +1702,14 @@ async function scenes() {
     game.startChapter(1, false); game.director.clear(); Object.assign(game.state.data.flags, { corin_fate: 'saved', corin_saved: true }); const seen = new Set(), before = JSON.stringify(game.state.data.flags);
     let over = false; game.playScene(() => game.dialogue.run('prophecy')).then(() => { over = true; });
     for (let i = 0; i < 400 && !over; i++) {
-      await D.advance(0.4); await D.real(0); const c = game.camera.camera; if (game.director.filming) seen.add([c.position.x, c.position.y, c.position.z].map((v) => v.toFixed(1)).join());
+      await D.advance(0.4); await D.real(0); const c = game.camera.camera; const q = game.player; if (game.director.filming) seen.add((c.position.x - q.x) * Math.sin(q.yaw) + (c.position.z - q.z) * Math.cos(q.yaw) > 0 ? 'his face' : 'his back');
       if (i === 3 && how === 'left') { game.toMenu(); break; } if (i === 3 && how === 'skipped') D.tap('KeyX'); else if (i > 3) [...document.querySelectorAll('.dialogue.on .choices button')].at(-1)?.click();
     }
     await D.advance(1.5); const p = game.player, c = game.camera.camera.position;
-    return { how, over, places: seen.size, filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8 && Math.abs(game.camera.camera.fov - 0.95) < 0.001, lens: game.camera.camera.fov, flags: JSON.stringify(game.state.data.flags), before };
+    return { how, over, places: [...seen], filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8 && Math.abs(game.camera.camera.fov - 0.95) < 0.001, lens: game.camera.camera.fov, flags: JSON.stringify(game.state.data.flags), before };
   }, how);
   const watched = await film('watched'); await shot('after-a-scene'); const skipped = await film('skipped'), left = await film('left');
-  check(run, 'watched', 'A great conversation is filmed from several places, and then the camera is behind Kael again', watched.over && watched.places > 5 && !watched.filming && !watched.bars && watched.mood === null && watched.mode === 'explore' && watched.near, JSON.stringify(watched));
+  check(run, 'watched', 'A great conversation shows Kael\'s back and then his face, and afterwards the camera is behind Kael again', watched.over && watched.places.length === 2 && !watched.filming && !watched.bars && watched.mood === null && watched.mode === 'explore' && watched.near, JSON.stringify(watched));
   check(run, 'skipped', 'Skipping it leaves the same story, and hands back the camera, the light and the player', skipped.over && !skipped.filming && !skipped.bars && skipped.mood === null && skipped.mode === 'explore' && skipped.near && skipped.flags === watched.flags, JSON.stringify(skipped));
   const again = await ev(async () => { const now = { filming: game.director.filming, mood: game.world.atmosphere.mood }; game.startChapter(4, false); await D.advance(0.5); return { ...now, mode: game.state.mode, chapter: game.chapter }; });
   check(run, 'left', 'Leaving for the main menu in the middle of a scene drops it, and another chapter can begin', !left.bars && !again.filming && again.mood === null && again.chapter === 4, JSON.stringify({ left, again }));
