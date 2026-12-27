@@ -295,7 +295,7 @@ function almshouse(b: Builder, scene: Scene, materials: Materials, root: Transfo
   const sleepers = new TransformNode('sleepers', scene), who = new Builder(scene, materials, b.collision, b.atmosphere, sleepers); sleepers.parent = root; who.random = randomFrom(40);
   SLEEPERS.forEach(([sx, sz], i) => {
     const small = i % 5 === 3; b.box('thatch', sx, 0, sz, 0.95, 0.2, 2, { tint: 0.8, rough: 0.04 }); b.box('cloth', sx, 0.19, sz, 0.98, 0.05, 1.9, { tint: [0.34, 0.31, 0.27], rough: 0.02 });
-    const long = small ? 1 : 1.35; who.ball('cloth', sx, 0.34, sz - 0.12, 0.62, 0.38, long, { tint: SHUTTERS[i % 4].map((c) => c * 1.3 + 0.06) as Rgb, rough: 0.02 }); who.ball('skin', sx, 0.38, sz + 0.72, 0.2, 0.22, 0.24, { tint: [0.8, 0.62, 0.52] }); who.ball('hair', sx, 0.4, sz + 0.79, 0.23, 0.22, 0.22, { tint: i % 3 ? [0.1, 0.07, 0.05] : [0.4, 0.38, 0.35] });
+    const long = small ? 1 : 1.35; who.ball('cloth', sx, 0.27, sz + 0.2, 0.5, 0.26, 0.62, { tint: SHUTTERS[i % 4].map((c) => c * 1.1 + 0.04) as Rgb, rough: 0.02 }); who.ball('cloth', sx + 0.04, 0.26, sz - 0.3, 0.4, 0.21, long * 0.72, { tint: SHUTTERS[i % 4].map((c) => c * 1.1 + 0.04) as Rgb, rough: 0.02 }); b.ball('cloth', sx, 0.27, sz + 0.76, 0.52, 0.12, 0.34, { tint: [0.5, 0.47, 0.42] }); who.ball('skin', sx, 0.38, sz + 0.72, 0.2, 0.22, 0.24, { tint: [0.8, 0.62, 0.52] }); who.ball('hair', sx, 0.4, sz + 0.79, 0.23, 0.22, 0.22, { tint: i % 3 ? [0.1, 0.07, 0.05] : [0.4, 0.38, 0.35] });
     b.blocker(sx, 0, sz, 0.95, 0.75, 2);
   });
   b.atmosphere.castShadow(who.build('sleepers', scene, materials, sleepers));

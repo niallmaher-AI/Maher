@@ -26,13 +26,15 @@ export interface Film {
   seconds: number;
   /** How far in front of the dying one Kael stands. */
   kael: number;
+  /** Where the others in the fight are put, if they are handed to the film. They face the way the dying one does. */
+  others?: { right: number; ahead: number }[];
   shots: Shot[];
   captions: Caption[];
   cues: Cue[];
   /** How the world must look afterwards. It always runs, also when the player skips, so nothing may depend on the cues. */
   end: (s: FilmSet) => void;
 }
-export interface FilmRequest { film: Film; boss: Actor; /** Where the scene is played. Without it, where the fight ended. */ mark?: { x: number; z: number; yaw: number } }
+export interface FilmRequest { film: Film; boss: Actor; /** Those who stood beside the boss, in the order of `film.others`. */ others?: Actor[]; /** Where the scene is played. Without it, where the fight ended. */ mark?: { x: number; z: number; yaw: number } }
 
 export const smooth = (k: number): number => k * k * (3 - 2 * k);
 

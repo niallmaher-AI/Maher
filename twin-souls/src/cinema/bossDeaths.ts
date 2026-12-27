@@ -10,13 +10,18 @@ export const BOSS_FILMS: Partial<Record<string, { film: Film; mark?: { x: number
   guardian: { film: FILMS.guardian, mark: { x: 51, z: 42, yaw: -Math.PI / 2 } },
   thrale: { film: FILMS.thrale },
   herald: { film: FILMS.herald },
+  // In the middle of the round floor where he drilled them.
+  first_rank: { film: FILMS.firstRank, mark: { x: 1100, z: 79.6, yaw: Math.PI } },
+  // On the road, with his men behind him and the gate behind Kael.
+  kings_captain: { film: FILMS.captain, mark: { x: 1001, z: 39.6, yaw: 0 } },
 };
 
 /**
  * Plays the film for this boss, if there is one, inside a scene that is already running. Returns true if a film was played:
  * the figure is then hidden, and the caller should remove it. Returns false if the boss has no film, and changes nothing.
+ * `others` are the ones who fought beside the boss. The film moves them, but their owner still removes them.
  */
-export async function playBossDeath(game: Game, id: string, boss: Actor): Promise<boolean> {
+export async function playBossDeath(game: Game, id: string, boss: Actor, others: Actor[] = []): Promise<boolean> {
   const entry = BOSS_FILMS[id]; if (!entry) return false;
-  await game.cinema.play({ ...entry, boss }); return true;
+  await game.cinema.play({ ...entry, boss, others }); return true;
 }

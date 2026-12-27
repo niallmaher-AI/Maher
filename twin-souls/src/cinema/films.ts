@@ -6,7 +6,7 @@ import { Color3 } from '@babylonjs/core';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
 import type { Film } from './Film';
 
-const EMBER = new Color3(1, 0.78, 0.5), FREED = new Color3(0.75, 0.9, 1);
+const EMBER = new Color3(1, 0.78, 0.5), FREED = new Color3(0.75, 0.9, 1), PALE = new Color3(0.45, 0.72, 1), VAULT_LAMP = new Color3(0.75, 0.88, 1);
 
 /** The Guardian of Two Souls has stood watch since before there were kings. Its charge goes to Kael, and the stone lets go. */
 const guardian: Film = {
@@ -50,7 +50,7 @@ const thrale: Film = {
     { at: 6.0, eye: [0.75, 1.75, 3.0], toEye: [0.65, 1.7, 2.7], look: [-0.05, 1.05, 0], lens: 0.62 },
     { at: 10.2, eye: [3.6, 1.2, 0.9], toEye: [3.2, 1.2, 0.9], look: [0, 1.0, 0.85], lens: 0.62 },
     { at: 13.4, eye: [-2.4, 0.8, 3.4], toEye: [-2.1, 0.8, 3.1], look: [0, 1.1, 0.2] },
-    { at: 17.0, eye: [1.7, 0.4, 3.3], look: [0, 1.7, 0], toLook: [0, 5.2, -0.6], lens: 0.85 },
+    { at: 17.0, eye: [1.7, 0.4, 3.3], look: [0, 1.7, 0], toLook: [0, 4.7, -0.6], lens: 0.75 },
     { at: 20.3, eye: [2.2, 1.0, 3.4], toEye: [3.6, 2.7, 5.4], look: [0, 0.8, 0.8] },
   ],
   captions: [
@@ -68,7 +68,7 @@ const thrale: Film = {
     { at: 13.4, do: (s) => { s.shatter('ash', 420, 0.4); } },
     { at: 13.8, do: (s) => { s.sound('whisper'); s.burst([0, 0.5, 0], EMBER, 40, true); } },
     { at: 14.5, do: (s) => { s.burst([0, 1.0, 0], EMBER, 40, true); } },
-    { at: 15.2, do: (s) => { s.sound('light'); s.soul(FREED, [[0, 1.0, 0], [0.3, 1.5, 0.3], [-0.4, 3.2, 0], [0.3, 7, -1], [0, 15, -3]], 5.4); } },
+    { at: 15.2, do: (s) => { s.sound('light'); s.soul(FREED, [[0, 1.0, 0], [0.3, 1.5, 0.3], [-0.3, 2.8, 0.1], [0.2, 5, -0.6], [0, 11, -3]], 5.8); } },
     { at: 17.0, do: (s) => { s.kael('kneel'); } },
     { at: 20.6, do: (s) => { s.sound('bell'); } },
   ],
@@ -106,4 +106,80 @@ const herald: Film = {
   end: (s) => { s.hide(); },
 };
 
-export const FILMS = { guardian, thrale, herald };
+/**
+ * The First Rank, in the vault. The ensign has asked everyone who came down for his relief. Kael calls the roll, each of the
+ * three answers, and they are let go. The other dead in the hall are still waiting: the conversation afterwards is theirs.
+ */
+const firstRank: Film = {
+  seconds: 26, kael: 3.4, others: [{ right: -2.1, ahead: -0.5 }, { right: 2.1, ahead: -0.5 }],
+  shots: [
+    { at: 0, eye: [1.7, 1.9, 6.6], toEye: [1.3, 1.8, 5.7], look: [0, 1.15, 0] },
+    { at: 4.2, eye: [-0.95, 1.0, 2.3], toEye: [-0.8, 1.05, 2.0], look: [0, 1.25, 0.1], lens: 0.6 },
+    { at: 7.2, eye: [0.9, 1.9, -1.9], toEye: [0.7, 1.9, -1.6], look: [-0.1, 1.35, 3.4], lens: 0.62 },
+    { at: 10.6, eye: [-4.4, 1.3, 2.4], toEye: [-3.7, 1.3, 2.7], look: [0.2, 1.0, -0.4], lens: 0.8 },
+    { at: 15.2, eye: [0.85, 1.15, 2.3], toEye: [0.7, 1.2, 2.0], look: [0, 1.38, 0.1], lens: 0.6 },
+    { at: 19.4, eye: [2.5, 0.8, 4.4], toEye: [2.3, 0.9, 4.1], look: [0, 1.2, 0], toLook: [0, 2.1, 0] },
+    { at: 22.6, eye: [1.4, 1.1, 5.6], toEye: [2.6, 2.4, 8.6], look: [0, 0.9, 0.3], toLook: [0, 1.3, 0] },
+  ],
+  captions: [
+    { at: 4.8, until: 6.9, who: 'The Ensign', text: 'Relief?' },
+    { at: 7.6, until: 10.4, who: 'Kael', text: 'First Rank. Answer the roll.' },
+    { at: 11.0, until: 12.7, who: 'First shield', text: 'Here.' },
+    { at: 13.1, until: 14.8, who: 'Second shield', text: 'Here.' },
+    { at: 15.6, until: 17.2, who: 'The Ensign', text: 'Here.' },
+    { at: 17.4, until: 19.3, who: 'Kael', text: 'You are relieved.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.other(0, 'kneel', true); s.other(1, 'kneel', true); s.kael(null); s.plantSword([-0.85, 0, 0.6]); s.lamp([2.2, 3.6, 3.4], VAULT_LAMP, 15, 16); } },
+    // He is still beating time with his heel, and it is slowing down.
+    { at: 0.5, do: (s) => { s.sound('knock'); } },
+    { at: 1.6, do: (s) => { s.sound('knock'); } },
+    { at: 3.1, do: (s) => { s.sound('knock'); } },
+    { at: 4.2, do: (s) => { s.pose('gaze'); s.eyes(3, 0.8); } },
+    { at: 10.6, do: (s) => { s.shatter('ash', 420, 1.5, s.others[0], PALE); s.shatter('ash', 420, 3.6, s.others[1], PALE); } },
+    { at: 12.1, do: (s) => { s.sound('whisper'); s.soul(PALE, [[-2.1, 1.0, -0.5], [-2.0, 2.6, -0.4], [-1.5, 6, -0.8], [-1, 10.5, -1]], 4.4); } },
+    { at: 14.2, do: (s) => { s.sound('whisper'); s.soul(PALE, [[2.1, 1.0, -0.5], [2.0, 2.6, -0.4], [1.5, 6, -0.8], [1, 10.5, -1]], 4.4); } },
+    { at: 17.9, do: (s) => { s.eyes(0, 1.2); } },
+    { at: 19.4, do: (s) => { s.shatter('ash', 420, 0.2, s.boss, PALE); } },
+    { at: 19.8, do: (s) => { s.sound('light'); s.burst([0, 0.8, 0], PALE, 40, true); s.soul(PALE, [[0, 1.0, 0], [0.3, 1.7, 0.2], [-0.2, 4, 0], [0, 10.5, -0.5]], 5); } },
+    { at: 22.6, do: (s) => { s.kael('kneel'); } },
+  ],
+  end: (s) => { s.plantSword([-0.85, 0, 0.6]); s.hide(); s.others.forEach((a) => s.hide(a)); },
+};
+
+/**
+ * Captain Verrin, on the road below the gate, when Kael has accepted the army. He is a living man, so nothing glows and
+ * nothing rises. He falls in the snow, and the last shot shows who is standing behind Kael.
+ */
+const captain: Film = {
+  seconds: 23, kael: 1.75, others: [{ right: -2.3, ahead: -2.2 }, { right: 2.4, ahead: -2.6 }],
+  shots: [
+    { at: 0, eye: [3.3, 1.35, 1.7], toEye: [2.7, 1.3, 1.5], look: [0, 1.25, 0.8] },
+    { at: 2.7, eye: [-1.6, 0.95, 1.25], toEye: [-1.4, 1.0, 1.15], look: [0, 1.0, 0], lens: 0.62 },
+    { at: 6.6, eye: [1.25, 1.35, 1.75], toEye: [1.1, 1.3, 1.6], look: [0, 1.1, 0], lens: 0.58 },
+    { at: 10.8, eye: [-2.2, 0.9, 1.2], toEye: [-2.0, 0.9, 1.1], look: [0, 1.0, 0.5], lens: 0.66 },
+    { at: 14.2, eye: [3.4, 0.55, 2.4], toEye: [3.1, 0.55, 2.2], look: [0, 0.6, 0.2] },
+    { at: 17.6, eye: [-1.3, 0.7, -3.4], toEye: [-1.9, 2.2, -5.0], look: [0, 1.1, 1.8], toLook: [0, 1.1, 3.0], lens: 0.8 },
+  ],
+  captions: [
+    { at: 3.3, until: 6.3, who: 'Captain Verrin', text: 'I held the lantern, the first time.' },
+    { at: 6.9, until: 10.5, who: 'Captain Verrin', text: 'I was a boy. Nobody told me what the saws were for.' },
+    { at: 11.2, until: 14.0, who: 'Captain Verrin', text: 'If he asks you... I did not run.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.speed = 0.36; s.pose(null); s.boss.model.guard = true; s.other(0, 'kneel'); s.other(1, 'kneel'); s.kael('heavy', true); s.sound('swing'); } },
+    { at: 1.8, do: (s) => { s.sound('hit'); s.shake(0.1); s.pose('stagger'); } },
+    { at: 2.7, do: (s) => { s.speed = 1; s.pose('kneel'); s.sound('knock'); s.kael(null, true); } },
+    { at: 4.4, do: (s) => { s.kael(null); } },
+    { at: 6.6, do: (s) => { s.pose('gaze'); } },
+    { at: 14.2, do: (s) => { s.kaelTo([0.5, 0, 2.7]); } },
+    { at: 14.4, do: (s) => { s.pose('fall'); } },
+    { at: 15.3, do: (s) => { s.sound('knock'); } },
+    // Kael has stood the captain's sword in the snow beside him.
+    { at: 17.6, do: (s) => { s.plantSword([-0.8, 0, 0.9]); s.kael(null); } },
+    { at: 18.4, do: (s) => { s.sound('bell'); } },
+  ],
+  end: (s) => { s.plantSword([-0.8, 0, 0.9]); s.hide(); },
+};
+
+export const FILMS = { guardian, thrale, firstRank, captain, herald };

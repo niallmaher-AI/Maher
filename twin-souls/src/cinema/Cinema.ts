@@ -36,14 +36,16 @@ export class Cinema {
   /** Slow motion: the share of normal speed at which people move. */
   get speed(): number { return this.showing?.set.speed ?? 1; }
   /** Has this figure already come apart? */
-  hides(a: Actor): boolean { return this.showing?.set.boss === a && this.showing.set.hidden; }
+  hides(a: Actor): boolean { return !!this.showing?.set.gone.has(a); }
 
   play(request: FilmRequest): Promise<void> {
-    const { film, boss, mark } = request, g = this.game; this.stop();
-    if (mark) boss.place(mark.x, boss.y, mark.z, mark.yaw);
-    const k = toWorld([0, 0, film.kael], boss); g.player.stop(); g.player.place(k.x, boss.y, k.z, boss.yaw + Math.PI); g.kael.drawWeapons(true);
+    const { film, boss, others = [], mark } = request, g = this.game; this.stop();
+    const ground = (x: number, z: number) => { const y = g.world.collision.groundAt(x, z, boss.y + 0.5, 1.5); return y > -100 ? y : boss.y; };
+    if (mark) boss.place(mark.x, ground(mark.x, mark.z), mark.z, mark.yaw);
+    others.forEach((a, i) => { const at = film.others?.[i]; if (at) { const p = toWorld([at.right, 0, at.ahead], boss); a.place(p.x, ground(p.x, p.z), p.z, boss.yaw); } });
+    const k = toWorld([0, 0, film.kael], boss); g.player.stop(); g.player.place(k.x, ground(k.x, k.z), k.z, boss.yaw + Math.PI); g.kael.drawWeapons(true);
     this.root.classList.add('on'); g.hud.setPrompt(null);
-    return new Promise((resolve) => { this.showing = { request, set: new FilmSet(g, boss), time: 0, next: 0, resolve, ending: false }; this.update(0); });
+    return new Promise((resolve) => { this.showing = { request, set: new FilmSet(g, boss, others), time: 0, next: 0, resolve, ending: false }; this.update(0); });
   }
   skip(): void { if (this.showing && !this.showing.ending) void this.finish(); }
 

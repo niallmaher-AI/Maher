@@ -16,7 +16,7 @@ export function giveSpear(model: CharacterModel, scene: Scene, materials: Materi
   if (!hand) return model;
   const spear = new TransformNode('spear', scene), b = new MeshBatch(); spear.parent = hand; spear.position.set(-0.028, -0.082, 0.012);
   b.beam('wood', [0, 0, -0.72], [0, 0, 1.15], 0.032, { tint: 0.45 }); b.beam('metal', [0, 0, 1.12], [0, 0, 1.3], 0.014, { tint: 0.55 }, 0.07); b.beam('metal', [0, 0, 1.28], [0, 0, 1.44], 0.01, { tint: 0.6 }, 0.035); b.beam('cloth', [0, 0, 1.02], [0, 0, 1.12], 0.05, { tint: [0.1, 0.03, 0.03] });
-  b.build('spear', scene, materials, spear, false);
+  b.build('spear', scene, materials.carried, spear, false);
   const UPRIGHT = -1.35, LEVEL = 1.1, update = model.update.bind(model); spear.rotation.x = UPRIGHT;
   model.update = (dt) => { update(dt); spear.rotation.x += ((model.guard ? LEVEL : UPRIGHT) - spear.rotation.x) * Math.min(1, dt * 10); };
   return model;
