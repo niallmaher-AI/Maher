@@ -41,15 +41,23 @@ export class PauseMenu {
   private show(kind: string, ...children: HTMLElement[]): void { this.root.className = `menu on ${kind}`; this.root.replaceChildren(el('div', { class: 'menu-box' }, ...children)); (this.root.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true }); }
   private item(text: string, action: () => void, disabled = false): HTMLElement { return el('button', { text, disabled, onclick: () => { this.game.audio.start(); this.game.audio.play('click'); action(); } }); }
 
+  /** The first page. It stays this short however many chapters there are: they have a page of their own. */
   main(): void {
-    const g = this.game, begun = ALL_CHAPTERS.filter((c) => g.saves.load(c)).reverse(), first = CHAPTERS[begun[0] ?? 1];
+    const g = this.game, latest = ALL_CHAPTERS.filter((c) => g.saves.load(c)).at(-1), first = CHAPTERS[latest ?? 1];
     this.show('title', el('h1', { text: 'The Twin Souls' }), el('p', { class: 'sub', text: `Chapter ${first.word}: ${first.title}` }),
-      // It is one story, so the furthest chapter comes first. The earlier ones stay open to go back to.
-      ...begun.map((c, i) => this.item(i ? `Return to Chapter ${CHAPTERS[c].word}` : c === 1 ? 'Continue' : `Continue Chapter ${CHAPTERS[c].word}`, () => g.continueGame(c))),
-      this.item('New Game', () => begun.includes(1) ? this.confirm('Start again? Your saved game of Chapter One will be replaced.', () => this.chooseDifficulty(), () => this.main()) : this.chooseDifficulty()),
-      ...ALL_CHAPTERS.filter((c) => c > 1).map((c) => this.item(`Start at Chapter ${CHAPTERS[c].word}`, () => this.startAt(c))),
+      ...(latest ? [this.item(latest === 1 ? 'Continue' : `Continue Chapter ${first.word}`, () => g.continueGame(latest))] : []),
+      this.item('New Game', () => this.newGame(() => this.main())), this.item('Chapters', () => this.chapters()),
       this.item('Settings', () => this.settings(() => this.main())), this.item('Controls', () => this.controls(() => this.main())), this.item('Back up my progress', () => this.backup()), ...(g.notes.all.length ? [this.item('My notes', () => this.notes(() => this.main()))] : []),
       ...(g.saves.available ? [] : [el('p', { class: 'warn', text: 'This browser window is blocking saved games. You can play, but progress will not be kept.' })]));
+  }
+  private newGame(back: () => void): void { const start = () => this.chooseDifficulty(undefined, back); if (this.game.saves.load(1)) this.confirm('Start again? Your saved game of Chapter One will be replaced.', start, back); else start(); }
+  /** A button with a smaller line under its name, for pages with many places to choose from. */
+  private card(name: string, about: string, action: () => void): HTMLElement { const b = this.item(name, action); b.append(el('small', { text: about })); return b; }
+  /** Every chapter, two to a row. Choosing one offers to go on with it or to begin it. */
+  private chapters(): void {
+    const g = this.game;
+    this.show('pause cards', el('h1', { text: 'Chapters' }), el('p', { class: 'sub', text: 'Each chapter keeps its own saved game.' }),
+      el('div', { class: 'cards' }, ...ALL_CHAPTERS.map((c) => { const s = g.saves.load(c), { word, title } = CHAPTERS[c]; return this.card(`Chapter ${word}`, s ? `${title}. Level ${s.stats.level}, ${minutes(s)}` : title, () => this.startAt(c)); })), this.item('Back', () => this.main()));
   }
   /** What the tester had begun to write when the page was closed. */
   private draft = { text: '', kind: 'bug' as NoteKind };
@@ -105,14 +113,16 @@ export class PauseMenu {
       ...(choices.length ? [el('h2', { text: 'What you chose' }), el('ul', { class: 'deeds' }, ...choices.map((text) => el('li', { text })))] : []),
       el('h2', { text: 'Now' }), el('p', { text: `${controls.fill(g.quests.objective)}.` }), this.item(leave, back));
   }
-  /** Who begins a later chapter: the Kael who finished the one before it, or a ready-made one. */
+  /** One chapter: go on where it was left, or begin it with the Kael who finished the one before, or with a ready-made one. */
   private startAt(chapter: Chapter): void {
-    const g = this.game, { word, title, about, ready } = CHAPTERS[chapter], before = CHAPTERS[(chapter - 1) as Chapter].word, old = g.saves.load((chapter - 1) as Chapter), mine = canCarryOver(old), again = () => this.startAt(chapter);
-    const begin = (own: boolean) => { const go = () => this.chooseDifficulty(() => g.startChapter(chapter, own), again); if (g.saves.load(chapter)) this.confirm(`Start again? Your saved game of Chapter ${word} will be replaced. Your other chapters are not affected.`, go, again); else go(); };
-    this.show('pause', el('h1', { text: `Chapter ${word}` }), el('p', { class: 'sub', text: `${title}. ${about}` }),
+    const g = this.game, { word, title, about, ready } = CHAPTERS[chapter], again = () => this.startAt(chapter), saved = g.saves.load(chapter);
+    const top = [el('h1', { text: `Chapter ${word}` }), el('p', { class: 'sub', text: about ? `${title}. ${about}` : `${title}.` }), ...(saved ? [this.item('Go on where I left off', () => g.continueGame(chapter)), el('p', { class: 'sub about', text: `Level ${saved.stats.level}, ${minutes(saved)}.` })] : [])], back = this.item('Back', () => this.chapters());
+    if (chapter === 1) { this.show('pause', ...top, this.item('Begin a new game', () => this.newGame(again)), back); return; }
+    const before = CHAPTERS[(chapter - 1) as Chapter].word, old = g.saves.load((chapter - 1) as Chapter), mine = canCarryOver(old);
+    const begin = (own: boolean) => { const go = () => this.chooseDifficulty(() => g.startChapter(chapter, own), again); if (saved) this.confirm(`Start again? Your saved game of Chapter ${word} will be replaced. Your other chapters are not affected.`, go, again); else go(); };
+    this.show('pause', ...top,
       ...(mine ? [this.item('Bring my own Kael', () => begin(true)), el('p', { class: 'sub about', text: `Level ${old.stats.level}, with everything he owns and ${old.gold} gold. Your Chapter ${before} save stays as it is.` })] : []),
-      this.item('Start with a ready-made Kael', () => begin(false)), el('p', { class: 'sub about', text: `${ready}${mine ? '' : ` To bring your own Kael, finish Chapter ${before} first.`}` }),
-      this.item('Back', () => this.main()));
+      this.item('Start with a ready-made Kael', () => begin(false)), el('p', { class: 'sub about', text: `${ready}${mine ? '' : ` To bring your own Kael, finish Chapter ${before} first.`}` }), back);
   }
   private chooseDifficulty(start: () => void = () => this.game.startNew(), back: () => void = () => this.main()): void {
     const g = this.game;
@@ -235,9 +245,9 @@ export class PauseMenu {
   travel(): Promise<Chapter | null> {
     const g = this.game, { chapter } = g.state.data, stirred = g.state.has('chapter_four_complete');
     const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || VISITS[c])).reverse();
-    return new Promise((r) => { const pick = (text: string, to: Chapter | null) => this.item(text, () => { this.close(); r(to); });
-      this.show('pause travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
-        ...places.flatMap((c) => { const v = VISITS[c]; return [pick(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c), el('p', { class: 'sub about', text: c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before })]; }), pick('Stay here', null)); });
+    return new Promise((r) => { const go = (to: Chapter | null) => () => { this.close(); r(to); };
+      this.show('pause cards travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
+        el('div', { class: 'cards' }, ...places.map((c) => { const v = VISITS[c]; return this.card(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before, go(c)); })), this.item('Stay here', go(null))); });
   }
   /** The end of Chapter One, which leads straight on. Returns what the player chose to do. */
   ending(): Promise<Onward> {
