@@ -71,7 +71,7 @@ export const MOOR_PARLEY: Record<string, Conversation> = {
     deceit: { who: 'Quarryman', text: 'What\'s he want now? If it\'s about that harness, I never signed for it.', do: [{ set: 'talked_mq_quarrymen' }, { set: 'quarrymen_deceit' }, { decision: 'quarrymen', text: 'You sent the dead quarrymen to a foreman who was not there.' }] },
   } },
 };
-export const MOOR_AT_REST: Record<string, string> = { mq_drovers: 'mq_counted', mq_quarrymen: 'mq_shift_over' };
+export const MOOR_AT_REST: Record<string, string> = { mq_drovers: 'mq_counted', mq_quarrymen: 'quarrymen_mercy' };
 
 /**
  * What she has against him: one line for each thing that Kael did, since the old city, that went against the sword who has now left.

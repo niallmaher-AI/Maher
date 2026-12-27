@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: Chapters One to Six, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: Chapters One to Seven, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -25,7 +25,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
 | `npm test` | Runs 447 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Four play Chapter Seven: the moor and the quarry (`-- dark` and `-- bright`), and its end (`-- sunny` and `-- moth`), once for each sword. Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -279,6 +279,29 @@ Each puzzle can be begun again from the pause menu, and **Listen** gives three h
 
 **The sword that goes.** One of the two swords leaves Kael at the end, and takes her powers with her. It is the one that he has listened to least, by the choices in Chapters Three to Six. Her fitting stays, on a plain sword.
 
+## Chapter Seven: One Sword
+
+![The way up to the quarry](docs/images/high-moor.jpg)
+
+It opens on a drove road, high up. Finish Chapter Six and choose to go on, or choose **Start at Chapter Seven** on the main menu to begin with a ready-made Kael at level 16. It has its own save.
+
+This part contains spoilers.
+
+1. Ask at the bothy, on the west side of the road, whether anybody has gone by.
+2. Read the stone at the edge of the bog. Go over by the tussocks: gorse, heather, bog-cotton, and gorse again, straight on or to one side and never from corner to corner. A wrong one puts Kael back on the bank, wet to the knee.
+3. Make the balance beside the quarry gate hang level. The plate on it says what everything weighs. A weight may go in either pan.
+4. Speak to the man beside the cold forge, on the west side of the quarry.
+5. Go to the First Cut, at the north end. Kael fights this one alone, with one sword and half his powers. **Answer her** costs a turn, stops her next blow, and takes some of the weight out of the rest. It can be done once, and once more for everything that Kael has found out for her on the way: up to five.
+6. Speak to the man who has come out of his house.
+
+It plays with either sword gone. What she holds against him comes from the choices in earlier chapters. If Kael falls, he can try the fight again.
+
+Each puzzle can be begun again from the pause menu, and **Listen** gives three hints beside it.
+
+**Hidden places:** eight. The harness, the amber pommel and the black crossguard can be seen on Kael.
+
+**Eclipse.** Once both swords are his again, one attack uses both of them. It costs 90 Spirit Energy, needs nobody's guard to be down, and strikes every enemy in the fight.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -302,13 +325,14 @@ Each puzzle can be begun again from the pause menu, and **Listen** gives three h
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
-| **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone, the five households, Constance Vellacott the Archivist, Low Ferry, Kael's mother Annis, the two Humphreys and Dora were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Eclipse, the combined attack** | Locked until the end of Chapter Seven, and then works in every fight. It uses the movements and lights of the other sword powers |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone, the five households, Constance Vellacott the Archivist, Low Ferry, Kael's mother Annis, the two Humphreys and Dora, Hesper's grandmother, the Moss, the Sisters and the First Cut were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
 | **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
 | **Chapter Four** | Complete from the stair to the last scene. The streets are simple shapes. The baker and the woman with the cart in Ostrey borrow the figures of Lowrie and Hesper. The choices that decide the later chapters are recorded, and have no effect yet |
 | **Chapter Five** | Complete from the north road to the last scene. The four thousand are about thirty figures and many tents, and those who do not speak borrow the figures of others. The hills, trees and tents are simple shapes |
-| **Chapter Six** | Complete from the landing stage to the last scene. The porters borrow Lowrie's figure, the copyists the nurse's, the drowned sailors a villager's, and the two shades Wren's. The books cannot be taken down, apart from the ones that offer to be read. The sword that leaves cannot be won back yet: that is Chapter Seven |
+| **Chapter Six** | Complete from the landing stage to the last scene. The porters borrow Lowrie's figure, the copyists the nurse's, the drowned sailors a villager's, and the two shades Wren's. The books cannot be taken down, apart from the ones that offer to be read. The sword that leaves is won back in Chapter Seven |
+| **Chapter Seven** | Complete from the drove road to the last scene. The two sisters are glowing figures that borrow Wren's shape, Gran borrows the nurse's, the smith Brannoc's, and the drovers and the quarrymen those of the dead in earlier chapters. The hills, rocks and half-made people are simple shapes |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. In Chapter Five it decides how each night goes. Fires do not heal, and doorways have no door. Enemies walk past buildings, except at the wall in Chapter Five. Heaps and trees do not grow back, except in the camp |

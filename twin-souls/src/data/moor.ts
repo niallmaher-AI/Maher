@@ -30,7 +30,7 @@ export const MOOR_PLACES = [
   { id: 'mq_l_road', name: 'The Drove Road', x: MX, z: -44, radius: 9 }, { id: 'mq_l_bothy', name: 'The Bothy', x: BOTHY.x, z: BOTHY.z, radius: 7 }, { id: 'mq_l_fold', name: 'The Fold', x: FOLD.x, z: FOLD.z, radius: 6 },
   { id: 'mq_l_peat', name: 'The Peat House', x: PEAT.x, z: PEAT.z, radius: 7 }, { id: 'mq_l_moss', name: 'The Moss', x: MX, z: -2, radius: 8 }, { id: 'mq_l_sisters', name: 'The Sisters', x: SISTERS.x, z: SISTERS.z, radius: 7 },
   { id: 'mq_l_way', name: 'The Wayhouse', x: WAYHOUSE.x, z: WAYHOUSE.z, radius: 7 }, { id: 'mq_l_gate', name: 'The Quarry Gate', x: MX, z: 44, radius: 6 }, { id: 'mq_l_smithy', name: 'The Smith\'s House', x: SMITHY.x, z: SMITHY.z, radius: 7 },
-  { id: 'mq_l_lodge', name: 'The Quarrymen\'s Lodge', x: LODGE.x, z: LODGE.z, radius: 7 }, { id: 'mq_l_cut', name: 'The First Cut', x: MX, z: 92, radius: 9 },
+  { id: 'mq_l_lodge', name: 'The Lodge', x: LODGE.x, z: LODGE.z, radius: 7 }, { id: 'mq_l_cut', name: 'The First Cut', x: MX, z: 92, radius: 9 },
 ];
 
 export const MOOR_QUEST: QuestStep[] = [

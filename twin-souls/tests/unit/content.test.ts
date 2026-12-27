@@ -14,7 +14,7 @@ describe('story data', () => {
     while (queue.length) {
       const n = queue.pop()!; if (reached.has(n)) continue; reached.add(n);
       const node = talk.nodes[n]; expect(node, `${id}.${n}`).toBeDefined();
-      checkEffects(node.do); if (node.to) queue.push(node.to);
+      checkEffects(node.do); if (node.to) queue.push(node.to); node.fork?.forEach((f) => { checkConditions(f.if); queue.push(f.to); });
       node.choices?.forEach((c) => { checkEffects(c.do); checkConditions(c.if); if (c.to) queue.push(c.to); });
       if (node.choices) expect(node.choices.some((c) => !c.if), `${id}.${n} can trap the player`).toBe(true);
     }

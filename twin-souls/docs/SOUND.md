@@ -39,6 +39,8 @@ These are design choices, not findings.
 | The camp | G Mixolydian, about 66 beats a minute. A plain song for harp, flute and humming voices | Many small fires, wind over an open field, a few birds |
 | Greywater, the island | E Aeolian, about 52 beats a minute. A rowing song for flute, harp and humming voices | The sea on every side, wind, very few birds |
 | The archive | The same mode and speed, one note at a time, with rests. Harp, flute and voices | Lamps burning, a low hum, one slow drip |
+| The high moor | D Dorian, about 50 beats a minute. A tune for two voices, with one of them missing at first. Flute, harp and voices | A great deal of wind, and a few birds |
+| The quarry | The same mode, a note at a time. Harp, bell, flute and voices | Wind over the top, a low hum, drips |
 | Fights | A piece for each chapter, in the same mode as the rest of it | The same sounds, at half their level |
 
 ## What the weather and the night do

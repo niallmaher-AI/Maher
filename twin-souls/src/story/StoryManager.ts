@@ -37,7 +37,7 @@ import { notice, slip, suspect, type Slip } from './Watch';
 interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
 const OBELISK_SECONDS = 22;
 /** What still works in a place that Kael has come back to, besides plain finds and things to read. */
-const ON_VISITS = /^(home_|climb_|cistern_|sleepers|belfry_view|crown|gate_chalk|second_inscription)/;
+const ON_VISITS = /^(home_|climb_|cistern_|sleepers|belfry_view|crown|gate_chalk|second_inscription|gw_enter_again|gw_leave)/;
 /** People who are busy, and do not turn to look at Kael. */
 const BUSY = ['brannoc', 'trial', 'guardian', 'body', 'guard', 'u_king', 'crowd', 'foe', 'host', 'marshal', 'escort', 'archivist', 'gw_shade', 'mq_sister', 'mq_twin', 'mq_stone0', 'mq_stone1', 'mq_stone2', 'rank0', 'rank1', 'rank2', 'rank3', 'rank4', 'rank5'];
 /** Where Tam stays once he is safe: x, y, z and the way he faces. */

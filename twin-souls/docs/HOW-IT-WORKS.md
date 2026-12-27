@@ -164,6 +164,20 @@ The island and the archive stand five kilometres east, and the archive is fourte
 
 **The sword that goes** is worked out by `whoLeaves` in `src/story/Legacy.ts`, from the leanings in `src/data/legacy.ts`. It is written down once, in the flag `sword_left`. `TwinSouls.ts` asks that flag before it allows a power, so no other part of the game needs to know.
 
+### Chapter Seven: one chapter for two swords
+
+The moor and the quarry stand six kilometres east. `src/world/MoorShape.ts` is the plan, `Moor.ts` builds it, `src/data/moor.ts` and `moorTalk.ts` are the story, `src/story/MoorLife.ts` works the puzzles, and `src/story/MoorFinale.ts` has the great scenes.
+
+**Either sword may be the one that left,** so every scene has to work both ways. Writing the chapter twice would mean mending every mistake twice. Instead, a part of a conversation may have a `fork`: the same conversation goes one way or the other, by a condition, and comes together again afterwards. The words `{mate}` and `{grudges}` are filled in by `MoorLife.words()` just before they are spoken: the name of the sword who stayed, and what the other one has against Kael.
+
+**The way over the bog is found, not written down.** `src/story/MoorPuzzles.ts` holds the plants and the rule. `waysOver` walks every path that the rule allows, and a test proves that there is exactly one. The hints read the same answer, so they cannot be wrong.
+
+**The sister's fight** is an add-on rule: `sisterRule` in `BossRules.ts`, with its numbers in `BOSS.sister`. How many times she can be answered depends on `REASONS` in `src/data/moor.ts`.
+
+**Eclipse** is in `src/magic/Eclipse.ts`. `TwinSouls.together` says whether it may be used: Kael must have learned it, and neither sword may be gone.
+
+**Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
@@ -256,6 +270,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Four | `src/data/under.ts` and `src/data/underTalk.ts` |
 | Anything said or found in Chapter Five | `src/data/camp.ts` and `src/data/campTalk.ts` |
 | Anything said or found in Chapter Six | `src/data/archive.ts` and `src/data/archiveTalk.ts` |
+| Anything said or found in Chapter Seven | `src/data/moor.ts` and `src/data/moorTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |

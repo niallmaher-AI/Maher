@@ -359,7 +359,7 @@ const sisters = (left: 'solara' | 'umbra'): Film => {
     shots: [
       { at: 0, eye: [2.2, 1.5, 3.0], toEye: [1.7, 1.4, 2.5], look: [0.3, 0.95, 0] },
       { at: 4.6, eye: [-0.5, 1.35, 1.7], toEye: [-0.35, 1.4, 1.5], look: [0.32, 1.32, 0], lens: 0.6 },
-      { at: 8.6, eye: [1.9, 1.9, -2.2], toEye: [1.5, 2.0, -2.0], look: [0.1, 1.5, 2.4], lens: 0.75 },
+      { at: 8.6, eye: [2.3, 2.0, -2.6], toEye: [1.9, 2.05, -2.4], look: [0.2, 1.25, 1.2], lens: 0.8 },
       { at: 12.4, eye: [-3.2, 1.2, 4.6], toEye: [-3.6, 1.6, 5.2], look: [0.2, 2.2, 1.2], toLook: [0.1, 3.0, 1.6] },
       { at: 17.0, eye: [1.4, 1.9, 5.2], toEye: [1.0, 1.8, 4.6], look: [0, 1.5, 2.6], lens: 0.7 },
     ],
@@ -372,13 +372,13 @@ const sisters = (left: 'solara' | 'umbra'): Film => {
       { at: 1.0, do: (s) => { s.other(0, 'reach', false); } },
       { at: 5.0, do: (s) => { s.pose('reach', false); s.sound('light'); } },
       { at: 8.6, do: (s) => { s.pose('gaze', false); s.other(0, 'gaze', false); s.kael('gaze', false); } },
-      { at: 12.4, do: (s) => { s.burst([0, 1.1, 0], hers, 70, true); s.burst([0.62, 1.1, 0], other, 70, true); s.sound('shadow'); s.hide(); } },
+      { at: 12.4, do: (s) => { s.burst([0, 1.1, 0], hers, 70, true); s.burst([0.62, 1.1, 0], other, 70, true); s.sound('shadow'); s.hide(); s.hideOther(0); } },
       { at: 12.5, do: (s) => { s.soul(hers, [[0, 1.2, 0], [1.2, 2.6, 0.7], [-0.9, 3.3, 1.6], [0.2, 1.6, 2.6]], 3.6, () => { s.sound('perfect'); s.burst([0.2, 1.6, 2.6], hers, 50); }); } },
       { at: 12.6, do: (s) => { s.soul(other, [[0.62, 1.2, 0], [-0.8, 2.8, 0.8], [1.1, 3.2, 1.7], [-0.2, 1.6, 2.6]], 3.6, () => { s.burst([-0.2, 1.6, 2.6], other, 50); }); } },
       { at: 17.2, do: (s) => { s.sound('bell'); s.kael('gaze', false); } },
       { at: 19.6, do: (s) => { s.kael(null, false); } },
     ],
-    end: (s) => { s.hide(); },
+    end: (s) => { s.hide(); s.hideOther(0); },
   };
 };
 

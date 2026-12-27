@@ -63,7 +63,7 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   for (let j = 0, i = 0; j < H; j++) for (let k = 0; k < W; k++, i += 4) {
     const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, big = fbm(x * 0.05, z * 0.05, 3, 171), patch = fbm(x * 0.11, z * 0.11, 2, 172), fine = 0.8 + noise(x * 3.1, z * 3.1, 173) * 0.4, n = (big - 0.5) * 6;
     const way = step01(2.9, 1.2, Math.abs(x - MX) + (noise(x * 0.5, z * 0.5, 174) - 0.5) * 1.8) * (z < MOSS.minZ - 1 || (z > MOSS.maxZ + 1 && z < 56) ? 1 : 0), ling = step01(0.47, 0.6, patch), peat = step01(4.2, 0.4, Math.max(MOSS.minZ - z, z - MOSS.maxZ) + n * 0.4), rock = z > 44 ? step01(44, 48, z + n * 0.4) : step01(9, 16, moorHeight(x, z)) * 0.5;
-    const grass: Rgb = [lerp(0.25, 0.36, big), lerp(0.23, 0.31, big), lerp(0.12, 0.16, big)], purple: Rgb = [0.25, 0.165, 0.2], slate: Rgb = [0.2 + big * 0.07, 0.21 + big * 0.07, 0.225 + big * 0.07];
+    const grass: Rgb = [lerp(0.25, 0.36, big), lerp(0.23, 0.31, big), lerp(0.12, 0.16, big)], purple: Rgb = [0.25, 0.165, 0.2], slate: Rgb = [0.235 + big * 0.08, 0.215 + big * 0.075, 0.185 + big * 0.07];
     for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(lerp(lerp(grass[c], purple[c], ling * 0.8), [0.36, 0.31, 0.24][c], way * 0.75), [0.085, 0.07, 0.055][c], peat * 0.85), slate[c], rock) * fine) * 255;
     pixels[i + 3] = 255;
   }
@@ -155,7 +155,7 @@ function trail(d: Builder, who: 'solara' | 'umbra'): void {
   const side = who === 'solara' ? -1 : 1;
   for (let z = -46; z < 43; z += 0.62) {
     if (z > MOSS.minZ - 0.6 && z < MOSS.maxZ + 0.6) continue; const x = MX + side * (4.6 + Math.sin(z * 0.11) * 1.3 - step01(18, 30, z) * 1.4 + step01(30, 42, z) * 0.6), y = moorHeight(x, z);
-    if (who === 'solara') { for (let k = 0; k < 3; k++) d.ball('cloth', x + d.between(-0.4, 0.4), y + d.between(0.1, 0.3), z + d.between(-0.3, 0.3), 0.2, 0.2, 0.2, { tint: [1.6, 0.6, 1.8] }); if (d.random() < 0.3) d.ball('plaster', x + d.between(-0.4, 0.4), y + 0.32, z, 0.1, 0.1, 0.1, { tint: GORSE }); }
+    if (who === 'solara') { for (let k = 0; k < 6; k++) d.ball('cloth', x + d.between(-0.42, 0.42), y + d.between(0.06, 0.26), z + d.between(-0.32, 0.32), 0.09, 0.13, 0.09, { tint: [0.85, 0.36, 0.8] }); if (d.random() < 0.3) d.ball('plaster', x + d.between(-0.4, 0.4), y + 0.32, z, 0.1, 0.1, 0.1, { tint: GORSE }); }
     else { d.ball('plaster', x + d.between(-0.2, 0.2), y + 0.005, z, 0.95, 0.045, 0.8, { ry: d.random() * 3, tint: [1.7, 1.85, 2.1] }); const foot = Math.round(z / 0.62) % 2 ? 0.11 : -0.11; d.ball('dirt', x + foot, y + 0.028, z, 0.1, 0.02, 0.24, { tint: 0.4 }); }
   }
 }
@@ -178,7 +178,9 @@ function face(b: Builder, x: number, z: number, w: number, high: number, ry: num
   for (let i = 0; i < Math.floor(w / 0.8); i++) { const [mx, mz] = at(-w / 2 + 0.4 + i * 0.8, 1.06); b.box('black', mx, b.between(0.2, 0.7), mz, 0.05, ledge - b.between(0.8, 1.4), 0.03, { ry, tint: 3 }); }
 }
 function cleft(b: Builder): void {
-  for (const s of [-1, 1]) { for (let z = CLEFT.minZ; z < CLEFT.maxZ; z += 3) face(b, CLEFT.minX + 3 + s * 4.3, z + 0.6, 3.1, 8, -s * Math.PI / 2); b.blocker(MX + s * 4.4, 0, 50, 2, 9, 11, 0, true); } b.finish('cleft', true);
+  for (const s of [-1, 1]) { for (let z = CLEFT.minZ; z < CLEFT.maxZ; z += 3) face(b, CLEFT.minX + 3 + s * 4.3, z + 0.6, 3.1, 8, -s * Math.PI / 2); b.blocker(MX + s * 4.4, 0, 50, 2, 9, 11); }
+  // The lip of the quarry, right across the north of the moor, with no way in behind the rocks beside the gate.
+  for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) face(b, MX + s * (7.4 + i * 5), 47.4, 5, b.between(8.4, 10), Math.PI); b.blocker(MX + s * 24, 0, 47.2, 40, 9, 2); } b.finish('quarry-lip', true);
 }
 
 /** The beam and its two pans, and the three loose weights. Returns the function that puts them where they belong. */
@@ -206,8 +208,8 @@ function halfMade(b: Builder, x: number, z: number, ry: number, k: number): void
 }
 function quarry(b: Builder): void {
   const { minX, maxX, minZ, maxZ } = QUARRY, HIGH = 13;
-  for (const s of [-1, 1]) { const x = s < 0 ? minX - 1.3 : maxX + 1.3; for (let z = minZ; z < maxZ; z += 5) face(b, x, z + 2.5, 5, HIGH, -s * Math.PI / 2); b.blocker(x + s * 0.4, 0, (minZ + maxZ) / 2, 2, HIGH, maxZ - minZ + 4, 0, true); b.finish(`quarry-side-${s}`, true); }
-  for (let x = minX; x < maxX; x += 5) { if (Math.abs(x + 2.5 - MX) > 4.6) face(b, x + 2.5, minZ - 1.2, 5, HIGH, 0); face(b, x + 2.5, maxZ + 1.5, 5, HIGH, Math.PI); } b.blocker(MX, 0, maxZ + 1.9, maxX - minX, HIGH, 2, 0, true); for (const s of [-1, 1]) b.blocker(MX + s * 14.6, 0, minZ - 1.6, 21, HIGH, 2, 0, true); b.finish('quarry-ends', true);
+  for (const s of [-1, 1]) { const x = s < 0 ? minX - 1.3 : maxX + 1.3; for (let z = minZ; z < maxZ; z += 5) face(b, x, z + 2.5, 5, HIGH, -s * Math.PI / 2); b.blocker(x + s * 0.4, 0, (minZ + maxZ) / 2, 2, HIGH, maxZ - minZ + 4); b.finish(`quarry-side-${s}`, true); }
+  for (let x = minX; x < maxX; x += 5) { if (Math.abs(x + 2.5 - MX) > 4.6) face(b, x + 2.5, minZ - 1.2, 5, HIGH, 0); face(b, x + 2.5, maxZ + 1.5, 5, HIGH, Math.PI); } b.blocker(MX, 0, maxZ + 1.9, maxX - minX, HIGH, 2); for (const s of [-1, 1]) b.blocker(MX + s * 14.6, 0, minZ - 1.6, 21, HIGH, 2); b.finish('quarry-ends', true);
   // The First Cut: two gaps side by side, a step before them that is worn in the middle, and a draught.
   for (const s of [-1, 1]) { b.box('black', FIRST_CUT.x + s * 0.72, 0.18, FIRST_CUT.z + 0.02, 0.62, 1.72, 0.1, { tint: 0.3 }); for (const e of [-1, 1]) b.box('ancient', FIRST_CUT.x + s * 0.72 + e * 0.36, 0.1, FIRST_CUT.z - 0.04, 0.1, 1.86, 0.18, { tint: 0.85 }); b.box('ancient', FIRST_CUT.x + s * 0.72, 1.92, FIRST_CUT.z - 0.04, 0.84, 0.12, 0.18, { tint: 0.85 }); } b.box('ancient', FIRST_CUT.x, -0.12, FIRST_CUT.z - 0.7, 4, 0.24, 1.2, { tint: 1.1, tile: 2 }); b.ball('ancient', FIRST_CUT.x, 0.1, FIRST_CUT.z - 0.9, 1.4, 0.06, 0.8, { tint: 0.7 }); b.finish('first-cut', true);
   // The half-made people, all along the walls. None of them is in the middle of the north face.

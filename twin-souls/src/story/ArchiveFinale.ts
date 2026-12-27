@@ -35,6 +35,8 @@ export class ArchiveFinale {
   populate(): void { this.settle(); }
   /** Puts everybody where the flags say that they are. Whoever is there already is left alone. */
   settle(): void {
+    // On a journey back, data/visits.ts says who is here.
+    if (this.game.state.data.visiting) return;
     const s = this.game.state, f = s.data.flags, done = s.has('chapter_six_complete'), wanted: Wanted[] = [{ id: 'gw_hesper', name: 'Hesper', look: 'hesper', talk: 'gw_hesper', at: HESPER_AT }];
     wanted.push({ id: 'gw_pell', name: 'Quartermaster Pell', look: 'pell', talk: 'gw_pell', at: s.has('gw_in') ? PELL_IN : PELL_AT });
     // Once the red door is open she is behind it, until the fight is over. Then she goes back to her desk, if she can.

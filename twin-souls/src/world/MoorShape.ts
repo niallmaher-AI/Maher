@@ -46,7 +46,7 @@ export function moorHeight(x: number, z: number): number {
   const broad = noise(x * 0.022, z * 0.022, 131), grain = noise(x * 0.13, z * 0.13, 132), far = out - 0.6;
   // North of the open moor the rock stands straight up. Everywhere else the ground goes up like somebody getting out of a chair.
   const rock = ease((z - MOOR.maxZ + 2) / 5) * ease((112 - Math.abs(x - MX)) / 40), hill = ease(far / 34) * (4 + broad * 11) + grain * 0.8 * ease(far / 6), road = z < MOOR.minZ ? ease((Math.abs(x - MX) - 4) / 20) : 1;
-  return hill * (0.15 + road * 0.85) * (1 - rock) + rock * ease(far / 1.5) * (13 + broad * 5 + grain * 1.4);
+  return hill * (0.15 + road * 0.85) * (1 - rock) + rock * ease((far - 2) / 1.5) * (13 + broad * 5 + grain * 1.4);
 }
 /** A last safeguard behind the rocks and the wet: the nearest place where Kael may stand, or null if this is one. */
 export function keepOnMoor(x: number, z: number): { x: number; z: number } | null {

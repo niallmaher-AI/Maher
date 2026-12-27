@@ -10,6 +10,7 @@
 import type { Chapter } from '../game/GameState';
 import type { LookId } from '../player/PersonModel';
 import type { Condition } from '../story/Script';
+import { KEEPER_AT, PELL_IN } from './archive';
 import { FOLK } from './camp';
 import type { Conversation } from './dialogue';
 import type { PatrolDef } from './enemies';
@@ -31,7 +32,7 @@ export interface Visit {
 const stayed: Condition = { notFlag: 'c_arrived' };
 const after: Condition = { flag: STIRRED }, before: Condition = { notFlag: STIRRED };
 /** The middle of Ostrey, and the height of the ward at Cairnhold. Plain numbers, so that this file needs nothing of the 3D world. */
-const CX = 2000, WARD = 54, KX = 4000;
+const CX = 2000, WARD = 54, KX = 4000, AX = 5000;
 
 export const VISITS: Partial<Record<Chapter, Visit>> = {
   1: {
@@ -73,6 +74,14 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
       { id: 'coyle', name: 'Everard Coyle', look: 'marshalAfter', talk: 'camp_marshal', at: [KX - 3, 0, 42.4, 1.2], if: [{ flag: 'marshal_fate', is: 'spared' }] },
       // The rest of the four thousand. They do not talk.
       ...FOLK.map(([look, x, z, yaw], i): Visitor => ({ id: `folk${i}`, name: '', look, talk: '', at: [x, 0, z, yaw] })),
+    ],
+    patrols: [],
+  },
+  6: {
+    name: 'Greywater', before: 'The island where everything is written down.', after: 'The island where everything is written down, and open to everybody.',
+    objective: 'You have come back to Greywater. The boat at the landing stage will take you on again', road: [AX + 1.2, 0.1, -46], arrive: { x: AX, y: 0.1, z: -40, yaw: 0 },
+    people: [
+      { id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_grey_pell', at: PELL_IN }, { id: 'keeper', name: 'Constance Vellacott', look: 'archivistAfter', talk: 'visit_grey_keeper', at: KEEPER_AT, if: [{ flag: 'archivist_fate', is: 'spared' }] },
     ],
     patrols: [],
   },
@@ -149,13 +158,15 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
     told2: { who: 'Maren', text: 'The ones who are left know what they are here for. I would not say that there are enough of them. I would say that I have never seen a wall held better.', to: 'hub' },
     held: { who: 'Maren', text: 'What is it? You have got a face like a shut door. No, do not tell me that it is nothing. I have been told that it was nothing by people with an arrow in them.', to: 'held2' },
     held2: { who: 'Maren', text: 'All right. When you can, then. But I will want to know how long you knew, and I will be cross.', to: 'hub' },
-    hub: { who: 'Maren', text: 'Well? Is it a wound?', choices: [{ text: '"It is a wound."', to: 'heal', do: [{ heal: 999 }] }, { text: '"One of the swords has gone."', if: [{ flag: 'chapter_six_complete' }], to: 'gone' }, { text: '"Only passing."' }] },
+    hub: { who: 'Maren', text: 'Well? Is it a wound?', choices: [{ text: '"It is a wound."', to: 'heal', do: [{ heal: 999 }] }, { text: '"One of the swords has gone."', if: [{ flag: 'chapter_six_complete' }, { notFlag: 'sister_home' }], to: 'gone' }, { text: '"She came home. They both did."', if: [{ flag: 'sister_home' }], to: 'home' }, { text: '"Only passing."' }] },
     heal: { who: 'Maren', text: 'Sit. There. Salt water in it, too. Honestly.', to: 'hub' },
     gone: { who: 'Maren', text: 'I thought that you were walking a bit to one side. Edda and I did not speak for a whole year, once. I could not tell you now what it was about. I could tell you every single day of it.', to: 'hub' },
+    home: { who: 'Maren', text: 'I can see that. You are standing up straight. Who said sorry first? No, do not tell me. It never matters, and everybody always remembers.', to: 'hub' },
   } },
-  visit_camp_tam: { start: [{ if: [{ flag: 'chapter_six_complete' }], node: 'after' }, { node: 'a' }], nodes: {
+  visit_camp_tam: { start: [{ if: [{ flag: 'sister_home' }], node: 'two' }, { if: [{ flag: 'chapter_six_complete' }], node: 'after' }, { node: 'a' }], nodes: {
     a: { who: 'Tam', text: 'Nothing to report. That is a proper thing that sentries say. I have reported it eleven times.' },
     after: { who: 'Tam', text: 'Something went over last night. It was all in one piece, like a flock, only it was one. I waved. I think that it slowed down.' },
+    two: { who: 'Tam', text: 'I saw a light over the moor, and it was a black light and a white light at the same time. Everybody else was asleep. I wrote it down, and Maren says that it counts as a report.' },
   } },
   visit_camp_brannoc: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
     a: { who: 'Brannoc', text: 'I am putting a proper gate in the road gap. It opens. That is the thing about a gate. A wall has only got the one idea.' },
@@ -164,6 +175,20 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
   visit_camp_wren: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
     a: { who: 'Wren', text: 'I have learned hinges. Hinges are just nails that have thought about it.' },
     told: { who: 'Wren', text: 'I read it twice. I kept thinking that there would be a reason, further down. And you did say no. I wanted to tell you that. Whatever he wanted you to say, it was you that said it, and there were forty of us who went out by the mill race.' },
+  } },
+
+  // --- Greywater, once Kael has gone on to the moor. ------------------------------------------------------
+  visit_grey_pell: { start: [{ if: [{ flag: 'sister_home' }], node: 'home' }, { if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
+    a: { who: 'Quartermaster Pell', text: 'They have given me a desk. It is a very small desk. I have been going through the blankets of other fortresses, and I may tell you, in confidence, that some of them were a disgrace.', to: 'hub' },
+    told: { who: 'Quartermaster Pell', text: 'There has been a queue. Eleven living persons, sir, on a Tuesday, who wished to look something up. I gave each of them a ticket. One of them asked me what the ticket was for. I said, "So that there is a ticket."', to: 'hub' },
+    home: { who: 'Quartermaster Pell', text: 'Swords, two. I had you down as one, sir, with a note. I have crossed out the note. I do not often get to cross out a note, and I took my time over it.', to: 'hub' },
+    hub: { who: 'Quartermaster Pell', text: 'Was there anything that you wished to look up?', choices: [{ text: '"The blankets."', to: 'blankets' }, { text: '"Not today."' }] },
+    blankets: { who: 'Quartermaster Pell', text: 'Oh, sir. Would you care to sit down?', to: 'hub' },
+  } },
+  visit_grey_keeper: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
+    a: { who: 'Constance Vellacott', text: 'I have unlocked the red room, and I have left it unlocked. Nobody has come. I sit where I can see the door. It is surprising how long a day is, when you are not writing it down.', to: 'b' },
+    told: { who: 'Constance Vellacott', text: 'A woman came in to see what I had written about her brother. It was one line. It was perfectly correct. She read it, and she looked at me, and then she told me about him for an hour and a half. I had no idea.', to: 'b' },
+    b: { who: 'Constance Vellacott', text: 'I have begun again, on the backs of the pages. I ask people. It is slower, and they contradict one another, and I shall not finish. I find that I do not mind it.' },
   } },
 
   // --- Cairnhold ---------------------------------------------------------------------------------------
