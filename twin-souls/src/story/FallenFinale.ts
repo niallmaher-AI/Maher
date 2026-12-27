@@ -87,7 +87,7 @@ export class FallenFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { g.state.data.sky.hour = HOURS.day; this.arrive(CX, -87.6, 0); const { name, look } = this.head('dead'); this.add('fk_leader', look, [CX + 0.7, 0, -84.4, Math.PI], name); this.add('fk_guard0', 'rankDunn', [CX - 1.7, 0, -82.6, 2.8]); this.add('fk_guard1', 'rankNell', [CX + 2.4, 0, -82.4, 3.4]); this.frame([CX - 2.2, 2, -90.6], [CX + 0.3, 1.35, -84.6]); });
+      await g.fade(async () => { g.state.data.sky.hour = HOURS.day; this.arrive(CX, -87.6, 0); const { name, look } = this.head('dead'); this.add('fk_leader', look, [CX + 0.7, 0, -84.4, Math.PI], name); this.add('fk_guard0', 'rankDunn', [CX - 1.7, 0, -82.6, 2.8]); this.add('fk_guard1', 'rankNell', [CX + 2.4, 0, -82.4, 3.4]); this.frame([CX - 2.2, 2, -90.6], [CX + 0.3, 1.35, -84.6]); g.director.title('fk_open'); });
       await g.dialogue.run('fk_open'); await g.fade(async () => { this.settle(); });
     });
     g.save();

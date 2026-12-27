@@ -20,6 +20,8 @@ export class TwinRoom extends Room {
   private readonly places: [Place, Place] = [{ token: null, client: null, host: false }, { token: null, client: null, host: false }];
   private session!: TwinSession;
 
+  /** One message that goes wrong must not end the evening. It is written down in Terminal, and the game goes on. */
+  onUncaughtException(e: Error, where: string): void { console.error(`  Something went wrong here (${where}), and the game goes on: ${e.stack ?? e.message}`); }
   onCreate(): void {
     this.session = new TwinSession({ tell: (who, m: Tell) => this.places[who].client?.send('tell', m), keep: (book) => TwinRoom.file.write(book), now: Date.now, random: Math.random }, TwinRoom.file.read());
     this.onMessage('ask', (client, m: Ask) => {

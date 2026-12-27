@@ -123,6 +123,22 @@ Two rules keep films safe. A film can be skipped, so it never holds something th
 
 To use one in the story: `await playBossDeath(g, 'thrale', actor)` after the fight is won, then remove the figure. If others fought beside the boss, pass them too: `await playBossDeath(g, 'first_rank', ensign, [left, right])`. The film places them, and can let them go as well. `src/cinema/bossDeaths.ts` lists which boss has which film; one without a film is simply left as it is.
 
+### The great conversations are directed
+
+About eighty conversations, some in every chapter, are filmed like scenes in a film. The camera cuts between faces as people speak, creeps closer while the player reads, and has its own light and music. Nothing is timed: the player still turns the pages, or skips.
+
+| File | What it does |
+|---|---|
+| `src/data/scenes.ts` | Which conversations are directed, with what music and mood, and the first picture of each chapter. Change a scene here |
+| `src/cinema/Shots.ts` | Where a camera can stand: a face, two people from the side, over a shoulder. Only geometry, so it needs neither the game nor a screen |
+| `src/cinema/Director.ts` | Chooses the picture for each line and moves the camera, the light on a face and the black bars |
+| `src/world/Mood.ts` | Six moods: how light, how colourful and how dark at the corners the picture is |
+| `src/audio/scores/moments.ts` | Five pieces of music that come back from the first chapter to the last |
+
+To direct another conversation, add one line: `brannoc: { music: 'mercy', mood: 'warm' }`. That is enough, because the camera follows a few rules by itself: whoever speaks is shown; when Kael speaks, or a voice that nobody can see, Kael is shown; and when nobody speaks, the picture that the story has set up is shown. `lines` changes the picture for one line.
+
+Three rules keep these scenes safe. The Director only moves the camera and the light, so the story is the same whether a scene is watched or skipped, and a test plays all of them both ways. The camera never stands inside a wall or behind a bystander. And it keeps still for players who have asked their computer for less movement. Chapters One to Three begin with the player free to walk, so their first picture disappears at the first key or click.
+
 ### Chapter Two is another place in the same world
 
 The mountain stands a kilometre east of Harrowmere, in the same 3D space. The code asks one question, "is x greater than 500?", to know which place something is in. That is simpler than loading a second world, and the same collision, building and fights work in both. The mountain is built only when Chapter Two is first opened, so Chapter One starts as fast as before.

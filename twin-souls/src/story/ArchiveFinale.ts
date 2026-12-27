@@ -50,7 +50,7 @@ export class ArchiveFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(AX, 0.1, -43, 0); g.camera.frame(new Vector3(AX - 5.4, 3.2, -53), new Vector3(AX + 2, 2.6, -20)); });
+      await g.fade(async () => { this.arrive(AX, 0.1, -43, 0); g.camera.frame(new Vector3(AX - 5.4, 3.2, -53), new Vector3(AX + 2, 2.6, -20)); g.director.title('gw_opening'); });
       await g.dialogue.run('gw_opening');
     });
     g.save();

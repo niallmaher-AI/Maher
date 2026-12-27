@@ -25,6 +25,8 @@ export class HillRoom extends Room<{ state: HillState }> {
   private session!: Session;
   private dirty = true;
 
+  /** One message that goes wrong must not end the evening. It is written down in Terminal, and the game goes on. */
+  onUncaughtException(e: Error, where: string): void { console.error(`  Something went wrong here (${where}), and the game goes on: ${e.stack ?? e.message}`); }
   onCreate(): void {
     const state = new HillState(); state.first = new SeatState(); state.second = new SeatState(); this.state = state;
     this.session = new Session({

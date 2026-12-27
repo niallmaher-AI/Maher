@@ -54,6 +54,8 @@ http.on('error', (e: NodeJS.ErrnoException) => {
   console.error(e.code === 'EADDRINUSE' ? `\n  Something is already running at http://localhost:${PORT}. It is probably the game, in another Terminal window.\n  Close that window, then try again.\n` : e.message); process.exit(1);
 });
 await game.listen(PORT, '0.0.0.0'); await matchMaker.createRoom(SESSION, {}); await matchMaker.createRoom(TWIN, {});
+// Whatever still gets past the rooms is written down, and does not stop the program: two people are in the middle of a game.
+for (const kind of ['uncaughtException', 'unhandledRejection'] as const) process.on(kind, (e: unknown) => { console.error(`  Something went wrong, and the game goes on: ${e instanceof Error ? e.stack : String(e)}`); });
 
 // A Mac that falls asleep would end the game for both, so it is kept awake for as long as this program runs.
 if (process.platform === 'darwin') spawn('caffeinate', ['-dims', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {});

@@ -49,7 +49,7 @@ export class UnderFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(UX, Y, 7, 0); if (g.cityLife.withKael) g.cityLife.cat!.place(UX + 1.1, Y, 8, 0.3); g.camera.frame(new Vector3(UX - 1.7, Y + 2.5, 3.4), new Vector3(UX + 0.8, Y + 1.8, 22)); });
+      await g.fade(async () => { this.arrive(UX, Y, 7, 0); if (g.cityLife.withKael) g.cityLife.cat!.place(UX + 1.1, Y, 8, 0.3); g.camera.frame(new Vector3(UX - 1.7, Y + 2.5, 3.4), new Vector3(UX + 0.8, Y + 1.8, 22)); g.director.title('under_opening'); });
       await g.dialogue.run('under_opening');
     });
     g.save();
