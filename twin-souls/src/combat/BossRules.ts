@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two to Eight. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Ten. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -34,6 +34,14 @@ export const BOSS = {
   gate: { letter: 0.08, hurryAt: 0.5, every: 2, through: 0.8, company: 1.08 },
   /** The watch on the stone: how long it is, how many rounds the fallen lie still, and the share of health with which they get up. */
   watch: { rounds: 6, rest: 2, rises: 0.4 },
+  /** The old King: what is left of a blow against him while a guard of his is standing, how hard his guards still strike, and how he meets two people instead of one. */
+  father: { behind: 0.95, guards: 0.42, through: 0.95, company: 1.16 },
+  /** The King: how tightly the crown holds him when it begins and at the most, what each notch adds to his blows and keeps off him, the share of health at which it closes by itself and by how much, and how he meets two people instead of one. */
+  crown: { start: 3, most: 5, weight: 0.06, keeps: 0.04, closesAt: 0.5, closes: 1, through: 0.86, company: 1.14 },
+  /** Sir Emeric: how firmly he holds his post, what each part of that keeps off him, the share of health at which he uses both swords in earnest, how much harder, and how he meets two people instead of one. */
+  post: { start: 3, keeps: 0.08, inEarnest: 0.5, earnestPower: 1.14, through: 0.86, company: 1.14 },
+  /** The First King: how many stand with him when it begins and at the most, what each of them adds to his blows and keeps off him, how often Kael can say a name and how many that takes from him, the share of health at which he calls the roll again and how many come back, the share at which he calls Kael himself, and what is left of Kael's blows for that round. */
+  roll: { start: 8, most: 9, weight: 0.03, keeps: 0.05, names: 3, taken: 2, rollAt: 0.5, comeBack: 3, callsAt: 0.72, called: 0.5 },
 };
 
 /**
@@ -313,5 +321,115 @@ export function watchRule(): EncounterRule {
       c.enemies.forEach((e, i) => { if (e.health > 0) { down[i] = 0; return; } if ((down[i] = (down[i] ?? 0) + 1) < W.rest) return; down[i] = 0; e.health = Math.round(e.maxHealth * W.rises); e.interrupted = undefined; c.push({ t: 'enemyRises', enemy: i, health: e.health }); });
     },
     outcome: () => (over ? 'victory' : null),
+  };
+}
+
+/** HALVARD. His guards stand in front of him, and when he falls they stop, because it was only ever him who told them to go on. */
+export function oldKingRule(): EncounterRule {
+  const F = BOSS.father, guarded = (c: CombatManager) => c.enemies.some((e, i) => i > 0 && e.health > 0);
+  return {
+    fury: false,
+    begin: (c) => { c.enemies.forEach((_, i) => { c.power[i] = (i ? F.guards : 1) * (c.ally ? F.company : 1); }); },
+    status: (c) => (guarded(c) ? 'His guards are only here because he is: when he falls, they will stop.' : 'There is nobody standing in front of him now.'),
+    modifyDamage: (c, target, damage) => damage * (target === 0 && guarded(c) ? F.behind : 1) * (c.ally ? F.through : 1),
+    outcome: (c) => (c.enemies[0].health <= 0 ? 'victory' : null),
+  };
+}
+
+/** What the King can still hear, by the name that FallenFinale gives it. Each can be said once. */
+const TRUTHS: Record<string, string> = {
+  lamp: '"She told me to tell you. She was not frightened. There was a lamp." His hand goes up to the crown, and pulls at it.',
+  nursery: '"Your father stood on the other side of that door. He could hear you, every night." The King stops in the middle of a step.',
+  collar: '"She has got Button\'s collar on her wrist. It goes round twice." "I cut the stone myself," says the King, in quite another voice.',
+  truth: '"You knew what it was, down there. You know that this one is really her. So you know that she means it." He does know.',
+  hand: '"I held out my hand to you once. It is still here." He looks at it. The crown slips, by a finger\'s breadth.',
+  annis: '"It was my mother who kept that lamp. She has never put it out." "Then she was warm?" says the King. "Somebody kept her warm?"',
+  guard: '"Your guard are off duty. I told them that they could stand down." "Did they mind?" says the King. "I never asked them whether they minded."',
+};
+/**
+ * THE FALLEN KING. The crown has hold of him. Every notch puts more weight behind his blows, and lets less through to him. It closes
+ * by one with each great blow that Kael does not break, and by more, once, when he is half beaten. To break a great blow
+ * loosens it. So does telling him something true, which also costs him his turn, because he has to listen.
+ */
+export function fallenKingRule(truths: string[] = ['lamp', 'nursery']): EncounterRule {
+  const K = BOSS.crown, meter = { label: 'The crown\'s hold', value: K.start, max: K.most }; let said = 0, great = false, stopped = false, closed = false;
+  const set = (c: CombatManager, n: number) => { meter.value = Math.max(0, Math.min(K.most, n)); c.power[0] = (c.ally ? K.company : 1) * (1 + K.weight * meter.value); c.push({ t: 'meter', value: meter.value }); };
+  return {
+    meter,
+    begin: (c) => { great = !!c.enemies[0].intent.heavy; set(c, K.start); },
+    status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'A great blow. Break it with a sword\'s power, and the crown will slip. Let it land, and it will close.' : meter.value ? 'It is the crown that is fighting. Tell him something true: he can still hear.' : 'It has no hold on him at all. That is only a tired man with a sword.'),
+    actions: () => [{ id: 'tell', label: `Tell him (${truths.length - said})`, hint: 'Loosens the crown by one notch. He stops to listen, and does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: said >= truths.length ? 'You have told him all of it' : undefined }],
+    perform: (c, action) => {
+      if (action !== 'tell') return false;
+      c.push({ t: 'player', anim: 'speak' }); c.say(TRUTHS[truths[said++]]); set(c, meter.value - 1); stopped = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;
+    },
+    modifyDamage: (c, _t, damage) => damage * (1 - K.keeps * meter.value) * (c.ally ? K.through : 1),
+    afterAbility: (c) => { if (great && !stopped && c.enemies[0].interrupted === 'broken') { stopped = true; set(c, meter.value - 1); c.say('The blow comes to nothing, and the crown slips. You can see his own face under it.'); } },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return;
+      if (great && !stopped) { set(c, meter.value + 1); c.say('The crown closes by another notch. He makes a small noise, as though it hurt.'); }
+      if (!closed && e.health <= e.maxHealth * K.closesAt) { closed = true; set(c, meter.value + K.closes); c.say('Something under the floor breathes in, and all of the candles lean over. The crown shuts like a trap.'); }
+      great = !!e.intent.heavy; stopped = false;
+    },
+  };
+}
+
+const RELIEVED = ['"Oh, well held," says Sir Emeric, and means it. He gives back half a step.', 'He gives ground again. He looks behind him, as though somebody might be cross about it.', '"Nobody has ever stood up to that one," he says. "I had begun to think that it was unkind of me to go on doing it."', 'He is standing in the open. He has not been so far from that door since the day when he was sent to it.'];
+/** SIR EMERIC. He keeps his post, and not much can be done to him while he does. Every great blow that Kael breaks, blocks or shields moves him away from it by a step. */
+export function knightRule(): EncounterRule {
+  const P = BOSS.post, meter = { label: 'He keeps his post', value: P.start, max: P.start }; let earnest = false, moved = false, great = false;
+  const step = (c: CombatManager) => { if (moved || !meter.value) return; moved = true; meter.value--; c.push({ t: 'meter', value: meter.value }); c.say(RELIEVED[P.start - meter.value - 1]); };
+  const power = (c: CombatManager) => { c.power[0] = (c.ally ? P.company : 1) * (earnest ? P.earnestPower : 1); };
+  return {
+    meter, begin: (c) => { great = !!c.enemies[0].intent.heavy; power(c); },
+    status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'A great blow. Break it, or stand up to it with a block or a shield, and he will have to give ground.' : meter.value ? 'He has his back to that door, and it holds him up. Make him give ground.' : 'There is nothing at his back now.'),
+    modifyDamage: (c, _t, damage) => damage * (1 - P.keeps * meter.value) * (c.ally ? P.through : 1),
+    afterBlock: (c, _e, heavy) => { if (heavy) step(c); }, afterShield: (c, _e, heavy) => { if (heavy) step(c); },
+    afterAbility: (c) => { if (great && c.enemies[0].interrupted === 'broken') step(c); },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return; moved = false; great = !!e.intent.heavy;
+      if (!earnest && e.health <= e.maxHealth * P.inEarnest) { earnest = true; power(c); c.say('"You are very good," says Sir Emeric. "I am so glad." He shakes out his wrists, and brings up the second sword.'); }
+    },
+  };
+}
+
+/** What Kael's friends do in the last fight, one of them in each round. How many of them there is time for depends on the lamps. */
+const BY_THE_HAND = [
+  '"Now THEN," says Wren, and has not let go. "The real trick of it is WHAT?" Old Perrin shuts his mouth, and blinks, and turns round.',
+  'Maren has a man by the wrist, and is taking his pulse. "Well, that\'s no good," she tells him. "You\'re dead. Sit down." He sits down.',
+  '"Crusts and all," says the baker. A whole row of them has stopped to see what is in the basket.',
+  'Brannoc has found the man who built the wall. They are both looking at it with their heads on one side.',
+  'Hesper hums. She does not sing it. But forty of them turn their heads, and this time nobody tells them that they are not to.',
+  'Dame Idony walks along the front rank, taking the swords out of their hands. "THANK you," she says. "Thank you. Thank you."',
+  '"These men have been SIGNED for," says Quartermaster Pell, in a voice that nobody has heard before.',
+  '"You come out of that draught this minute," says Nan, and eleven grown men do.',
+];
+const SAID = ['"Bertha," says Kael. "Your geese are all in." In the third row somebody laughs out loud, and walks off to see.', '"Hugh. All four of you. He did not mean it." Four knights sit down at once, with a crash.', '"You can stop now, Jocelyn. It is finished. It was very well done." Somebody puts down a trumpet.'];
+/**
+ * THE FIRST KING. He is everybody: each of the dead who stands with him puts weight behind his blows, and stops some of Kael's. A great
+ * blow that is not broken brings another of them back. But in each round one of Kael's friends takes somebody by the hand, and
+ * Kael can say a name himself. Early on the King calls KAEL, and that is hard to stand up to for anybody who has only the one name.
+ */
+export function firstKingRule(friends = 5, minnow = false): EncounterRule {
+  const R = BOSS.roll, meter = { label: 'Standing with him', value: R.start, max: R.most }; let said = 0, came = 0, great = false, stopped = false, rolled = false, calling = false, held = false;
+  const set = (c: CombatManager, n: number) => { meter.value = Math.max(0, Math.min(R.most, n)); c.power[0] = 1 + R.weight * meter.value; c.push({ t: 'meter', value: meter.value }); };
+  return {
+    meter, begin: (c) => { great = !!c.enemies[0].intent.heavy; set(c, R.start); },
+    status: (c) => (held ? 'He has your name. Your arms are as heavy as wet sand. It will pass.' : c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'A great blow. Break it with a sword\'s power, or somebody else will get up and stand with him.' : meter.value ? 'Everybody who stands with him makes him stronger. Your friends are doing what they can. Say a name.' : 'There is nobody standing with him at all.'),
+    actions: () => [{ id: 'name', label: `Say a name (${R.names - said})`, hint: 'Two of the dead leave him, and go and do what they like. He stops to look for them, and does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: said >= R.names ? 'You do not know any more of them' : undefined }],
+    perform: (c, action) => {
+      if (action !== 'name') return false;
+      c.push({ t: 'player', anim: 'speak' }); c.say(SAID[said++]); set(c, meter.value - R.taken); stopped = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;
+    },
+    modifyDamage: (_c, _t, damage) => damage * (1 - R.keeps * meter.value) * (held ? R.called : 1),
+    afterAbility: (c) => { if (great && c.enemies[0].interrupted === 'broken') stopped = true; },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; held = false; if (e.health <= 0) return;
+      if (great && !stopped) { set(c, meter.value + 1); c.say('"AND ONE," says the First King. Somebody gets up, and goes to stand with him.'); }
+      else if (came < friends && meter.value) { c.say(BY_THE_HAND[came++]); set(c, meter.value - 1); }
+      if (!calling && e.health <= e.maxHealth * R.callsAt) { calling = true; held = !minnow; c.say(minnow ? '"KAEL," says the First King, and you feel it take hold, and slide off. It is only the name that other people use. You have another one.' : '"KAEL," says the First King. It is a perfectly kind voice. Your arms stop belonging to you.'); }
+      else if (!rolled && e.health <= e.maxHealth * R.rollAt) { rolled = true; set(c, meter.value + R.comeBack); c.say('He lifts up the lamp, and calls the roll, very fast, like a man patting all of his pockets. Three of them go back to him.'); }
+      great = !!e.intent.heavy; stopped = false;
+    },
   };
 }

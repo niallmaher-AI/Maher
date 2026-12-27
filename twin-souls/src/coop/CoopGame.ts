@@ -11,6 +11,7 @@ import { BuildManager } from '../building/BuildManager';
 import type { Area } from '../building/BuildPlan';
 import type { MaterialId } from '../data/buildables';
 import { DIFFICULTY, TIMING_HELP } from '../data/balance';
+import { AutoQuality, LAST_STEP, STEPS } from '../game/AutoQuality';
 import { CameraManager } from '../game/CameraManager';
 import { Clock } from '../game/Clock';
 import type { Game } from '../game/Game';
@@ -57,7 +58,7 @@ export class CoopGame {
   readonly input: InputManager;
   readonly camera: CameraManager;
   readonly line = new Line();
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', look: 2, difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'auto', look: 3, difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   /** `data.built` belongs to BuildManager in the one-player game. Here the record has it, and this stays empty. */
   readonly state = { mode: 'menu' as Mode, data: { built: [] } };
   readonly player: PlayerController;
@@ -318,13 +319,18 @@ export class CoopGame {
 
   private loadSettings(): void {
     const s = this.settings; try { Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ }
-    if (s.look !== 2) { if (s.quality === 'medium') s.quality = 'high'; s.look = 2; } if (!(s.difficulty in DIFFICULTY)) s.difficulty = 'normal'; if (!(s.timingHelp in TIMING_HELP)) s.timingHelp = 'off'; if (!TEXT_SIZES.some(([size]) => size === s.textSize)) s.textSize = 1;
+    if (!(['auto', 'low', 'medium', 'high'] as unknown[]).includes(s.quality)) s.quality = 'auto';
+    if (s.look !== 3) { if (s.look === 2 && s.quality === 'low') s.autoStep = LAST_STEP; s.quality = 'auto'; s.look = 3; } // The same step up as in Game.ts.
+    this.auto = new AutoQuality(s.autoStep);
+    if (!(s.difficulty in DIFFICULTY)) s.difficulty = 'normal'; if (!(s.timingHelp in TIMING_HELP)) s.timingHelp = 'off'; if (!TEXT_SIZES.some(([size]) => size === s.textSize)) s.textSize = 1;
     this.applySettings();
   }
   applySettings(): void {
     const { settings: s, camera, audio } = this; camera.sensitivity = s.sensitivity; camera.invertY = s.invertY; camera.shakes = s.shake; audio.volume = s.volume; audio.musicOn = s.music; audio.musicVolume = s.musicVolume; audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint;
     document.documentElement.style.setProperty('--text', String(s.textSize)); document.documentElement.classList.toggle('plain-text', s.plainText);
-    if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
+    if (s.quality === 'auto' && (s.autoStep ?? 0) !== this.auto.step) this.auto = new AutoQuality(s.autoStep);
+    const quality = s.quality === 'auto' ? `auto ${this.auto.step}` : s.quality;
+    if (this.quality !== quality) { this.quality = quality; if (s.quality === 'auto') this.world.atmosphere.setPicture(STEPS[this.auto.step]); else this.world.atmosphere.setQuality(s.quality); }
     if (this.line.status === 'on' && this.line.rec && this.rec.difficulty[this.slot] !== s.difficulty) this.ask({ t: 'me', difficulty: s.difficulty });
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }
@@ -333,10 +339,10 @@ export class CoopGame {
 
   start(): void { void this.line.start(); this.engine.runRenderLoop(() => { const real = this.engine.getDeltaTime() / 1000; this.update(Math.min(0.05, real)); this.audio.tick(); this.scene.render(); this.watchSpeed(real); }); }
   /** If a computer cannot keep up, its own graphics step down. The friend's stay as they are. */
-  private slowFor = 0;
+  private auto = new AutoQuality();
   private watchSpeed(seconds: number): void {
-    if (this.state.mode !== 'explore' || this.settings.quality === 'low' || seconds > 0.5) return; this.slowFor = Math.max(0, this.slowFor + (seconds > 1 / 28 ? seconds : -seconds * 2)); if (this.slowFor < 6) return;
-    this.slowFor = 0; this.settings.quality = this.settings.quality === 'high' ? 'medium' : 'low'; this.applySettings(); this.hud.notice(`Graphics lowered to ${this.settings.quality} for smoother play. Change this in Settings`);
+    if (this.state.mode !== 'explore' || this.settings.quality !== 'auto' || !this.auto.frame(seconds)) return;
+    this.settings.autoStep = this.auto.step; this.applySettings();
   }
   update(dt: number): void {
     const { input, player: p, line, state } = this, going = this.entered && line.playing, look = input.takeLook();

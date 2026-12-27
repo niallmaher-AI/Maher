@@ -5,6 +5,9 @@ import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { CITY_PLACES } from '../data/city';
 import { ARCHIVE_PLACES } from '../data/archive';
+import { FALLEN_PLACES } from '../data/fallen';
+import { LAST_PLACES } from '../data/last';
+import { LAST_DOOR, NX, ROOMS as LAST_ROOMS } from '../world/LastShape';
 import { QUIET_PLACES } from '../data/quiet';
 import { ANNIS, DOORSTEP, EDDA, FERRY, FIELD, GATE as LAST_GATE, GATEWAY, LINE, LODGE as PORTERS_LODGE, MUSTER, QX, RIVER, SPACE, STEP, VILLAGE, VOSS } from '../world/QuietShape';
 import { MOOR_PLACES } from '../data/moor';
@@ -21,17 +24,18 @@ import { HALL, HALL_X, regionAt, VAULT } from '../world/VaultShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
-type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city' | 'older' | 'camp' | 'island' | 'archive' | 'moor' | 'quiet';
+type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city' | 'older' | 'camp' | 'island' | 'archive' | 'moor' | 'quiet' | 'last';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
   surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
   vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' }, older: { scale: 4.15, x: UX, z: 97, name: 'The Older City' }, camp: { scale: 7.2, x: KX, z: 9, name: 'The Long Camp' },
-  island: { scale: 8.2, x: AX, z: -5, name: 'Greywater' }, archive: { scale: 7.6, x: AX, z: 147, name: 'The Archive' }, moor: { scale: 5.2, x: MX, z: 24, name: 'The High Moor' }, quiet: { scale: 5.4, x: QX, z: 9, name: 'The Quiet Country' },
+  island: { scale: 8.2, x: AX, z: -5, name: 'Greywater' }, archive: { scale: 7.6, x: AX, z: 147, name: 'The Archive' }, moor: { scale: 5.2, x: MX, z: 24, name: 'The High Moor' }, quiet: { scale: 5.4, x: QX, z: 9, name: 'The Quiet Country' }, last: { scale: 4.15, x: NX, z: 97, name: 'Below the Door' },
 };
 const SHEET_OF = { above: 'mountain', vault: 'vault', hall: 'hall' } as const;
 /** The older city as rooms, like the vault. */
 const OLDER = OPEN.map((p) => ({ x0: p.minX, x1: p.maxX, z0: p.minZ, z1: p.maxZ }));
 const SHELVES = ARCHIVE_ROOMS.map((p) => ({ x0: p.minX, x1: p.maxX, z0: p.minZ, z1: p.maxZ }));
+const LAST = LAST_ROOMS.map((p) => ({ x0: p.minX, x1: p.maxX, z0: p.minZ, z1: p.maxZ }));
 const CELL = 8;
 /** The same yellow star as on the compass: where the story goes next. */
 function star(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
@@ -54,7 +58,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 8 ? 'quiet' : this.game.chapter === 7 ? 'moor' : this.game.chapter === 6 ? (this.game.player.z > ROCK_Z ? 'archive' : 'island') : this.game.chapter === 5 ? 'camp' : this.game.chapter === 4 ? 'older' : this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 10 ? 'last' : this.game.chapter === 8 ? 'quiet' : this.game.chapter === 7 ? 'moor' : this.game.chapter === 6 ? (this.game.player.z > ROCK_Z ? 'archive' : 'island') : this.game.chapter === 5 ? 'camp' : this.game.chapter === 4 ? 'older' : this.game.chapter === 3 || this.game.chapter === 9 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -68,10 +72,10 @@ export class MapUI {
     const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
   }
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'quiet' ? QUIET_PLACES : level === 'moor' ? MOOR_PLACES : level === 'island' || level === 'archive' ? ARCHIVE_PLACES.filter((p) => (p.z > ROCK_Z) === (level === 'archive')) : level === 'camp' ? CAMP_PLACES : level === 'older' ? UNDER_PLACES : level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'last' ? LAST_PLACES : level === 'quiet' ? QUIET_PLACES : level === 'moor' ? MOOR_PLACES : level === 'island' || level === 'archive' ? ARCHIVE_PLACES.filter((p) => (p.z > ROCK_Z) === (level === 'archive')) : level === 'camp' ? CAMP_PLACES : level === 'older' ? UNDER_PLACES : level === 'city' ? (this.game.chapter === 9 ? FALLEN_PLACES : CITY_PLACES) : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
-    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', camp = this.level === 'camp', island = this.level === 'island', moor = this.level === 'moor', quiet = this.level === 'quiet', mountain = this.level === 'mountain' || city || camp || island || moor || quiet, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : this.level === 'archive' ? SHELVES : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', camp = this.level === 'camp', island = this.level === 'island', moor = this.level === 'moor', quiet = this.level === 'quiet', mountain = this.level === 'mountain' || city || camp || island || moor || quiet, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : this.level === 'archive' ? SHELVES : this.level === 'last' ? LAST : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
     this.title.textContent = name;
     this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && !deep && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
     const X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
@@ -96,6 +100,7 @@ export class MapUI {
       c.fillStyle = r.style === 'ancient' ? '#9a8fa8' : '#a68e62'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale);
     }
     if (under) { c.fillStyle = '#b5a7bf'; for (const [x0, x1, z0, z1, ok] of [[-16, 6, 40, 44, this.game.state.has('door_open')], [-1.2, 1.2, 47, 57, true], [-30.2, -27.8, 0, 10, true]] as const) if (ok) { c.fillRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); c.strokeRect(X(x0), Y(z1), (x1 - x0) * scale, (z1 - z0) * scale); } }
+    if (this.level === 'last') { c.fillStyle = '#7a1f12'; c.fillRect(X(LAST_DOOR.x - LAST_DOOR.width / 2), Y(LAST_DOOR.z + 1), LAST_DOOR.width * scale, 1.6 * scale); }
     if (this.level === 'older') { c.fillStyle = '#7a1f12'; c.fillRect(X(THE_DOOR.x - THE_DOOR.width / 2), Y(THE_DOOR.z + 1), THE_DOOR.width * scale, 1.6 * scale); }
     c.restore();
     c.textAlign = 'center'; c.font = '600 21px "EB Garamond", serif';

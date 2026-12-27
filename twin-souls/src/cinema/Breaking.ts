@@ -27,7 +27,8 @@ export class Breaking {
     const p: number[] = [], n: number[] = [], u: number[] = [], c: number[] = [], tris: number[] = [], v = new Vector3(), w = new Vector3();
     for (const part of parts) {
       const mesh = part as Mesh, from = p.length / 3; mesh.skeleton?.prepare(true);
-      const world = mesh.computeWorldMatrix(true), at = mesh.getPositionData(true), nn = mesh.getNormalsData(true), index = mesh.getIndices(); if (!at || !nn || !index) continue;
+      const world = mesh.computeWorldMatrix(true), at = mesh.getPositionData(true), nn = mesh.getNormalsData(true), all = mesh.getIndices(); if (!at || !nn || !all) continue;
+      const shown = mesh.subMeshes[0], index = all.slice(shown.indexStart, shown.indexStart + shown.indexCount); // People carry simpler versions of themselves in the same list (world/Detail.ts).
       const uv = mesh.getVerticesData(VertexBuffer.UVKind), colour = mesh.getVerticesData(VertexBuffer.ColorKind), total = at.length / 3, stride = colour ? colour.length / total : 4;
       for (let i = 0; i < total; i++) {
         Vector3.TransformCoordinatesFromFloatsToRef(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], world, v); p.push(v.x, v.y, v.z);

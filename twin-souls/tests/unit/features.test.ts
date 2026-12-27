@@ -90,7 +90,7 @@ describe('backups', () => {
   const file = (saves: unknown[], game = 'the-twin-souls') => JSON.stringify({ game, saves });
   it('are read back whole', () => { const s = newGame(); s.gold = 41; expect(parseBackup(file([s]))![0].gold).toBe(41); });
   it('are refused if anything in them is wrong', () => {
-    for (const bad of ['', 'null', '[]', file([]), file([newGame()], 'another'), file([newGame(), { version: 1 }]), file([{ ...newGame(), inventory: null }]), file([{ ...newGame(), chapter: 9 }]), file([{ ...newGame(), decisions: 'x' }])]) expect(parseBackup(bad)).toBeNull();
+    for (const bad of ['', 'null', '[]', file([]), file([newGame()], 'another'), file([newGame(), { version: 1 }]), file([{ ...newGame(), inventory: null }]), file([{ ...newGame(), chapter: 99 }]), file([{ ...newGame(), decisions: 'x' }])]) expect(parseBackup(bad)).toBeNull();
   });
 });
 

@@ -13,6 +13,13 @@ import { BLOCK, lean, readPans } from '../story/MoorPuzzles';
 import { buildCamp, type CampParts } from './Camp';
 import { BARN, CAMP_EDGE, campHeight, HEALER, INN, keepInCamp, KX, TOLL } from './CampShape';
 import { buildCity, type CityParts } from './City';
+import { buildFallen, type FallenParts } from './Fallen';
+import { Breakfast } from './Breakfast';
+import { buildLast, lastLight, light as burn, type LastParts } from './Last';
+import { keepBelow, LAST_EDGE, lastHeight } from './LastShape';
+import { hopes } from '../story/Legacy';
+import { readEvening } from '../story/LastPuzzles';
+import { readPosting } from '../story/FallenPuzzles';
 import { CITY_EDGE, CITY_ROOFS, CX, cityHeight, keepInCity, LODGING_ROOF } from './CityShape';
 import { buildUnderCity, lamplightAt, type UnderCityParts } from './UnderCity';
 import { keepUnder, UNDER_EDGE, underHeight } from './UnderShape';
@@ -62,11 +69,16 @@ export class World {
   /** Built the first time it is needed. */
   mountain: MountainParts | null = null;
   city: CityParts | null = null;
+  /** What Chapter Nine puts into the city. */
+  fallen: FallenParts | null = null;
   older: UnderCityParts | null = null;
   camp: CampParts | null = null;
   archive: ArchiveParts | null = null;
   moor: MoorParts | null = null;
   quiet: QuietParts | null = null;
+  last: LastParts | null = null;
+  /** The long table in Harrowmere, on the morning after the end. */
+  private breakfast: Breakfast | null = null;
   private forge: ReturnType<Atmosphere['addFlame']> | null = null;
   private beacon: ReturnType<Atmosphere['addFlame']> | null = null;
 
@@ -76,8 +88,8 @@ export class World {
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;
-    this.collision.terrain = (x, z) => (x > QUIET_EDGE ? quietHeight(x, z) : x > MOOR_EDGE ? moorHeight(x, z) : x > ARCHIVE_EDGE ? archiveHeight(x, z) : x > CAMP_EDGE ? campHeight(x, z) : x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
-    this.collision.limit = (x, y, z) => { if (x > QUIET_EDGE) return keepInQuiet(x, z); if (x > MOOR_EDGE) return keepOnMoor(x, z); if (x > ARCHIVE_EDGE) return keepOnGreywater(x, z); if (x > CAMP_EDGE) return keepInCamp(x, z); if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
+    this.collision.terrain = (x, z) => (x > LAST_EDGE ? lastHeight(z) : x > QUIET_EDGE ? quietHeight(x, z) : x > MOOR_EDGE ? moorHeight(x, z) : x > ARCHIVE_EDGE ? archiveHeight(x, z) : x > CAMP_EDGE ? campHeight(x, z) : x > UNDER_EDGE ? underHeight(z) : x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
+    this.collision.limit = (x, y, z) => { if (x > LAST_EDGE) return keepBelow(x, z); if (x > QUIET_EDGE) return keepInQuiet(x, z); if (x > MOOR_EDGE) return keepOnMoor(x, z); if (x > ARCHIVE_EDGE) return keepOnGreywater(x, z); if (x > CAMP_EDGE) return keepInCamp(x, z); if (x > UNDER_EDGE) return keepUnder(x, z); if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
@@ -85,29 +97,32 @@ export class World {
   }
 
   /** What a building at this place belongs to, so that it is drawn only while that place is. */
-  landAt(x: number): TransformNode { return x > QUIET_EDGE && this.quiet ? this.quiet.root : x > MOOR_EDGE && this.moor ? this.moor.root : x > ARCHIVE_EDGE && this.archive ? this.archive.root : x > CAMP_EDGE && this.camp ? this.camp.root : x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
-  private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? []), ...(this.city?.movables ?? []), ...(this.older?.movables ?? []), ...(this.archive?.movables ?? []), ...(this.moor?.movables ?? [])]; }
+  landAt(x: number): TransformNode { return x > LAST_EDGE && this.last ? this.last.root : x > QUIET_EDGE && this.quiet ? this.quiet.root : x > MOOR_EDGE && this.moor ? this.moor.root : x > ARCHIVE_EDGE && this.archive ? this.archive.root : x > CAMP_EDGE && this.camp ? this.camp.root : x > UNDER_EDGE && this.older ? this.older.root : x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
+  private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? []), ...(this.city?.movables ?? []), ...(this.older?.movables ?? []), ...(this.archive?.movables ?? []), ...(this.moor?.movables ?? []), ...(this.last?.movables ?? [])]; }
 
   private chapter = 1;
   /** Shows the part of the world a chapter is set in, and hides the others. Chapter Eight also calls it for the two scenes that it plays in the quarry. */
   enter(chapter: number): void {
     this.chapter = chapter;
     if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
-    if (chapter === 3) this.city ??= buildCity(this.scene, this.materials, this.collision, this.atmosphere);
+    if (chapter === 3 || chapter === 9) this.city ??= buildCity(this.scene, this.materials, this.collision, this.atmosphere);
+    if (chapter === 9) this.fallen ??= buildFallen(this.scene, this.materials, this.collision, this.atmosphere, this.city!);
+    this.fallen?.show(chapter === 9);
     if (chapter === 4) this.older ??= buildUnderCity(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 5) this.camp ??= buildCamp(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 6) this.archive ??= buildArchive(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 7) this.moor ??= buildMoor(this.scene, this.materials, this.collision, this.atmosphere);
     if (chapter === 8) this.quiet ??= buildQuiet(this.scene, this.materials, this.collision, this.atmosphere);
-    this.quiet?.root.setEnabled(chapter === 8); this.archive?.root.setEnabled(chapter === 6); this.moor?.root.setEnabled(chapter === 7); this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
+    if (chapter === 10) this.last ??= buildLast(this.scene, this.materials, this.collision, this.atmosphere);
+    this.last?.root.setEnabled(chapter === 10); this.quiet?.root.setEnabled(chapter === 8); this.archive?.root.setEnabled(chapter === 6); this.moor?.root.setEnabled(chapter === 7); this.older?.root.setEnabled(chapter === 4); this.camp?.root.setEnabled(chapter === 5);
     const climate = climateOf(chapter);
-    this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
+    this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3 || chapter === 9); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
   }
 
   /** Tells the rain and snow where the roofs are: those that still stand, and those Kael has built. */
   shelter(built: Roof[]): void {
     const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
-    if (this.chapter === 3) { this.atmosphere.falling.setRoofs([...CITY_ROOFS, ...(this.state.has('home_roof') ? [LODGING_ROOF] : []), ...built], { minX: CX - half, minZ: 8 - half, size: GROUND_SIZE }, 0); return; }
+    if (this.chapter === 3 || this.chapter === 9) { this.atmosphere.falling.setRoofs([...CITY_ROOFS, ...(this.state.has('home_roof') ? [LODGING_ROOF] : []), ...built], { minX: CX - half, minZ: 8 - half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 8) { this.atmosphere.falling.setRoofs([...QUIET_ROOFS, ...built], { minX: QX - half, minZ: 9 - half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 7) { this.atmosphere.falling.setRoofs([...MOOR_ROOFS, ...built], { minX: MX - half, minZ: 24 - half, size: GROUND_SIZE }, 0); return; }
     if (this.chapter === 6) { this.atmosphere.falling.setRoofs([...ISLAND_ROOFS, ...built], { minX: AX - half, minZ: -half, size: GROUND_SIZE }, 0); return; }
@@ -121,7 +136,16 @@ export class World {
     const s = this.state;
     for (const m of this.movables) m.set(s.has(m.flag), instantly);
     for (const p of this.city?.shown ?? []) p.node.setEnabled(s.has(p.flag));
-    this.city?.sleepers.setEnabled(s.data.flags.ch3_bell !== 'silent' || s.has('ch3_herald'));
+    // By Chapter Nine whoever was asleep in the almshouse is up, and busy.
+    this.city?.sleepers.setEnabled(this.chapter !== 9 && (s.data.flags.ch3_bell !== 'silent' || s.has('ch3_herald')));
+    if (this.last) {
+      const { candle, lamps, rows } = this.last, f = s.data.flags; hopes(s.data).forEach((h, i) => burn(lamps[i], h.met)); burn(candle, !s.has('ln_bed_done') && !readEvening(f.ln_evening).length); rows.forEach((r) => r.setEnabled(f.last_end !== 'free'));
+    }
+    const morning = s.data.visiting === 1 && s.has('ln_home'); if (morning) this.breakfast ??= new Breakfast(this.scene, this.materials, this.collision, this.atmosphere, this.surface); this.breakfast?.show(morning);
+    if (this.fallen) {
+      const { lamps, loaves, doors } = this.fallen, held = s.data.flags.fk_held_at; lamps.forEach((l, i) => l.light(s.has(`fk_lamp_${i}`))); readPosting(s.data.flags.fk_posting).forEach((who, i) => loaves[who].put(i, held === i)); doors.shut(!s.has('fk_doors') || s.has('chapter_nine_complete'));
+      this.fallen.glow.show(false); this.city?.crown.setEnabled(this.chapter !== 9);
+    }
     if (this.older) {
       const { lamps, toys, gap } = this.older, lit = s.has('lamps_done') ? lamps.map(() => true) : readLamps(s.data.flags.u_lamps), at = readToys(s.data.flags.u_toys), ajar = s.has('door_ajar');
       lamps.forEach((l, i) => { l.flame.setEnabled(lit[i]); if (l.light) l.light.enabled = lit[i]; }); toys.forEach((t, i) => t.put(at[i]));
@@ -198,7 +222,7 @@ export class World {
   update(dt: number, x: number, y: number, z: number): { burning: boolean } {
     this.time += dt; this.atmosphere.running = this.state.mode !== 'menu';
     const village = this.chapter === 1;
-    this.atmosphere.lamplight = this.chapter === 6 && z > ROCK_Z ? archiveLight(x, z) : this.chapter === 4 && this.older ? lamplightAt(x, z, this.older.lamps.filter((l) => l.flame.isEnabled()).length) : 0;
+    this.atmosphere.lamplight = this.chapter === 10 && this.last ? lastLight(x, z, this.last.lamps.filter((l) => l.flame.isEnabled()).length) : this.chapter === 6 && z > ROCK_Z ? archiveLight(x, z) : this.chapter === 4 && this.older ? lamplightAt(x, z, this.older.lamps.filter((l) => l.flame.isEnabled()).length) : 0;
     this.surface.setEnabled(village && y > -5.2);
     this.below.setEnabled(village && (y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11))));
     for (const m of this.movables) m.update(dt);

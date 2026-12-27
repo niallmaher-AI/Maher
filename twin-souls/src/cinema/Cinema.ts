@@ -88,7 +88,7 @@ export class Cinema {
     if (!now.ending && now.time >= film.seconds) void this.finish();
   }
   private say(c: Caption | null): void {
-    if (c === this.caption) return; this.caption = c;
+    if (c === this.caption) return; this.caption = c; this.game.speak(c?.who, c?.text ?? '', this.showing?.request);
     this.root.classList.toggle('speaking', !!c); if (c) { this.who.textContent = c.who ?? ''; this.words.textContent = c.text; }
   }
 }

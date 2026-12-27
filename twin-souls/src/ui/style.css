@@ -106,3 +106,5 @@ textarea { font: inherit; color: inherit; width: 100%; background: rgba(0, 0, 0,
 
 /* The box in which the player types a name. */
 .name-row { display: flex; gap: 12px; margin-top: .8em; } .name-box { font: inherit; font-size: 1.2em; color: inherit; width: min(18em, 60vw); padding: .4em .7em; background: rgba(0, 0, 0, .55); border: 1px solid var(--gold); pointer-events: auto; } .name-box:focus { outline: 2px solid var(--gold); } .name-row button:disabled { opacity: .45; }
+/* The speed test hides the places that it draws, because the player may not have been there yet. */
+.menu.testing { background: #0b0807; } .menu .report { margin: 0; padding: .8em 1em; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); font: .82em/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; user-select: text; }

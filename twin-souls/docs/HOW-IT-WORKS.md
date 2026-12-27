@@ -66,9 +66,33 @@ This is the most useful separation in the project. Because the rules can run wit
 
 A fight can start in a doorway, where the camera has nowhere to go. Before each one, `Staging.ts` tries several hundred arrangements near Kael. Each is given a **cost**: a little for every step he has to move, more if the camera is squeezed, more if an enemy is hidden behind his back. The cheapest one wins. This idea, scoring many options and taking the best, is useful all over game development.
 
+### What a blow looks like cannot change when it lands
+
+`Effects.ts` and `Trail.ts` make everything in a fight that is only there to be seen: sword arcs, sparks, the light of each soul, and the short stop when a blow lands. They are kept apart from the timing on purpose.
+
+- **The stop.** Many games hold the picture for a moment as a sword strikes, because it makes the blow feel heavy. Here only the *figures* stop, for 0.05 to 0.14 seconds. The clock behind the ring goes on, so nothing arrives later. `tests/unit/effects.test.ts` runs the real `CombatStage` with a clock that moves in thousandths of a second, and compares every blow with what was measured before the effects existed.
+- **The arc.** `Trail.ts` remembers where the blade was in the last moments and draws a smooth ribbon through those places. A slow blade draws nothing, so no animation has to say when its swing begins.
+- **One lamp.** The graphics card can only use a few real lights at once. A fight has a single lamp of its own. It hangs over the camera's shoulder, flies to wherever there is a flash, and comes back.
+- **Less movement.** When Camera shake is off in Settings, or the computer asks for reduced motion, flashes are weaker and nothing rushes outwards.
+
+The effects need only a scene and places in it, not the whole game, so the campaign for two can use the same files.
+
 ### Village life is separate from the story
 
 `VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
+
+## Faces and movement
+
+Four small files share the work, and only the first knows about 3D.
+
+- **`src/player/Face.ts` moves the points of a face.** One file for everybody, `public/assets/people/faces.bin`, says how far each point moves when an eye closes, the mouth opens, a brow lifts, and so on: 15 movements in all. A face at any moment is its resting shape plus a share of each. This is called *blend shapes*. Everybody was made from one body, so the same movements fit them all, once they are made larger or smaller to suit the face.
+- **`src/player/Expression.ts` decides what the face does.** `speech()` turns a line into mouth shapes with times, from its letters: there are no recorded voices. `moodOf()` picks one of six expressions from the words. Most lines stay calm, on purpose: showing too little is better than smiling at a grave. `gestureOf()` picks a movement of the hands or head, or none.
+- **`src/story/Speaker.ts` finds who is speaking,** by name. The swords, and voices behind doors, have no face, so nobody's mouth moves.
+- **`src/player/PersonModel.ts` puts it together:** blinking, eyes that turn quickly and a head that follows slowly, leaning into a bend, and small steps when turning on the spot. Faces move only for people near enough to be drawn in full detail (`Detail.ts`).
+
+To make somebody speak from your own code: `model.watch(other)`, then `model.say('The line.')`, or `model.say('The line.', 'sad')` to choose the expression yourself. `model.say('')` ends it. This needs no conversation box, so the two-player game can use it as well.
+
+Each kind of fighter has a way of striking, in `STYLES` in `Poses.ts`: a cut and a lunge for sword and shield, a thrust for a spear, a level sweep for a greatsword, and an overhead blow for a hammer. The first two times in each list must not change, because the player's timing depends on them. A test checks this.
 
 ### Being noticed is arithmetic
 
@@ -188,7 +212,31 @@ The quiet country stands seven kilometres east. `src/world/QuietShape.ts` is the
 
 **Eclipse** is in `src/magic/Eclipse.ts`. `TwinSouls.together` says whether it may be used: Kael must have learned it, and neither sword may be gone.
 
+### Chapter Nine: a place from Chapter Three, with people in it
+
+Ostrey is not built a second time. `World.ts` shows the city for Chapter Three and for Chapter Nine, and adds `src/world/Fallen.ts` on top of it: the lowered bridge, the barricades, the baker's tables and the toys. `FallenShape.ts` is the plan, `src/data/fallen.ts` and `fallenTalk.ts` are the story, `src/story/FallenLife.ts` works the puzzles, and `src/story/FallenFinale.ts` has the great scenes.
+
+**What Kael did long ago decides the morning.** `STRENGTH` in `src/story/FallenPuzzles.ts` has one line for each of the five companies, and says which earlier choice makes it strong. `calls()` lists the streets that cannot hold, two at the most. A player who is never called gets the same experience points as one who is, so nobody is weaker for having been kind.
+
+**The loaves are proved, not only tried.** The unit tests go through all 120 orders, and check that one is right, that every one of the five wishes is needed, and that the hints lead there from everywhere.
+
+**The two fights** are `oldKingRule` and `fallenKingRule` in `BossRules.ts`, with their numbers in `BOSS.father` and `BOSS.crown`. What Kael can tell the King is listed in `truths()` in `FallenFinale.ts`.
+
+**A word that changes with the story** can be written in braces. `{leader}` is General Thrale or Sergeant Kerrow, and `{sixty}` is whoever speaks for the marshal's men. `FallenLife.reset()` sets both.
+
 **Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
+
+### Chapter Ten: how it all comes together
+
+`src/world/LastShape.ts` is the plan and `Last.ts` builds it. `src/data/last.ts` and `lastTalk.ts` are the story, `src/story/LastPuzzles.ts` holds the rules of the puzzles, `LastLife.ts` works them, and `LastFinale.ts` has the great scenes.
+
+**The sixteen lamps are the sixteen lines of `HOPES`** in `src/data/legacy.ts`. Nothing about them is saved: they are worked out from the story flags whenever they are needed, so an old save counts in full. A line may have an `or`, which is a second way of meeting it. Chapter Ten uses that for the three that can still be put right. `LAMPS_NEEDED` says how many it takes, and `helpers()` how many friends there is time for in the last fight.
+
+**The two fights** are `knightRule` and `firstKingRule` in `BossRules.ts`, with their numbers in `BOSS.post` and `BOSS.roll`.
+
+**The morning after is a visit.** Kael is in Harrowmere, so `visiting` is 1, while the story is still in Chapter Ten. The flag `ln_home` tells the two apart from an ordinary journey back. `last_end` is `free`, `hold` or `crown`, and everything that is different about that morning follows from it: who is up, what they say, who the player is, and where the last walk goes.
+
+**Choosing again.** Just before the First King speaks, the whole game is copied into `lastStand` inside the save. **Stand before him again** puts that copy back, and keeps only the list of endings that have been seen.
 
 ### Two players: one truth, two pictures
 
@@ -217,6 +265,9 @@ A 3D picture is triangles (the shape), materials (what the surface is like) and 
 - **Shaders.** A shader is a small program that runs on the graphics card for every point or pixel. `Shaders.ts` has seven: mist, wind in the leaves, blending of the ground, wet and snowy surfaces, moonlight on people, the sky and the flames. `Precipitation.ts` has one more, for rain and snow.
 - **People.** A body is one skin of triangles stretched over 25 invisible *joints*. Moving a joint pulls the skin with it, which is called skinning. `Poses.ts` says how the joints turn in a walk or a sword blow, `PersonModel.ts` blends between those poses, and `Gear.ts` adds swords and cloaks. `Appearance.ts` says who wears what.
 - **The cat.** `tools/art/cat.py` models her from about sixty soft shapes that melt together, like clay, and paints her coat. Her fur is the same skin drawn sixteen more times, each a little larger, and only where the hairs are long enough to reach (`world/Cat.ts`). She moves from the paws up: `world/CatMoves.ts` says where each paw should be, and the leg is bent to meet it. That is called *inverse kinematics*, and it is why her paws stay put on the ground while her body passes over them. To use her elsewhere, create a `Cat`, call `update()` every frame, and tell her where to go with `walk()`.
+
+- **Detail.** A person close to the camera has up to 100,000 triangles, and somebody across a square needs fewer than 5,000. So each figure has three lists of triangles over the same points, and `world/Detail.ts` chooses one by distance. This is called *level of detail*. Shadows always use a simpler list, and leave out whatever cannot throw a shadow where it is being drawn. In Chapter Five this removed 85% of the work.
+- **Quality.** `game/AutoQuality.ts` watches how many pictures a second the computer draws. It has eight steps, and gives up sharpness first, then shadows, then detail in the distance. After 40 smooth seconds it tries one step better, and waits twice as long each time that fails. It is only arithmetic, so the tests try it on pretend computers. `game/SpeedTest.ts` is the button in Settings.
 
 The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
 
@@ -294,13 +345,24 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Six | `src/data/archive.ts` and `src/data/archiveTalk.ts` |
 | Anything said or found in Chapter Seven | `src/data/moor.ts` and `src/data/moorTalk.ts` |
 | Anything said or found in Chapter Eight | `src/data/quiet.ts` and `src/data/quietTalk.ts` |
+| Anything said or found in Chapter Nine | `src/data/fallen.ts` and `src/data/fallenTalk.ts` |
+| Anything said or found in Chapter Ten | `src/data/last.ts` and `src/data/lastTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |
 | Which choices open the hopeful ending | `src/data/legacy.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
-| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
+| Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
+| How close the camera stands in a fight | `LENS` and the first line of `chooseGround` in `src/combat/Staging.ts` |
+| How strongly each expression shows, and which words bring it out | `MOODS` and the lists of words in `src/player/Expression.ts` |
+| How people strike and gesture | `STYLES` and `ACTIONS` in `src/player/Poses.ts` |
+| The movements that a face can make | `UNITS` in `tools/art/faces.py` and in `src/player/Face.ts`, then run `faces.py` again |
+| Colours, length and raggedness of the sword arcs | `STEEL`, `GOLD`, `DARK` and `VIOLET` in `src/combat/Effects.ts` |
+| How long figures stop when a blow lands | `HOLD` in `src/combat/Effects.ts` |
+| When a blow lands. This changes how fights play | `CONTACT` in `src/combat/CombatStage.ts` |
+| How far away people become simpler | `REACH` in `src/world/Detail.ts` |
+| What automatic quality gives up, and in which order | `STEPS` in `src/game/AutoQuality.ts` |
 | Light, fog and sky at each hour, and how long a day lasts | `src/world/DayNight.ts` |
 | Which weather comes, how often, and how thick it is | `src/world/Weather.ts` |
 | Light in the tunnels and the Sanctuary | `DEEP` in `src/world/Atmosphere.ts` |

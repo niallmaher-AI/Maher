@@ -82,6 +82,26 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
       }
       b.ball('metal', 0, 0, 0.048, 0.04, 0.045, 0.045, { tint: 0.5 });
     });
+    // A cup of green bronze, open towards the blade like the mouth of a bell, with a clapper hanging out of it on either side.
+    if (accent === 'umbra' && look.bell) part(parent, (b) => {
+      const green: [number, number, number] = [0.34, 0.62, 0.48]; for (const [z, r, w] of [[0.0, 0.03, 0.02], [0.02, 0.048, 0.018], [0.04, 0.066, 0.016], [0.058, 0.088, 0.014]]) for (let i = 0; i < 14; i++) { const t = i * Math.PI / 7, u = t + Math.PI / 7 * 1.05; b.beam('metal', [Math.cos(t) * r * 0.5, Math.sin(t) * r, z], [Math.cos(u) * r * 0.5, Math.sin(u) * r, z], w, { tint: green }, w); }
+      for (const s of [-1, 1]) { b.beam('metal', [0, s * 0.07, 0.05], [0, s * 0.135, 0.02], 0.014, { tint: green }, 0.018); b.ball('metal', 0, s * 0.145, 0.016, 0.03, 0.036, 0.036, { tint: green }); }
+    });
+    // The latch of a cottage door: an iron ring, a thumb-piece, and a bar that would lift.
+    if (accent === 'umbra' && look.latch) part(parent, (b) => {
+      const iron = { tint: 0.55 }; for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, u = t + Math.PI / 8 * 1.06; b.beam('metal', [0, Math.cos(t) * 0.074, 0.05 + Math.sin(t) * 0.05], [0, Math.cos(u) * 0.074, 0.05 + Math.sin(u) * 0.05], 0.013, iron, 0.02); }
+      b.beam('metal', [0.012, -0.15, 0.052], [0.012, 0.135, 0.052], 0.013, { tint: 0.75 }, 0.024); b.beam('metal', [0.012, 0.135, 0.052], [0.012, 0.155, 0.092], 0.013, { tint: 0.75 }, 0.02); b.ball('metal', 0.012, -0.155, 0.052, 0.022, 0.036, 0.036, { tint: 0.85 });
+    });
+    // The stub of a candle in a gold cup, and it is lit.
+    if (accent === 'solara' && look.candle) {
+      const z = -0.03 - 0.13 * Math.sqrt(big), flame = CreateSphere('candle', { diameterX: 0.022, diameterY: 0.022, diameterZ: 0.05, segments: 10 }, scene); flame.parent = parent; flame.position.z = z - 0.035; flame.material = dawnglass(scene); flame.isPickable = false;
+      part(parent, (b) => { b.beam('paper', [0, 0, z + 0.022], [0, 0, z - 0.014], 0.028, { tint: [1.3, 1.2, 1] }, 0.028); for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5, u = t + Math.PI / 5, c = Math.cos(t), d = Math.sin(t); b.beam('gold', [c * 0.03, d * 0.03, z + 0.008], [Math.cos(u) * 0.03, Math.sin(u) * 0.03, z + 0.008], 0.008, { tint: 1.3 }); b.beam('gold', [c * 0.014, d * 0.014, z + 0.034], [c * 0.03, d * 0.03, z + 0.008], 0.008, { tint: 1.1 }); } });
+    }
+    // A small light in a gold cage with a pointed roof, like a lantern for a doll's house.
+    if (accent === 'solara' && look.nightlight) {
+      const z = -0.024 - 0.13 * Math.sqrt(big), flame = CreateSphere('nightlight', { diameterX: 0.028, diameterY: 0.028, diameterZ: 0.044, segments: 10 }, scene); flame.parent = parent; flame.position.z = z; flame.material = dawnglass(scene); flame.isPickable = false;
+      part(parent, (b) => { for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { b.beam('gold', [x * 0.022, y * 0.022, z - 0.03], [x * 0.022, y * 0.022, z + 0.03], 0.006, { tint: 1.3 }); b.beam('gold', [x * 0.026, y * 0.026, z - 0.03], [0, 0, z - 0.062], 0.007, { tint: 1.2 }); } for (const e of [-0.031, 0.031]) b.box('gold', 0, -0.028, z + e, 0.056, 0.056, 0.007, { tint: 1.2 }); b.ball('gold', 0, 0, z - 0.066, 0.014, 0.014, 0.014, { tint: 1.4 }); });
+    }
     // A lamp-glass, taller than it is wide, standing in a ring of gold.
     if (accent === 'solara' && look.lampglass) {
       const z = -0.026 - 0.13 * Math.sqrt(big), ball = CreateSphere('lampglass', { diameterX: 0.05, diameterY: 0.05, diameterZ: 0.082, segments: 14 }, scene); ball.parent = parent; ball.position.z = z; ball.material = dawnglass(scene); ball.isPickable = false;
@@ -129,6 +149,17 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateLathe('torch-fire', { shape: [[0, 0], [0.05, 0.05], [0.055, 0.1], [0.035, 0.18], [0.012, 0.27], [0, 0.32]].map(([r, h]) => new Vector3(r, h, 0)), tessellation: 10, closed: true }, scene); fire.parent = t; fire.position.z = 0.42; fire.rotation.x = Math.PI / 2; fire.material = torchFire(scene); fire.isPickable = false; }
   // Three overlapping plates on each shoulder, and a strap across to hold them.
   if (look.plates) part(at(j.chest, 0, 0, 0), (b) => { for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) b.ball('metal', s * (0.165 + i * 0.022), 0.295 - i * 0.045, -0.005, 0.135 + i * 0.012, 0.075, 0.18 + i * 0.012, { tint: 0.75 - i * 0.12 }); b.ball('gold', s * 0.15, 0.335, 0.03, 0.022, 0.016, 0.022, { tint: 0.9 }); } });
+  // A thread of gold round the edge of every plate, and nothing at all where the badge should be.
+  if (look.thread) part(at(j.chest, 0, 0, 0), (b) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) for (let k = 0; k < 8; k++) { const t = -1.3 + k * 0.33, u = t + 0.36, x = s * (0.228 + i * 0.026), y = 0.29 - i * 0.047, r = 0.09 + i * 0.006; b.beam('gold', [x, y + Math.cos(t) * 0.03, Math.sin(t) * r], [x, y + Math.cos(u) * 0.03, Math.sin(u) * r], 0.007, { tint: 1.35 }, 0.007); } for (let k = 0; k < 9; k++) { const t = -1.2 + k * 0.27, u = t + 0.28, y = (v: number) => 0.235 - Math.cos(v) * 0.05; b.beam('gold', [Math.sin(t) * 0.15, y(t), 0.135 + Math.cos(t) * 0.02], [Math.sin(u) * 0.15, y(u), 0.135 + Math.cos(u) * 0.02], 0.007, { tint: 1.35 }, 0.007); } });
+  // The badge of the Ninth, which is nine small studs round a sun, and one dent that nobody has beaten out.
+  if (look.ninth) part(at(j.chest, 0.06, 0.18, 0.15), (b) => { b.ball('metal', 0, 0, 0, 0.12, 0.12, 0.03, { tint: 0.55 }); b.ball('gold', 0, 0, 0.012, 0.05, 0.05, 0.02, { tint: 1.2 }); for (let i = 0; i < 9; i++) { const t = i * Math.PI * 2 / 9; b.ball('gold', Math.cos(t) * 0.043, Math.sin(t) * 0.043, 0.011, 0.013, 0.013, 0.012, { tint: 1.3 }); } });
+  // The crown of Ostrey is a plain gold ring with eight points. The first one is older, and too small, and has nearly come apart.
+  // The figure's own robe is stiff, and his bare knees come through it when he kneels. Under it these do not show.
+  if (look.robe) for (const side of ['L', 'R'] as const) { const knee = j[`knee${side}`].position; part(at(j[`leg${side}`], knee.x / 2, knee.y / 2 - 0.02, 0.01), (b) => b.ball('cloth', 0, 0, 0, 0.24, Math.abs(knee.y) + 0.24, 0.25, { tint: [0.3, 0.02, 0.03] })); }
+  if (look.crown) part(at(j.head, 0, 0, 0), (b) => {
+    const first = look.crown === 'first', y = 0.17, r = first ? 0.092 : 0.118, tint = first ? 0.55 : 1.25;
+    for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, u = t + Math.PI / 8 * 1.08; if (first && i === 5) continue; b.beam('gold', [Math.cos(t) * r, y, Math.sin(t) * r - 0.005], [Math.cos(u) * r, y, Math.sin(u) * r - 0.005], 0.02, { tint }, 0.034); if (i % 2 === 0) b.beam('gold', [Math.cos(t) * r, y + 0.012, Math.sin(t) * r - 0.005], [Math.cos(t) * r * 1.08, y + (i % 4 ? 0.06 : 0.09), Math.sin(t) * r * 1.08 - 0.005], 0.018, { tint }, 0.012); }
+  });
   // A round of red wax over the heart, on a plate of its own.
   if (look.seal) part(at(j.chest, 0.055, 0.17, 0.155), (b) => { b.ball('metal', 0, 0, 0, 0.13, 0.13, 0.03, { tint: 0.4 }); b.ball('cloth', 0, 0, 0.012, 0.1, 0.1, 0.026, { tint: [0.9, 0.05, 0.03] }); b.ball('cloth', 0, 0, 0.022, 0.05, 0.05, 0.016, { tint: [0.5, 0.02, 0.02] }); });
   // Worn over the glove, on the finger next to the smallest.
@@ -180,7 +211,7 @@ export class Cloak {
       this.positions[i] = u * (0.205 + v * 0.13) * (1 - 0.12 * Math.sin(v * Math.PI));
       this.positions[i + 1] = 0.33 - u * u * 0.035 - (v * 1.16 + hem) * Math.cos(swing * 0.75);
       // Lies over the shoulders at the top and hangs clear of the scabbards below.
-      this.positions[i + 2] = -0.105 + u * u * (0.075 - v * 0.02) - Math.sin(Math.min(1, v * 3.2) * Math.PI / 2) * 0.155 - v * 1.05 * Math.sin(swing) - wave;
+      this.positions[i + 2] = -0.118 + u * u * (0.06 - v * 0.02) - Math.sin(Math.min(1, v * 5) * Math.PI / 2) * 0.165 - Math.min(1, Math.max(0, v - 0.1) * 3) * 0.075 - v * 1.05 * Math.sin(swing) - wave;
     }
     VertexData.ComputeNormals(this.positions, this.indices, this.normals);
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions); this.mesh.updateVerticesData(VertexBuffer.NormalKind, this.normals);

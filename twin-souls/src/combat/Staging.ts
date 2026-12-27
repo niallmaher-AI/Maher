@@ -21,6 +21,9 @@ export interface Staging {
   cost: number;
 }
 
+/** How much the camera sees in a fight. Less than while exploring, which brings everybody closer. */
+export const LENS = 0.8;
+
 /** How far Kael may be moved, in metres, and what each kind of awkwardness costs. */
 const REACH = [0, 0.9, 1.8, 2.7, 3.6, 4.8];
 const COST = { perMetre: 0.5, perRadian: 0.9, camera: 9, kaelByWall: 2, cameraByWall: 1, hiddenFoe: 4, foeByWall: 0.6, foeBehindKael: 14, fromIdeal: 0.7 }
@@ -36,7 +39,7 @@ const TURNS = 24;
  * @param ideal   a spot he should be drawn towards, such as the middle of a room
  */
 export function chooseGround(c: CollisionWorld, at: { x: number; y: number; z: number }, towards: Point, foes: number, big: boolean, ideal?: Point): Staging {
-  const y = at.y, gap = big ? 4.3 : 3.2, back = big ? 3.6 : 2.7, wide = big ? 3 : 2.3, high = big ? 2.3 : 2.05;
+  const y = at.y, gap = big ? 4.3 : 3.2, back = big ? 3.5 : 2.45, wide = big ? 2.9 : 2.1, high = big ? 2.1 : 1.8;
   const level = (x: number, z: number) => Math.abs(c.groundAt(x, z, y, 0.6) - y) < 0.5;
   const free = (x: number, z: number, radius: number) => !c.push(x, z, y, radius).hit && level(x, z);
   /** Can someone walk straight from one point to the other? */

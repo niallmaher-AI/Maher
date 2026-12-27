@@ -30,6 +30,8 @@ import { DialogueManager } from '../story/DialogueManager';
 import { CampLife } from '../story/CampLife';
 import { ArchiveLife } from '../story/ArchiveLife';
 import { MoorLife } from '../story/MoorLife';
+import { FallenLife } from '../story/FallenLife';
+import { LastLife } from '../story/LastLife';
 import { QuietLife } from '../story/QuietLife';
 import { QUIET_EDGE } from '../world/QuietShape';
 import { CLEFT, MOSS } from '../world/MoorShape';
@@ -39,6 +41,7 @@ import { UnderLife } from '../story/UnderLife';
 import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
 import { knownFor } from '../story/Reputation';
+import { speakerOf } from '../story/Speaker';
 import { StoryManager } from '../story/StoryManager';
 import { BuildUI } from '../ui/BuildUI';
 import { VillageLife } from '../story/VillageLife';
@@ -50,12 +53,15 @@ import { InventoryUI } from '../ui/InventoryUI';
 import { MapUI } from '../ui/MapUI';
 import { PauseMenu, TEXT_SIZES, type Settings } from '../ui/PauseMenu';
 import type { Actor } from '../world/Actor';
+import { Detail } from '../world/Detail';
 import { World } from '../world/World';
 import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade, startOf } from './Chapters';
 import { travelTo } from './Travel';
+import { AutoQuality, LAST_STEP, STEPS } from './AutoQuality';
 import { Clock } from './Clock';
+import { SpeedTest } from './SpeedTest';
 import { Notes } from './Notes';
 import { Gamepad } from './Gamepad';
 import { isBelow, regionAt } from '../world/VaultShape';
@@ -64,6 +70,8 @@ import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 import { SwordsPull } from './SwordsPull';
 
+/** A closer lens for conversations, so that faces can be read. */
+const TALK_LENS = 0.47;
 const SETTINGS_KEY = 'twin-souls.settings';
 /** After this long away, Continue opens with the story so far. In milliseconds. */
 const RECAP_AFTER = 60 * 60 * 1000;
@@ -96,6 +104,8 @@ export class Game {
   readonly archiveLife: ArchiveLife;
   readonly moorLife: MoorLife;
   readonly quietLife: QuietLife;
+  readonly fallenLife: FallenLife;
+  readonly lastLife: LastLife;
   /** Puts the puzzle beside Kael back to its start. */
   readonly again: StartAgain;
   private readonly wardrobe: Wardrobe;
@@ -108,14 +118,19 @@ export class Game {
   readonly hud: HUD;
   readonly combatUI: CombatUI;
   readonly dialogueUI: DialogueUI;
+  /** The one a conversation is with, and whose mouth is moving now. */
+  private facing: Actor | null = null;
+  private speaking: CharacterModel | null = null;
   readonly dialogue: DialogueManager;
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
   readonly menu: PauseMenu;
   /** Short films, such as the death of a boss. */
   readonly cinema: Cinema;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'auto', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
+  /** Measures how fast this computer draws the busiest places. */
+  readonly speedTest = new SpeedTest(this);
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { def: InteractionDef; chapter: Chapter; mesh: InstancedMesh }[] = [];
   private pausedFrom: 'explore' | 'dialogue' | 'combat' | 'scripted' | 'panel' = 'explore';
@@ -139,8 +154,9 @@ export class Game {
     this.combatPlayer = { stats: this.stats, energy: this.energy, inventory: this.inventory, souls: this.souls };
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
+    this.dialogueUI.heard = (who, text) => this.speak(who, text);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -173,7 +189,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
     this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
-    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 8 ? (this.player.z > -7 && this.player.z < 9 ? 'It is only water, and it does not move. I do not want to find out what happens to somebody who gets into it.' : this.player.z > 48 ? 'White stone, and a sky with nothing in it. There is one way out of this place, and he is standing in front of it.' : 'Hedges, all exactly the same height. I do not believe that there is anything behind them.') : this.chapter === 7 ? (this.player.z > MOSS.minZ - 1 && this.player.z < MOSS.maxZ + 1 ? 'Black water, and no bottom that I should like to find. The only way over is by the tussocks.' : this.player.z > 50 ? 'Straight up, and as smooth as a table. They were good at this.' : 'An old wall, and more moor behind it, and nobody at all. She did not go that way.') : this.chapter === 6 ? (this.player.y < -5 ? 'Shelves, and behind them rock, and then the sea.' : 'Cold, and a good deal deeper than it looks. I came here in a boat for a reason.') : this.chapter === 5 ? (this.player.z < -30 ? 'That is where they are coming from. I am no use to anybody out there.' : 'More tents, and more people, and all of them behind me. My place is at the wall.') : this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 10 ? 'A wall, and it is very well made. Whoever built this had all the time that there is.' : this.chapter === 9 ? (this.player.z > 60 ? 'Stone, and more stone. The way is through the front door, for once.' : 'Doors, all shut, and somebody behind every one of them. I am on the right side of these.') : this.chapter === 8 ? (this.player.z > -7 && this.player.z < 9 ? 'It is only water, and it does not move. I do not want to find out what happens to somebody who gets into it.' : this.player.z > 48 ? 'White stone, and a sky with nothing in it. There is one way out of this place, and he is standing in front of it.' : 'Hedges, all exactly the same height. I do not believe that there is anything behind them.') : this.chapter === 7 ? (this.player.z > MOSS.minZ - 1 && this.player.z < MOSS.maxZ + 1 ? 'Black water, and no bottom that I should like to find. The only way over is by the tussocks.' : this.player.z > 50 ? 'Straight up, and as smooth as a table. They were good at this.' : 'An old wall, and more moor behind it, and nobody at all. She did not go that way.') : this.chapter === 6 ? (this.player.y < -5 ? 'Shelves, and behind them rock, and then the sea.' : 'Cold, and a good deal deeper than it looks. I came here in a boat for a reason.') : this.chapter === 5 ? (this.player.z < -30 ? 'That is where they are coming from. I am no use to anybody out there.' : 'More tents, and more people, and all of them behind me. My place is at the wall.') : this.chapter === 4 ? 'Stone, and behind it more stone, and then the bottom of a river. There is no way round.' : this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
     this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
@@ -205,14 +221,14 @@ export class Game {
 
   // --- Starting, pausing, saving --------------------------------------------
 
-  private begin(data: SaveData): void {
+  private begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
-    this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
+    this.lookAway(); this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore(); this.campLife.reset(); this.archiveLife.reset(); this.moorLife.reset();
-    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.quietLife.reset(); this.underLife.reset(); this.again.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.quietLife.reset(); this.fallenLife.reset(); this.lastLife.reset(); this.underLife.reset(); this.again.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
   /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
@@ -224,9 +240,15 @@ export class Game {
     if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
   }
   /** Goes to an earlier place, or back to where the story is. See Travel.ts. */
-  async travel(to: Chapter): Promise<void> {
-    this.save(); this.state.mode = 'scripted'; this.curtain.classList.add('on'); this.audio.play('step'); await this.clock.wait(0.7);
-    this.begin(travelTo(this.state.data, to, this.saves.load(to))); this.state.mode = 'explore'; this.save(); this.hud.notice(VISITS[to] && this.state.data.visiting ? VISITS[to]!.name : CHAPTERS[to].title, 'story');
+  async travel(to: Chapter, change?: (d: SaveData) => void): Promise<void> {
+    // `change` is for the end of the story, which cannot be saved until Kael has arrived.
+    if (!change) this.save(); this.state.mode = 'scripted'; this.curtain.classList.add('on'); this.audio.play('step'); await this.clock.wait(0.7);
+    const next = travelTo(this.state.data, to, this.saves.load(to)); change?.(next); this.begin(next); this.state.mode = 'explore'; this.save(); this.hud.notice(VISITS[to] && this.state.data.visiting ? VISITS[to]!.name : CHAPTERS[to].title, 'story');
+  }
+  /** Back to the moment before the last fight, to see how else it might end. The endings that have been seen are remembered. */
+  standAgain(): void {
+    const { lastStand, flags } = this.state.data; if (!lastStand) return; const next = structuredClone(lastStand); for (const e of ['free', 'hold', 'crown']) if (flags[`ln_seen_${e}`]) next.flags[`ln_seen_${e}`] = true;
+    this.begin(next); this.state.mode = 'explore'; this.save(); this.hud.notice('He is still counting', 'story');
   }
   toMenu(): void { this.begin(newGame()); this.state.mode = 'menu'; this.menu.main(); }
   get canSave(): boolean { return (this.state.mode === 'explore' || (this.state.mode === 'paused' && this.pausedFrom === 'explore')) && this.player.grounded; }
@@ -259,7 +281,7 @@ export class Game {
   async playScene(scene: () => Promise<void>): Promise<void> {
     this.player.stop(); this.hud.setPrompt(null); this.state.mode = 'dialogue';
     await scene();
-    this.camera.frame(null); this.state.mode = 'explore';
+    this.camera.frame(null); this.lookAway(); this.state.mode = 'explore';
     this.input.endFrame(); // The key that closed the conversation must not start another.
   }
   async fight(o: FightOptions): Promise<Outcome> {
@@ -278,8 +300,18 @@ export class Game {
     p.place(p.x, p.y, p.z, Math.atan2(dx, dz)); a.yaw = Math.atan2(-dx, -dz); a.show();
     const from = new Vector3(p.x, p.y + 1.6, p.z), tries = [1, -1].map((s) => { const to = new Vector3(p.x - fx * 1.1 + fz * s * 0.95, p.y + 1.72, p.z - fz * 1.1 - fx * s * 0.95); return { to, k: c.ray(from.x, from.y, from.z, to.x, to.y, to.z, true) }; });
     const best = tries[0].k >= tries[1].k ? tries[0] : tries[1];
-    this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * 0.66, a.z));
+    this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * (h > 2.6 ? 0.66 : 0.82), a.z), h > 2.6 ? undefined : TALK_LENS); // A giant needs the wide lens.
+    this.lookAway(); this.facing = a; a.model.watch(this.kael); this.kael.watch(a.model);
   }
+  /** Moves the mouth of whoever says this line, and stops everybody else's. An empty text ends the talking. */
+  speak(who: string | undefined, text: string, film?: { boss: Actor; others?: Actor[] }): void {
+    this.speaking?.say(''); this.speaking = null; if (!text) return;
+    const near = this.story.people.filter((p) => p.actor.distanceTo(this.player.x, this.player.z) < 12).sort((a, b) => a.actor.distanceTo(this.player.x, this.player.z) - b.actor.distanceTo(this.player.x, this.player.z)).map(({ name, actor }) => ({ name, actor })), about = film?.boss ?? this.facing;
+    const said = speakerOf(who, near, about && (near.find((p) => p.actor === about) ?? { name: '', actor: about })), model = said === 'kael' ? this.kael : said?.actor.model; if (!model) return;
+    this.speaking = model; if (model !== this.kael) { model.watch(this.kael); this.kael.watch(model); } model.say(text);
+  }
+  /** After a scene, nobody is stared at. */
+  private lookAway(): void { this.facing?.model.watch(null); this.kael.watch(null); this.speaking?.say(''); this.speaking?.watch(null); this.speaking = this.facing = null; }
   async fade(middle: () => Promise<void>): Promise<void> { this.curtain.classList.add('on'); await this.clock.wait(0.55); await middle(); await this.clock.wait(0.15); this.curtain.classList.remove('on'); await this.clock.wait(0.4); }
 
   private toSafety(): void { const { visiting } = this.state.data, at = visiting ? VISITS[visiting]!.arrive : this.chapter === 1 ? { x: 0, y: 0, z: -4.5 } : startOf(this.chapter); this.player.place(at.x, at.y, at.z); }
@@ -288,17 +320,21 @@ export class Game {
 
   private loadSettings(): void {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ }
-    // Settings saved before the new graphics hold the old default of medium. Move those to high, once.
-    if (this.settings.look !== 2) { if (this.settings.quality === 'medium') this.settings.quality = 'high'; this.settings.look = 2; }
+    if (!(['auto', 'low', 'medium', 'high'] as unknown[]).includes(this.settings.quality)) this.settings.quality = 'auto';
+    // Since then the game can choose for itself. Everybody starts with that, once. Low was mostly chosen by the older game, so it starts there.
+    if (this.settings.look !== 3) { if (this.settings.look === 2 && this.settings.quality === 'low') this.settings.autoStep = LAST_STEP; this.settings.quality = 'auto'; this.settings.look = 3; }
+    this.auto = new AutoQuality(this.settings.autoStep);
     if (!(this.settings.difficulty in DIFFICULTY)) this.settings.difficulty = 'normal';
     if (!(this.settings.timingHelp in TIMING_HELP)) this.settings.timingHelp = 'off';
     if (!TEXT_SIZES.some(([size]) => size === this.settings.textSize)) this.settings.textSize = 1;
     this.applySettings();
   }
   applySettings(): void {
-    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake;
+    const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake; this.stage.effects.calm = !s.shake || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     document.documentElement.style.setProperty('--text', String(s.textSize)); document.documentElement.classList.toggle('plain-text', s.plainText);
-    if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
+    if (s.quality === 'auto' && (s.autoStep ?? 0) !== this.auto.step) this.auto = new AutoQuality(s.autoStep);
+    const quality = s.quality === 'auto' ? `auto ${this.auto.step}` : s.quality;
+    if (this.quality !== quality) { this.quality = quality; if (s.quality === 'auto') this.world.atmosphere.setPicture(STEPS[this.auto.step]); else this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }
 
@@ -314,19 +350,21 @@ export class Game {
   start(): void {
     this.engine.runRenderLoop(() => {
       const real = this.engine.getDeltaTime() / 1000, dt = Math.min(0.05, real);
-      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real);
+      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real); this.speedTest.frame(real);
     });
   }
 
-  /** If a computer cannot keep up, step the graphics down once or twice rather than let the game stutter. */
-  private slowFor = 0;
+  /** Automatic quality: a little less when the game runs slowly, and a little more when it has run well for a while. Any other choice in Settings is left alone. */
+  private auto = new AutoQuality();
   private watchSpeed(seconds: number): void {
-    if (this.state.mode !== 'explore' || this.settings.quality === 'low' || seconds > 0.5) return;
-    this.slowFor = Math.max(0, this.slowFor + (seconds > 1 / 28 ? seconds : -seconds * 2));
-    if (this.slowFor < 6) return;
-    this.slowFor = 0; this.settings.quality = this.settings.quality === 'high' ? 'medium' : 'low'; this.applySettings();
-    this.hud.notice(`Graphics lowered to ${this.settings.quality} for smoother play. Change this in Settings`);
+    // Only while walking about: a change in a fight could spoil the moment to press a key.
+    if (this.state.mode !== 'explore' || this.settings.quality !== 'auto' || !this.auto.frame(seconds)) return;
+    this.settings.autoStep = this.auto.step; this.applySettings();
   }
+  /** What the graphics are doing now, for a tester's note. */
+  get graphics(): string { return this.settings.quality === 'auto' ? `automatic (step ${this.auto.step + 1} of ${LAST_STEP + 1})` : this.settings.quality; }
+  /** Shows a chapter's place without starting a game there. Nothing is saved. For the speed test. */
+  look(chapter: Chapter): void { this.begin(chapter === 1 ? newGame() : readyMade(chapter), true); this.state.mode = 'menu'; }
 
   update(dt: number): void {
     this.gamepad.update(dt);
@@ -351,8 +389,10 @@ export class Game {
       if (p.y < -60) this.toSafety(); // Safety net: never fall forever.
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
-    if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left);
+    Detail.of(this.scene).closeness = this.cinema.playing ? 2.5 : mode === 'explore' || mode === 'menu' ? 1 : 1.6; // Films, fights and conversations look closely at people.
+    if (mode === 'menu' && !this.speedTest.running) { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
+    const pace = this.cinema.speed * this.stage.effects.pace; // A film can slow people down, and a blow that lands holds them for a moment.
+    this.cinema.update(dt); this.kael.update(dt * pace); this.story.animate(dt * pace); this.stage.effects.update(dt); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left, state.data.flags.last_end === 'crown' ? 'crown' : state.data.flags.last_end === 'hold' && state.data.flags.ln_home ? 'wren' : undefined);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
@@ -360,7 +400,7 @@ export class Game {
     this.camera.update(dt, p.x, p.y, p.z);
     // Two scenes of Chapter Eight are played in the quarry.
     const quiet = this.chapter === 8 && p.x > QUIET_EDGE;
-    this.audio.setPlace(this.chapter === 8 && !quiet ? 7 : this.chapter, quiet ? (p.z > 50 ? 'gate' : 'quiet') : this.chapter >= 7 ? (p.z > CLEFT.minZ + 4 ? 'quarry' : 'moor') : this.chapter === 6 ? (p.y < -5 ? 'archive' : 'island') : this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter === 8 && !quiet ? 7 : this.chapter, this.chapter === 10 ? (p.z > 142 ? 'calling' : p.z > 104 ? 'lamps' : 'below') : this.chapter === 9 ? (p.z > 67 ? 'palace' : 'city') : quiet ? (p.z > 50 ? 'gate' : 'quiet') : this.chapter >= 7 ? (p.z > CLEFT.minZ + 4 ? 'quarry' : 'moor') : this.chapter === 6 ? (p.y < -5 ? 'archive' : 'island') : this.chapter === 5 ? 'camp' : this.chapter === 4 ? (p.z > 128 ? 'door' : 'undercity') : this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }

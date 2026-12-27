@@ -20,7 +20,7 @@ export type FlagValue = boolean | number | string;
 /** A choice the player made, kept in words so that it can be shown back to them. */
 export interface Decision { id: string; text: string }
 
-export type Chapter = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type Chapter = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** What Kael has changed and seen in a place, kept while he is somewhere else. */
 export interface PlaceMemory { built: SavedPiece[]; gathered: string[]; explored: string[]; discovered: string[] }
@@ -57,6 +57,8 @@ export interface SaveData {
   visiting?: Chapter;
   /** The places he is not in at the moment. */
   places?: Partial<Record<Chapter, PlaceMemory>>;
+  /** The moment before the last fight, so that players can go back and see how else the story might end. */
+  lastStand?: SaveData;
 }
 
 export const START_POSITION = { x: 0, y: 0, z: -78, yaw: 0 };

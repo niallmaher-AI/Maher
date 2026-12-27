@@ -33,7 +33,7 @@ export function here(game: Game, kind: NoteKind, text: string): Note {
   const { player: p, state, settings } = game, fight = game.stage.current?.enemies.map((e) => e.def.name).join(' and '), said = game.dialogueUI.saying;
   return { kind, text, at: new Date().toISOString(), chapter: game.chapter, place: game.mapUI.placeName(), spot: [p.x, p.y, p.z].map((v) => Math.round(v * 10) / 10) as Note['spot'],
     doing: fight ? `fighting ${fight}` : said ? `in a conversation, at "${said.slice(0, 90)}${said.length > 90 ? '...' : ''}"` : game.pausedInPanel ? 'looking at the inventory or map' : 'exploring',
-    objective: game.quests.objective, level: game.stats.level, minutes: Math.round(state.data.playSeconds / 60), difficulty: settings.difficulty, graphics: settings.quality };
+    objective: game.quests.objective, level: game.stats.level, minutes: Math.round(state.data.playSeconds / 60), difficulty: settings.difficulty, graphics: game.graphics };
 }
 
 /** Everything in one file that a person can read. Bugs come first. `browser` is what the browser calls itself. */

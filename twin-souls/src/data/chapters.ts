@@ -9,6 +9,8 @@ import { INTERACTIONS, TRIGGERS, type InteractionDef, type TriggerDef } from './
 import { CAMP_FINDS, CAMP_INTERACTIONS, CAMP_PATROLS, CAMP_QUEST, CAMP_STORIES, CAMP_TITLE, CAMP_TRIGGERS } from './camp';
 import { ARCHIVE_FINDS, ARCHIVE_INTERACTIONS, ARCHIVE_PATROLS, ARCHIVE_QUEST, ARCHIVE_STORIES, ARCHIVE_TITLE, ARCHIVE_TRIGGERS } from './archive';
 import { MOOR_FINDS, MOOR_INTERACTIONS, MOOR_PATROLS, MOOR_QUEST, MOOR_STORIES, MOOR_TITLE, MOOR_TRIGGERS } from './moor';
+import { FALLEN_FINDS, FALLEN_INTERACTIONS, FALLEN_PATROLS, FALLEN_QUEST, FALLEN_STORIES, FALLEN_TITLE, FALLEN_TRIGGERS } from './fallen';
+import { LAST_FINDS, LAST_INTERACTIONS, LAST_PATROLS, LAST_QUEST, LAST_STORIES, LAST_TITLE, LAST_TRIGGERS } from './last';
 import { QUIET_FINDS, QUIET_INTERACTIONS, QUIET_PATROLS, QUIET_QUEST, QUIET_STORIES, QUIET_TITLE, QUIET_TRIGGERS } from './quiet';
 import { MOUNTAIN_FINDS, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_QUEST, MOUNTAIN_STORIES, MOUNTAIN_TITLE, MOUNTAIN_TRIGGERS } from './mountain';
 import { UNDER_FINDS, UNDER_INTERACTIONS, UNDER_PATROLS, UNDER_QUEST, UNDER_STORIES, UNDER_TITLE, UNDER_TRIGGERS } from './under';
@@ -45,6 +47,10 @@ export const CHAPTERS: Record<Chapter, ChapterDef> = {
   7: { word: 'Seven', title: MOOR_TITLE, place: 'this moor', interactions: MOOR_INTERACTIONS, triggers: MOOR_TRIGGERS, patrols: MOOR_PATROLS, quest: MOOR_QUEST, stories: MOOR_STORIES, finds: MOOR_FINDS, building: false, complete: 'chapter_seven_complete',
     about: 'The high moor, and the quarry where the swords were made.', ready: 'Level 16, in the harness of the Keeper of Names, with one sword and half his powers. The kingdom has been told the truth, and Dame Idony is with him.', follow: 'Follow her up on to the moor, into Chapter Seven', land: 'the moor', road: 'The First Cut' },
   8: { word: 'Eight', title: QUIET_TITLE, place: 'this country', interactions: QUIET_INTERACTIONS, triggers: QUIET_TRIGGERS, patrols: QUIET_PATROLS, quest: QUIET_QUEST, stories: QUIET_STORIES, finds: QUIET_FINDS, building: false, complete: 'chapter_eight_complete',
-    about: 'A very quiet country, on the other side of a doorstep.', ready: 'Level 18, in the quarrymen\'s harness, with both swords again and all of their powers. He refused the army on the mountain, and Dame Idony is with him.', follow: 'Go back to the First Cut, and into Chapter Eight', land: 'the quiet country', road: 'The doorstep' },
+    about: 'A very quiet country, on the other side of a doorstep.', ready: 'Level 18, in the quarrymen\'s harness, with both swords again and all of their powers. He refused the army on the mountain, and Dame Idony is with him.', follow: 'Go back to the First Cut, and into Chapter Eight', land: 'the quiet country', road: 'The road to Ostrey' },
+  9: { word: 'Nine', title: FALLEN_TITLE, place: 'Ostrey', interactions: FALLEN_INTERACTIONS, triggers: FALLEN_TRIGGERS, patrols: FALLEN_PATROLS, quest: FALLEN_QUEST, stories: FALLEN_STORIES, finds: FALLEN_FINDS, building: false, complete: 'chapter_nine_complete',
+    about: 'Ostrey again, and this time there are people in it.', ready: 'Level 20, in the white steel of the front rank, with both swords. He refused the army on the mountain and owes the dead nothing, and Dame Idony is with him.', follow: 'Go to Ostrey, and into Chapter Nine', land: 'Ostrey', road: 'The palace doors' },
+  10: { word: 'Ten', title: LAST_TITLE, place: 'this kingdom', interactions: LAST_INTERACTIONS, triggers: LAST_TRIGGERS, patrols: LAST_PATROLS, quest: LAST_QUEST, stories: LAST_STORIES, finds: LAST_FINDS, building: false, complete: 'chapter_ten_complete',
+    about: 'What is below the door. The last chapter.', ready: 'Level 22, in his own harness, with both swords. He let the King live and owes the dead nothing, and Dame Idony is with him.', follow: 'Go down, into Chapter Ten', land: 'the last stair', road: 'Harrowmere' },
 };
 export const ALL_CHAPTERS = Object.keys(CHAPTERS).map(Number) as Chapter[];

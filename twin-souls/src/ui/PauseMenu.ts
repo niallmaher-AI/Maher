@@ -4,6 +4,10 @@ import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { CITY_DECISIONS } from '../data/city';
 import { ARCHIVE_DECISIONS } from '../data/archive';
 import { MOOR_DECISIONS } from '../data/moor';
+import { FALLEN_DECISIONS } from '../data/fallen';
+import { ENDINGS, LAST_DECISIONS, type Ending } from '../data/last';
+import { LAMPS_NEEDED } from '../story/LastPuzzles';
+import { hopes } from '../story/Legacy';
 import { QUIET_DECISIONS } from '../data/quiet';
 import { CAMP_DECISIONS } from '../data/camp';
 import { UNDER_DECISIONS } from '../data/under';
@@ -16,10 +20,11 @@ import { here, NOTE_KINDS, notesFile, type NoteKind } from '../game/Notes';
 import type { Chapter, SaveData } from '../game/GameState';
 import { storySoFar } from '../story/Recap';
 import type { Quality } from '../world/Atmosphere';
+import { report, type SpeedResult } from '../game/SpeedTest';
 import { ACTIONS, controls, type Action } from '../game/Controls';
 import { el, keyName } from './dom';
 
-export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; natureVolume: number; sprint: boolean; quality: Quality; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty;
+export interface Settings { sensitivity: number; invertY: boolean; volume: number; music: boolean; musicVolume: number; natureVolume: number; sprint: boolean; /** `auto` finds the best that this computer can do. */ quality: Quality | 'auto'; /** Where `auto` had got to, as a step in AutoQuality.ts. */ autoStep?: number; /** What the last speed test found. */ speed?: SpeedResult; /** Which generation of graphics these settings were saved with. */ look?: number; difficulty: Difficulty;
   timingHelp: TimingHelp; /** Ticks that count in to each blow. */ timingSound: boolean;
   textSize: number; /** An ordinary typeface instead of the medieval ones. */ plainText: boolean; /** Camera shake. */ shake: boolean; /** The objective on the compass. */ marker: boolean }
 export const TEXT_SIZES: [size: number, name: string][] = [[1, 'Normal'], [1.2, 'Large'], [1.4, 'Largest']];
@@ -156,7 +161,7 @@ export class PauseMenu {
     const check = el('input'); check.type = 'checkbox'; check.checked = s.invertY; check.addEventListener('change', () => { s.invertY = check.checked; apply(); });
     const music = el('input'); music.type = 'checkbox'; music.checked = s.music; music.addEventListener('change', () => { s.music = music.checked; apply(); });
     const run = el('input'); run.type = 'checkbox'; run.checked = s.sprint; run.addEventListener('change', () => { s.sprint = run.checked; apply(); });
-    const q = el('select'); for (const [v, t] of [['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Quality; apply(); });
+    const q = el('select'); for (const [v, t] of [['auto', 'Automatic: the best this computer can do'], ['low', 'Low: fastest, no shadows'], ['medium', 'Medium'], ['high', 'High: best shadows and edges']]) { const o = el('option', { text: t }); o.value = v; o.selected = s.quality === v; q.append(o); } q.addEventListener('change', () => { s.quality = q.value as Settings['quality']; apply(); });
     const level = el('select'), about = el('p', { class: 'sub about', text: DIFFICULTY[s.difficulty].about });
     for (const id of Object.keys(DIFFICULTY) as Difficulty[]) { const o = el('option', { text: DIFFICULTY[id].name }); o.value = id; o.selected = s.difficulty === id; level.append(o); }
     level.addEventListener('change', () => { s.difficulty = level.value as Difficulty; about.textContent = DIFFICULTY[s.difficulty].about; apply(); });
@@ -164,7 +169,18 @@ export class PauseMenu {
     for (const id of Object.keys(TIMING_HELP) as TimingHelp[]) { const o = el('option', { text: TIMING_HELP[id].name }); o.value = id; o.selected = s.timingHelp === id; help.append(o); }
     help.addEventListener('change', () => { s.timingHelp = help.value as TimingHelp; helpAbout.textContent = TIMING_HELP[s.timingHelp].about; apply(); });
     const status = el('p', { class: 'sub' });
-    this.show('pause', el('h1', { text: 'Settings' }), this.item('Reading and comfort', () => this.comfort(() => this.settings(back))), el('label', {}, el('span', { text: 'Difficulty' }), level), about, el('label', {}, el('span', { text: 'Timing help' }), help), helpAbout, this.tick('Ticks that count in to each blow', s.timingSound, (v) => { s.timingSound = v; }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Nature sounds volume', 0, 1, s.natureVolume, (v) => { s.natureVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+    this.show('pause', el('h1', { text: 'Settings' }), this.item('Reading and comfort', () => this.comfort(() => this.settings(back))), el('label', {}, el('span', { text: 'Difficulty' }), level), about, el('label', {}, el('span', { text: 'Timing help' }), help), helpAbout, this.tick('Ticks that count in to each blow', s.timingSound, (v) => { s.timingSound = v; }), slider('Mouse sensitivity', 0.2, 3, s.sensitivity, (v) => { s.sensitivity = v; }), el('label', {}, el('span', { text: 'Music' }), music), slider('Music volume', 0, 1, s.musicVolume, (v) => { s.musicVolume = v; }), slider('Nature sounds volume', 0, 1, s.natureVolume, (v) => { s.natureVolume = v; }), slider('Sound effects volume', 0, 1, s.volume, (v) => { s.volume = v; }), el('label', {}, el('span', { text: 'Invert vertical look' }), check), el('label', {}, el('span', { text: 'Sprint always on' }), run), el('label', {}, el('span', { text: 'Graphics quality' }), q), ...(this.game.state.mode === 'menu' ? [this.item('Test this Mac', () => this.speedTest(back))] : [el('p', { class: 'sub about', text: 'To test how fast this computer is, open Settings from the main menu.' })]), this.item('Test sound', () => { this.game.audio.play('level'); setTimeout(() => { status.textContent = !this.game.audio.running ? 'The browser is blocking sound. Click here again, and check that the tab is not muted.' : s.volume < 0.05 ? 'The sound effects volume above is at zero.' : 'Playing now. If you hear nothing, check the sound output of this computer and that the tab is not muted.'; }, 300); }), status, this.item('Back', back));
+  }
+  /** About a minute with the busiest places, behind a page that hides them, because the player may not have been there yet. */
+  private speedTest(back: () => void): void {
+    const g = this.game, to = () => this.settings(back), about = el('p', { class: 'sub feedback', text: 'Getting ready' }); about.setAttribute('role', 'status');
+    this.show('pause testing', el('h1', { text: 'Testing this computer' }), el('p', { class: 'sub', text: 'This takes about a minute. The game is drawing its busiest places behind this page. Please leave this window in front, and do not use the computer for anything else until it has finished.' }), about, this.item('Stop', () => g.speedTest.stop()));
+    void g.speedTest.run((text) => { about.textContent = text; }).then((result) => { if (!result) { to(); return; } g.settings.speed = result; if (g.settings.quality === 'auto') g.settings.autoStep = result.step; g.applySettings(); this.speedResult(result, to); });
+  }
+  private speedResult(r: SpeedResult, back: () => void): void {
+    const text = report(r), said = el('p', { class: 'sub feedback' }), box = el('pre', { class: 'report', text }); said.setAttribute('role', 'status');
+    this.show('pause', el('h1', { text: 'How fast this computer is' }), el('p', { class: 'sub', text: 'Pictures in a second: 60 is perfectly smooth, and below 30 is hard to play. Automatic quality starts from what was found here.' }), box,
+      this.item('Copy these results', () => { const byHand = () => { getSelection()?.selectAllChildren(box); said.textContent = 'This browser would not copy them. They are selected now: press Command and C.'; }; if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { said.textContent = 'Copied. You can paste them into a message.'; }, byHand); else byHand(); }), said, this.item('Back', back));
   }
   private tick(label: string, on: boolean, set: (on: boolean) => void): HTMLElement { const i = el('input'); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => { set(i.checked); this.game.applySettings(); }); return el('label', {}, el('span', { text: label }), i); }
   private comfort(back: () => void): void {
@@ -222,7 +238,7 @@ export class PauseMenu {
   /** What Kael did in this chapter, by the names of the decisions. */
   private deeds(ids: string[]): HTMLElement { return el('ul', { class: 'deeds' }, ...this.game.state.data.decisions.filter((x) => ids.includes(x.id)).map((x) => el('li', { text: controls.fill(x.text) }))); }
   private tally(found: string): HTMLElement { const d = this.game.state.data; return el('p', { class: 'sub', text: `Level ${d.stats.level}. ${minutes(d)}. ${found}` }); }
-  private found(what: string): string { const { finds } = CHAPTERS[this.game.chapter], { flags } = this.game.state.data; return `${finds.filter((f) => flags[f]).length} of ${finds.length} ${what} found.`; }
+  private found(what: string, chapter = this.game.chapter): string { const { finds } = CHAPTERS[chapter], { flags } = this.game.state.data; return `${finds.filter((f) => flags[f]).length} of ${finds.length} ${what} found.`; }
   /** The end of Chapter Two, which leads on into the city. */
   partEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Two' }), el('p', { class: 'sub', text: `${CHAPTERS[2].title}: what the mountain will remember` }), this.deeds(['kerrow_book', 'wick', 'towers', 'pell_page', 'ansel_letter', 'roll', 'west_watch', 'nameless', 'army', 'vanguard']), this.tally(this.found('pieces of hidden gear'))]);
@@ -247,13 +263,27 @@ export class PauseMenu {
     return this.onward([el('h1', { text: 'End of Chapter Seven' }), el('p', { class: 'sub', text: `${CHAPTERS[7].title}: what the two of them will remember` }), this.deeds(MOOR_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** The end of Chapter Eight. */
+  /** The end of the whole story: how it went, what lit the lamps, and, for a player who missed the hopeful ending, what would have changed it. */
+  lastPage(): Promise<'stay' | 'again' | 'menu'> {
+    const { data } = this.game.state, f = data.flags, end = f.last_end as Ending, all = hopes(data), lit = all.filter((h) => h.met), dark = all.filter((h) => !h.met), seen = (Object.keys(ENDINGS) as Ending[]).filter((e) => f[`ln_seen_${e}`]);
+    const lamps = dark.length === 0 ? 'All sixteen lamps were burning.' : `${lit.length} of the sixteen lamps ${lit.length === 1 ? 'was' : 'were'} burning.`, short = lit.length < LAMPS_NEEDED;
+    return new Promise((r) => { const pick = (text: string, choice: 'stay' | 'again' | 'menu') => this.item(text, () => { this.close(); r(choice); });
+      this.show('ending', el('h1', { text: 'The End' }), el('p', { class: 'sub', text: `The Twin Souls. ${ENDINGS[end]}` }), this.deeds(LAST_DECISIONS),
+        el('p', { class: 'sub', text: short ? `${lamps} It takes ${LAMPS_NEEDED} before he can believe that he may go. These would have been lit, if things had gone differently:` : end === 'free' ? `${lamps} That is why he believed you.` : `${lamps} It takes ${LAMPS_NEEDED}. He would have believed you, if you had told him that he could go.` }),
+        ...(short ? [el('ul', { class: 'deeds' }, ...dark.map((h) => el('li', { text: controls.fill(h.missed) })))] : []), this.tally(this.found('hidden places', 10)), el('p', { class: 'sub', text: `Endings seen: ${seen.length} of 3. ${seen.map((e) => ENDINGS[e]).join('. ')}.` }),
+        ...this.notesButton(), pick('Stay in Harrowmere', 'stay'), ...(data.lastStand ? [pick('Stand before him again, and choose differently', 'again')] : []), pick('Main menu', 'menu')); });
+  }
+  fallenEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Nine' }), el('p', { class: 'sub', text: `${CHAPTERS[9].title}: what Ostrey will remember, this time` }), this.deeds(FALLEN_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
   quietEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Eight' }), el('p', { class: 'sub', text: `${CHAPTERS[8].title}: what the dead will remember` }), this.deeds(QUIET_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** Which place to travel to. Null for staying where he is. */
   travel(): Promise<Chapter | null> {
     const g = this.game, { chapter } = g.state.data, stirred = g.state.has('chapter_four_complete');
-    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || VISITS[c])).reverse();
+    // Only places where he has already been. Chapter Nine is in Ostrey too, so from then on there is only the later Ostrey to go back to.
+    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || (c < chapter && VISITS[c] && !(c === 3 && chapter >= 9)))).reverse();
     return new Promise((r) => { const go = (to: Chapter | null) => () => { this.close(); r(to); };
       this.show('pause cards travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
         el('div', { class: 'cards' }, ...places.map((c) => { const v = VISITS[c]; return this.card(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before, go(c)); })), this.item('Stay here', go(null))); });

@@ -6,9 +6,10 @@
  * PersonModel.ts. Nothing else has to change.
  */
 import type { Look } from './Appearance';
+import type { Gesture, Mood } from './Expression';
 import type { TransformNode } from '@babylonjs/core';
 
-export type ActionName = 'attack' | 'heavy' | 'cast' | 'dash' | 'defend' | 'hurt' | 'drink' | 'speak' | 'fall' | 'kneel' | 'jump' | 'reach' | 'stagger' | 'gaze' | 'stroke';
+export type ActionName = 'attack' | 'heavy' | 'cast' | 'dash' | 'defend' | 'hurt' | 'drink' | 'speak' | 'fall' | 'kneel' | 'jump' | 'reach' | 'stagger' | 'gaze' | 'stroke' | Gesture;
 
 export interface CharacterModel {
   /** Move and turn this to place the character. Its origin is on the ground between the feet, facing +z. */
@@ -26,6 +27,10 @@ export interface CharacterModel {
   /** Plays a one-off action. A held action (fall, kneel, defend) stays until clear() is called. */
   play(action: ActionName): void;
   clear(): void;
+  /** Speaks a line: the mouth follows the words, and the face and hands go with them. An empty text ends it. */
+  say(text: string, mood?: Mood): void;
+  /** Looks at somebody, with the eyes and then the head. Null looks ahead again. */
+  watch(other: CharacterModel | null): void;
   /** Weapons in the hands or on the back. */
   drawWeapons(drawn: boolean): void;
   update(dt: number): void;

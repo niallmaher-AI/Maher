@@ -1,6 +1,6 @@
 /**
  * Ostrey, the King's city: the visible streets, built from the plan in CityShape.ts. Its story is in data/city.ts. It is
- * built the first time Chapter Three is opened, so the earlier chapters start as quickly as before.
+ * built the first time Chapter Three or Nine is opened, so the earlier chapters start as quickly as before.
  *
  * PLACEHOLDER MODELS, like the rest of the game: everything is simple shapes joined together by code.
  */
@@ -9,7 +9,7 @@ import type { Atmosphere } from './Atmosphere';
 import { Builder } from './Builder';
 import { ruin } from './Building';
 import { ALMSHOUSE, BARGE, CANAL, CISTERN, CITY, COURT, CX, deckAt, LANE, LODGING, ROWS, SQUARE, STATUES, THRONE, THRONE_HALL, TOWER, waterAt, type Rect, type Row } from './CityShape';
-import type { CollisionWorld, Floor } from './CollisionWorld';
+import type { Box, CollisionWorld, Floor } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { MAX_LIGHTS } from './Materials';
 import { Movable } from './Movable';
@@ -29,6 +29,10 @@ export interface CityParts {
   /** The three pounds of the canal, from east to west: upper, middle and lower. */
   pounds: Mesh[];
   barge: { node: TransformNode; deck: Floor };
+  /** The King's bridge as it was left, wound up. Chapter Nine takes it away and puts a level one in its place. */
+  raised: { node: TransformNode; box: Box };
+  /** The crown on the seat of the throne. */
+  crown: TransformNode;
   cistern: { water: Mesh; box: TransformNode };
   /** The people asleep in the almshouse, who may get up. */
   sleepers: TransformNode;
@@ -44,8 +48,8 @@ export function buildCity(scene: Scene, materials: Materials, collision: Collisi
   const canal = locks(b, scene, materials, root), cistern = oldCistern(b, scene, materials, root);
   const home = lodging(b, scene, materials, root), house = almshouse(b, scene, materials, root);
   const tower = bellTower(b, scene, materials, root); square(b);
-  const court = kingsCourt(b, scene, materials, root); throneHall(b, scene, materials, root); skyline(b);
-  return { root, movables: [...house.movables, ...tower.movables, ...court], shown: home, pounds: canal.pounds, barge: canal.barge, cistern, sleepers: house.sleepers, ropes: tower.ropes, greatBell: tower.greatBell };
+  const court = kingsCourt(b, scene, materials, root); const crown = throneHall(b, scene, materials, root); skyline(b);
+  return { root, movables: [...house.movables, ...tower.movables, ...court], shown: home, pounds: canal.pounds, barge: canal.barge, raised: canal.raised, crown, cistern, sleepers: house.sleepers, ropes: tower.ropes, greatBell: tower.greatBell };
 }
 
 /** Still, dark water. The sky does most of the work. */
@@ -199,8 +203,10 @@ function locks(b: Builder, scene: Scene, materials: Materials, root: TransformNo
     b.box('wood', x, 0.4, south - 1.3, 0.3, 0.3, 2.6, { tint: 0.5 }); // The arm that would swing the gate
   }
   // The King's bridge, wound up from the north side on the last night.
-  b.solid('planks', CX, 0.1, north + 0.35, 5.2, 7.2, 0.35, { rx: 0.06, tint: 0.42, tile: 2 }); for (const s of [-1, 1]) { b.solid('masonry', CX + s * 3.4, 0, north + 0.9, 1.5, 8.6, 1.8, { tint: stone(0.9), ground: 0.3, tile: 2.6 }); b.beam('metal', [CX + s * 2.4, 7, north + 0.4], [CX + s * 3.2, 8.2, north + 1], 0.09, { tint: 0.2 }); b.solid('masonry', CX + s * 3.4, 0, south - 0.9, 1.4, 1.3, 1.6, { tint: stone(0.9), ground: 0.3 }); }
-  for (let i = 0; i < 4; i++) b.box('wood', CX, 0.9 + i * 1.8, north + 0.12, 5.2, 0.22, 0.14, { tint: 0.4 });
+  // It is a part of its own, because in Chapter Nine it has been let down (see Fallen.ts).
+  const raised = new TransformNode('raised-bridge', scene); raised.parent = root; const up = new Builder(scene, materials, b.collision, b.atmosphere, raised), shut = up.solid('planks', CX, 0.1, north + 0.35, 5.2, 7.2, 0.35, { rx: 0.06, tint: 0.42, tile: 2 });
+  for (let i = 0; i < 4; i++) up.box('wood', CX, 0.9 + i * 1.8, north + 0.12, 5.2, 0.22, 0.14, { tint: 0.4 }); up.finish('raised-bridge', true);
+  for (const s of [-1, 1]) { b.solid('masonry', CX + s * 3.4, 0, north + 0.9, 1.5, 8.6, 1.8, { tint: stone(0.9), ground: 0.3, tile: 2.6 }); b.beam('metal', [CX + s * 2.4, 7, north + 0.4], [CX + s * 3.2, 8.2, north + 1], 0.09, { tint: 0.2 }); b.solid('masonry', CX + s * 3.4, 0, south - 0.9, 1.4, 1.3, 1.6, { tint: stone(0.9), ground: 0.3 }); }
   // The three wheels that move the water, each with a carved stone beside it.
   for (const [x, z] of WHEELS) wheel(b, x, z);
   // The lock-keeper's hut.
@@ -218,7 +224,7 @@ function locks(b: Builder, scene: Scene, materials: Materials, root: TransformNo
   for (const s of [-1, 1]) { for (const z of [-5.4, -1.8, 1.8, 5.4]) g.beam('wood', [bx + s * (half - 0.08), 0, mid + z], [bx + s * (half - 0.08), 0.85, mid + z], 0.1, { tint: 0.5 }); g.beam('wood', [bx + s * (half - 0.08), 0.82, mid - 5.5], [bx + s * (half - 0.08), 0.82, mid + 5.5], 0.08, { tint: 0.5 }); b.blocker(bx + s * (half - 0.05), -0.3, mid, 0.14, 1.4, wide - 0.2); }
   g.build('barge', scene, materials, node, false);
   const deck = b.collision.addFloor(BARGE.minX, BARGE.maxX, BARGE.minZ, BARGE.maxZ, deckAt(1));
-  return { pounds, barge: { node, deck } };
+  return { pounds, barge: { node, deck }, raised: { node: raised, box: shut } };
 }
 /** Where the three sluice wheels stand: upper into middle, middle into lower, and the pump that lifts the lower into the upper. */
 export const WHEELS: [number, number][] = [[CX + 14, -17], [CX - 8, -17], [CX + 11, -21]];
@@ -406,8 +412,7 @@ function kingsCourt(b: Builder, scene: Scene, materials: Materials, root: Transf
 }
 
 /** The throne hall. Everything is in its place except the King and the floor. */
-function throneHall(b: Builder, scene: Scene, materials: Materials, root: TransformNode): void {
-  void scene; void materials; void root;
+function throneHall(b: Builder, scene: Scene, materials: Materials, root: TransformNode): TransformNode {
   const { minX, maxX, minZ, maxZ, high } = THRONE_HALL, x = CX, z = (minZ + maxZ) / 2, w = maxX - minX, d = maxZ - minZ, pit = PIT;
   // The floor is laid round the opening behind the throne.
   for (const [x0, x1, z0, z1] of [[minX, maxX, minZ, pit.minZ], [minX, pit.minX, pit.minZ, pit.maxZ], [pit.maxX, maxX, pit.minZ, pit.maxZ], [minX, maxX, pit.maxZ, maxZ]]) b.box('flagstone', (x0 + x1) / 2, -0.5, (z0 + z1) / 2, x1 - x0, 0.51, z1 - z0, { tint: [0.55, 0.53, 0.55], tile: 2.6 });
@@ -422,7 +427,8 @@ function throneHall(b: Builder, scene: Scene, materials: Materials, root: Transf
   // Two steps, the throne, and the crown on the seat of it.
   b.solid('masonry', x, -0.1, THRONE.z + 0.2, 8, 0.3, 5, { tint: stone(0.95) }); b.solid('masonry', x, 0.2, THRONE.z + 0.6, 6, 0.2, 3.8, { tint: stone(1.02) });
   const y = THRONE.step, tz = THRONE.z + 0.6; b.box('wood', x, y, tz, 1.5, 0.62, 1.1, { tint: 0.45 }); b.box('cloth', x, y + 0.62, tz - 0.05, 1.3, 0.12, 0.95, { tint: RED }); b.box('wood', x, y, tz + 0.55, 1.6, 3, 0.18, { tint: 0.45 }); for (const s of [-1, 1]) { b.box('wood', x + s * 0.72, y, tz, 0.16, 1.15, 1.1, { tint: 0.45 }); b.box('gold', x + s * 0.74, y + 3, tz + 0.55, 0.16, 0.5, 0.2); } b.box('gold', x, y + 3, tz + 0.55, 0.3, 0.8, 0.2); b.blocker(x, 0, tz + 0.1, 1.7, 3.4, 1.3);
-  b.lathe('gold', x + 0.05, y + 0.76, tz - 0.1, [[0.15, 0], [0.16, 0.01], [0.16, 0.08], [0.15, 0.08]], 1, 1, { rz: 0.1 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; b.box('gold', x + 0.05 + Math.cos(a) * 0.155, y + 0.83, tz - 0.1 + Math.sin(a) * 0.155, 0.04, i % 2 ? 0.07 : 0.12, 0.04, { ry: -a }); }
+  const crown = new TransformNode('crown', scene); crown.parent = root; const c = new Builder(scene, materials, b.collision, b.atmosphere, crown);
+  c.lathe('gold', x + 0.05, y + 0.76, tz - 0.1, [[0.15, 0], [0.16, 0.01], [0.16, 0.08], [0.15, 0.08]], 1, 1, { rz: 0.1 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.box('gold', x + 0.05 + Math.cos(a) * 0.155, y + 0.83, tz - 0.1 + Math.sin(a) * 0.155, 0.04, i % 2 ? 0.07 : 0.12, 0.04, { ry: -a }); } c.finish('crown', true);
   // Where the floor has been opened, from beneath.
   b.box('black', x, -6, (pit.minZ + pit.maxZ) / 2, pit.maxX - pit.minX, 0.1, pit.maxZ - pit.minZ); for (const s of [-1, 1]) { b.box('ancient', x + s * (pit.maxX - pit.minX) / 2, -6, (pit.minZ + pit.maxZ) / 2, 0.3, 5.9, pit.maxZ - pit.minZ, { tint: 0.7 }); b.box('ancient', x, -6, s < 0 ? pit.minZ : pit.maxZ, pit.maxX - pit.minX, 5.9, 0.3, { tint: 0.7 }); }
   for (let i = 0; i < 9; i++) b.box('ancient', x - 1.6 + i * 0.42, -0.3 - i * 0.34, pit.minZ + 1, 0.44, 0.3, 1.6, { tint: 1 });
@@ -430,7 +436,7 @@ function throneHall(b: Builder, scene: Scene, materials: Materials, root: Transf
   b.atmosphere.addLight(x, 0.4, (pit.minZ + pit.maxZ) / 2, DEEP_LIGHT, 7, 9); for (const s of [-1, 1]) b.atmosphere.addLight(x + s * 4, 7, minZ + 14, EMBER, 5, 16);
   // The slab that was the floor, leaning where it fell, with writing on its underside.
   b.solid('ancient', x + 6.2, -0.2, 105.4, 3, 2.7, 0.4, { rx: 0.22, tint: 1.5 }); for (let i = 0; i < 4; i++) b.box('black', x + 6.2, 1.95 - i * 0.42, 105.0 + (1.95 - i * 0.42) * 0.22 - 0.18, 2.2 - (i === 3 ? 1 : 0), 0.1, 0.03, { rx: 0.22 });
-  b.finish('throne-hall', true);
+  b.finish('throne-hall', true); return crown;
 }
 const PIT: Rect = { minX: CX - 2.2, maxX: CX + 2.2, minZ: 104.2, maxZ: 107 };
 
