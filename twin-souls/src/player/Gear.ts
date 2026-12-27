@@ -39,7 +39,7 @@ function dawnglass(scene: Scene): PBRMaterial {
 
 export function equip(scene: Scene, materials: Materials, j: Record<string, TransformNode>, look: Look): Equipment {
   const gear: Equipment = { inHand: [], onBack: [] };
-  const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); b.build('gear', scene, materials, parent, false); };
+  const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); b.build('gear', scene, materials.carried, parent, false); };
   const at = (parent: TransformNode, x: number, y: number, z: number, list?: TransformNode[]) => { const n = new TransformNode('gear', scene); n.parent = parent; n.position.set(x, y, z); list?.push(n); return n; };
   const sword = (parent: TransformNode, length: number, width: number, accent?: 'solara' | 'umbra') => {
     const metal = accent === 'solara' ? 'gold' : 'metal', tone = accent === 'umbra' ? 0.3 : 1.1, big = width / 0.05; blade(scene, materials, parent, length, width, 0.0045 * Math.sqrt(big), accent === 'umbra');
