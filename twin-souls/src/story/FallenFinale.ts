@@ -198,7 +198,7 @@ export class FallenFinale {
       });
       await g.dialogue.run('fk_king_yields'); const fate = String(s.data.flags.king_fate), idony = s.has('with_idony') ? this.story.ally : this.find('fk_idony_in'); if (fate === 'judged') child.place(x - 2.6, 0, z + 6.4, 0);
       await playBossDeath(g, `fallen_king_${fate}`, him, [fate === 'judged' && idony ? idony : child]);
-      await g.fade(async () => { this.dismiss('fk_king', 'fk_ismay'); if (fate !== 'judged') { const hal = this.add('fk_king', 'halAfter', [x + 2.2, 0, z + 1.8, -2.2]); hal.model.play('kneel'); } this.arrive(x, z - 0.6, 0); this.witnesses(); this.frame([x - 2.4, 1.8, z - 3.6], [x + 0.5, 1.3, z + 6]); });
+      await g.fade(async () => { this.dismiss('fk_king', 'fk_ismay'); if (fate !== 'judged') { const hal = this.add('fk_king', 'halAfter', [x - 1.3, 0, z + 4.4, 0.3]); hal.model.play('kneel'); } this.arrive(x, z - 0.6, 0); this.witnesses(); this.frame([x - 2.4, 1.8, z - 3.6], [x + 0.5, 1.3, z + 6]); });
       await g.dialogue.run('fk_after'); await this.rises(); s.set('chapter_nine_complete'); g.stats.restore();
       await g.fade(async () => { g.world.fallen?.glow.show(false); this.dismiss('fk_king', 'fk_first'); this.settle(); g.world.sync(true); this.arrive(CX, 11.4, 0); }); g.save(); next = await g.menu.fallenEnd();
     });
@@ -217,5 +217,6 @@ export class FallenFinale {
     await g.fade(async () => { first = this.add('fk_first', 'firstKing', [CX, -7.4, 104.6, Math.PI]); this.arrive(x, z + 1, 0); this.frame([x - 3.2, 1.3, z - 1.6], [CX + 0.4, 4.2, 104.6]); }); const up = g.clock.tween(11, (k) => { first.place(CX, -7.4 + 7.4 * k * k * (3 - 2 * k), 104.6, Math.PI); g.camera.bump(0.012); });
     // Nobody can read so fast that they miss him.
     await g.clock.wait(4); await g.dialogue.run('fk_rises'); await up;
+    await g.fade(async () => { this.dismiss('fk_first', 'fk_w_dead', 'fk_w_dunn', 'fk_w_nell'); }); await g.dialogue.run('fk_gone');
   }
 }

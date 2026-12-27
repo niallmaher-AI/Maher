@@ -51,7 +51,7 @@ export function buildFallen(scene: Scene, materials: Materials, collision: Colli
   // The palace doors have a wall of their own, which goes when they open. They are not in `solids`, because show() must not bring it back.
   const doorNode = apart('palace-doors', palaceDoors, collision), doorBox = collision.addBox(PALACE_DOOR.x, PALACE_DOOR.z + 0.3, 5, 0.7, 0, -0.2, 5);
   let shut = true, here = true; const doorsNow = () => { doorNode.setEnabled(shut); doorBox.enabled = shut && here; };
-  const glowNode = apart('door-light', (d) => { for (let i = 0; i < 4; i++) d.box('paper', CX, -4.8 + i * 1.15, 105.6, 3.6 - i * 0.5, 0.02, 2.2 - i * 0.3, { tint: [2.4, 1.7, 4.2] }); }), glowLights = [atmosphere.addLight(CX, 1.4, 105.6, UNDER_LIGHT, 26, 24), atmosphere.addLight(CX, 6.5, 103, UNDER_LIGHT, 12, 26)];
+  const glowNode = apart('door-light', (d) => { for (let i = 0; i < 4; i++) d.box('paper', CX, -4.8 + i * 1.15, 105.6, 3.6 - i * 0.5, 0.02, 2.2 - i * 0.3, { tint: [2.4, 1.7, 4.2] }); }), glowLights = [atmosphere.addLight(CX, 1.2, 107.2, UNDER_LIGHT, 60, 64), atmosphere.addLight(CX - 2.4, 4.5, 99.5, UNDER_LIGHT, 34, 64)];
   let shining = false; const glowNow = () => { glowNode.setEnabled(shining); for (const l of glowLights) l.enabled = shining && here; };
 
   const lit = LAMPS.map(() => false), flames = LAMPS.map(([x, z]) => atmosphere.addFlame(x, 2.62, z, 0.42, root));

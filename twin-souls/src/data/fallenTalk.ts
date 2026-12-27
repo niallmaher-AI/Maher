@@ -360,7 +360,9 @@ export const FALLEN_DIALOGUE: Record<string, Conversation> = {
     g: { who: LEADER, text: 'I am so sorry, sir. That is my name. I shall have to...', to: 'h' },
     h: { text: 'They all put down what they were holding, very carefully, so that nobody will trip. The one who was sewn up this morning gives back the needle. They go past you, up the steps, and round behind the throne, and down. They look over their shoulders for as long as they can.', to: 'i' },
     i: { who: FIRST, text: 'I SHALL NOT TAKE THEM FROM YOU, KAEL. I AM NOT A THIEF. YOU WILL BRING THEM DOWN YOURSELF, BECAUSE YOU ARE THE KIND THAT GOES AFTER PEOPLE. I MADE SURE OF IT.', to: 'j' },
-    j: { who: FIRST, text: 'I WILL LEAVE THE DOOR OPEN.', to: 'k' },
+    j: { who: FIRST, text: 'I WILL LEAVE THE DOOR OPEN.' },
+  } },
+  fk_gone: { start: [{ node: 'k' }], nodes: {
     k: { text: 'Then there is a hall with a great many candles in it, all standing up straight, and a hole in the floor, with a stair going down.', to: 'l' },
     l: { who: 'Umbra', text: 'He is right. That is the worst thing about him. He has always known people.', to: 'm' },
     m: { who: 'Kael', text: 'He knows my name, and he knows what I will do. Good. Then he will not be expecting to have to yield.' },
