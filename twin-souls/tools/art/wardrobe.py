@@ -270,6 +270,13 @@ def nurse(P):
     P.skirt('cloth', waist(P) - 0.03, 0.74, (0.66, 0.64, 0.58), flare=0.21, gap=0.050, folds=(4, 0.008), cover=(-0.19, 0.19), tile=5); b = belt(P, cloth=cloth, gap=0.017, width=0.035); pouches(P, b, ((9, (0.075, 0.10, 0.05)), (39, (0.075, 0.10, 0.05)), (14, (0.05, 0.08, 0.04))))
     hood(P, (0.62, 0.60, 0.55), gap=0.036, deep=0.046); mantle(P, 'cloth', (0.36, 0.38, 0.40), gap=0.034, drop=0.12); head(P, 'blue', 'eyebrow010', 'long01', (0.85, 0.85, 0.84), hooded=True); P.skin('skin:old_caucasian_female', PALE)
 
+def archivist(P):
+    """Constance Vellacott, the Archivist: a long gown the colour of old sealing wax, clean cuffs, a high collar, and keys."""
+    P.skirt('cloth', waist(P) - 0.02, 0.95, (0.16, 0.035, 0.04), flare=0.13, gap=0.016, folds=(12, 0.02), rows=16, tile=5); boots(P, (0.08, 0.07, 0.07)); sleeves(P, (0.17, 0.04, 0.045), to=0.86, gap=0.014); gloves(P, (0.42, 0.40, 0.36))
+    cloth = body(P, 'cloth', (0.17, 0.04, 0.045), gap=0.018, low=-0.09); b = belt(P, tint=(0.10, 0.08, 0.07), cloth=cloth, gap=0.017, width=0.03, metal='gold'); pouches(P, b, ((9, (0.05, 0.10, 0.03)), (37, (0.07, 0.09, 0.05))))
+    collar(P, 'cloth', (0.62, 0.60, 0.55), r=0.070, thick=0.026, height=0.045); mantle(P, 'cloth', (0.13, 0.12, 0.13), gap=0.030, drop=0.10)
+    head(P, 'grey', 'eyebrow010', 'short02', (0.62, 0.62, 0.63), (0.45, 0.45, 0.45)); P.skin('skin:middleage_caucasian_female', SKIN)
+
 def royal_guard(P):
     """The King's own guard: white steel, a gold belt and a closed coif, all of it polished for the journey down."""
     def face(P): head(P, 'grey', lashes=False); coif(P, (0.80, 0.78, 0.74)); helmet(P, (0.98, 0.88, 0.66), crest=True); P.skin('skin:middleage_caucasian_male', PALE)
@@ -302,6 +309,7 @@ LOOKS = {
     'kaelBronze': dict(shape=dict(age=0.30, muscle=0.80, weight=0.5, face={'chin/chin-width-incr': 0.4, 'cheek/*-cheek-volume-decr': 0.5, 'eyebrows/eyebrows-trans-down': 0.5, 'chin/chin-prominent-incr': 0.3, 'head/head-square': 0.3}), wear=kael_bronze),
     'king': dict(shape=dict(age=0.72, muscle=0.45, weight=0.40, face={'cheek/*-cheek-volume-decr': 0.8, 'nose/nose-hump-incr': 0.4, 'head/head-rectangular': 0.4}), wear=king),
     'nurse': dict(shape=dict(sex='female', age=0.95, muscle=0.35, weight=0.70, face={'head/head-age-incr': 0.3}), wear=nurse),
+    'archivist': dict(shape=dict(sex='female', age=0.62, muscle=0.4, weight=0.34, face={'cheek/*-cheek-volume-decr': 0.6, 'head/head-age-incr': 0.35, 'nose/nose-hump-incr': 0.3}), wear=archivist),
     'royalGuard': dict(shape=dict(age=0.35, muscle=0.85, weight=0.5, face={'cheek/*-cheek-volume-decr': 0.6}), wear=royal_guard),
     'guardian': dict(shape=dict(age=0.3, muscle=1.0, weight=0.7, face={'head/head-square': 0.8, 'chin/chin-width-incr': 0.6}), wear=guardian),
 }

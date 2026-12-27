@@ -232,7 +232,7 @@ export const ARCHIVE_DIALOGUE: Record<string, Conversation> = {
   gw_end: { start: [{ if: [was('archivist_fate', 'spared')], node: 'spared' }, { node: 'alone' }], nodes: {
     spared: { who: KEEPER, text: 'I heard it on the stair. I did not write it down. I thought that you would like to know that there is one thing about you that is not on a shelf.', to: 'where' },
     alone: { text: 'There is nobody to put the lamps out. You go round and do it yourself. It takes until morning, and there is always one more.', to: 'where' },
-    where: { text: 'On the landing stage Hesper looks at you, and then at the sword on your back that is not humming, and moves up to make room.', to: 'quarry' },
+    where: { text: 'On the landing stage Hesper looks at you, and then at the sword on your back that is not humming, and moves up to make room.', do: [{ run: 'gw_landing' }], to: 'quarry' },
     quarry: { who: 'Hesper', text: 'Something went over, in the night, going inland. I thought that it was weather. It went towards the moor, and the old quarry. My gran used to say that there was nothing up there but the place where they first dug the stone for it. She never would say for what.', do: [{ set: 'clue_quarry' }] },
   } },
 

@@ -1,5 +1,6 @@
 /** Every conversation in the game. Each one is a set of nodes; choices lead from node to node. */
 import type { Condition, Effect } from '../story/Script';
+import { ARCHIVE_DIALOGUE } from './archiveTalk';
 import { CAMP_DIALOGUE } from './campTalk';
 import { CITY_DIALOGUE } from './cityTalk';
 import { MOUNTAIN_DIALOGUE } from './mountain';
@@ -24,6 +25,7 @@ export const DIALOGUE: Record<string, Conversation> = {
   ...UNDER_DIALOGUE,
   ...VISIT_DIALOGUE,
   ...CAMP_DIALOGUE,
+  ...ARCHIVE_DIALOGUE,
 
   // =========================================================================
   // THE LOST VILLAGER

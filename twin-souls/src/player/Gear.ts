@@ -47,13 +47,13 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); b.build('gear', scene, materials.carried, parent, false); };
   const at = (parent: TransformNode, x: number, y: number, z: number, list?: TransformNode[]) => { const n = new TransformNode('gear', scene); n.parent = parent; n.position.set(x, y, z); list?.push(n); return n; };
   const sword = (parent: TransformNode, length: number, width: number, accent?: 'solara' | 'umbra') => {
-    const metal = accent === 'solara' ? 'gold' : 'metal', tone = accent === 'umbra' ? 0.3 : 1.1, big = width / 0.05; blade(scene, materials, parent, length, width, 0.0045 * Math.sqrt(big), accent === 'umbra');
+    const lone = accent !== undefined && accent === look.lone, metal = accent === 'solara' && !lone ? 'gold' : 'metal', tone = lone ? 0.75 : accent === 'umbra' ? 0.3 : 1.1, big = width / 0.05; blade(scene, materials, parent, length, width, 0.0045 * Math.sqrt(big), accent === 'umbra' && !lone);
     part(parent, (b) => {
       // The guard's arms bend towards the blade and end in small knobs.
       for (const s of [-1, 1]) { b.beam(metal, [0, 0, 0.04], [0, s * 0.055 * big, 0.044], 0.017, { tint: tone }, 0.02); b.beam(metal, [0, s * 0.05 * big, 0.043], [0, s * 0.10 * big, 0.058], 0.013, { tint: tone }, 0.015); b.ball(metal, 0, s * 0.103 * big, 0.06, 0.02, 0.02, 0.02, { tint: tone }); }
       b.ball(metal, 0, 0, 0.042, 0.026, 0.045, 0.03, { tint: tone });
       const grip = 0.13 * Math.sqrt(big); for (let i = 0; i < 9; i++) b.ball('leather', 0, 0, 0.022 - i * grip / 9, 0.027, 0.032, grip / 9 * 1.7, { tint: i % 2 ? 0.28 : 0.38 });
-      b.ball(metal, 0, 0, 0.012 - grip, 0.036, 0.05, 0.05, { tint: tone }); if (accent) b.ball(accent === 'solara' ? 'paper' : 'black', 0, 0, 0.012 - grip, 0.042, 0.022, 0.022, { tint: 1.4 });
+      b.ball(metal, 0, 0, 0.012 - grip, 0.036, 0.05, 0.05, { tint: tone }); if (accent && !lone) b.ball(accent === 'solara' ? 'paper' : 'black', 0, 0, 0.012 - grip, 0.042, 0.022, 0.022, { tint: 1.4 });
     });
     // Broad black arms that sweep towards the blade, over the plain guard.
     if (accent === 'umbra' && look.nightiron) part(parent, (b) => { for (const s of [-1, 1]) { b.beam('black', [0, 0, 0.045], [0, s * 0.10, 0.06], 0.03, {}, 0.034); b.beam('black', [0, s * 0.09, 0.055], [0, s * 0.155, 0.14], 0.012, {}, 0.026); } b.ball('black', 0, 0, 0.05, 0.05, 0.07, 0.05); });
@@ -66,6 +66,13 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
         for (let i = 0; i < 7; i++) { const p = at(i), q = at(i + 1); b.beam('black', p, q, 0.013, {}, 0.013); if (i % 2 === (wind ? 1 : 0)) b.beam('metal', p, [p[0] * 2.6, p[1] + s * 0.012, p[2] + 0.035], 0.003, { tint: 0.45 }, 0.011); }
       }
     });
+    // Steel feathers, laid over the plain guard from the middle outwards, each a little shorter than the last.
+    if (accent === 'umbra' && look.quill) part(parent, (b) => { for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = 0.25 + i * 0.24, l = 0.165 - i * 0.012; b.beam('metal', [0, s * 0.012, 0.045], [(i % 2 ? 0.006 : -0.006), s * (0.012 + Math.sin(t) * l), 0.045 + Math.cos(t) * l], 0.004, { tint: 0.7 + i * 0.12 }, 0.026); } b.ball('black', 0, 0, 0.045, 0.036, 0.05, 0.05); });
+    // A ball of glass, cut in rings like the lens of a lighthouse.
+    if (accent === 'solara' && look.lens) {
+      const z = -0.016 - 0.13 * Math.sqrt(big), ball = CreateSphere('lens', { diameter: 0.06, segments: 16 }, scene); ball.parent = parent; ball.position.z = z; ball.material = dawnglass(scene); ball.isPickable = false;
+      part(parent, (b) => { for (const [o, r] of [[-0.02, 0.026], [-0.007, 0.034], [0.007, 0.034], [0.02, 0.026]]) for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6, u = t + Math.PI / 6; b.beam('gold', [Math.cos(t) * r, Math.sin(t) * r, z + o], [Math.cos(u) * r, Math.sin(u) * r, z + o], 0.005, { tint: 1.3 }); } });
+    }
     // A lamp in a cage of gold bars.
     if (accent === 'solara' && look.beacon) {
       const z = -0.02 - 0.13 * Math.sqrt(big), lamp = CreateSphere('beacon', { diameter: 0.044, segments: 12 }, scene); lamp.parent = parent; lamp.position.z = z; lamp.material = dawnglass(scene); lamp.isPickable = false;
@@ -87,9 +94,9 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
       const back = at(j.chest, s * 0.115, 0.37, -0.20, gear.onBack), down = new Vector3(-s * 0.36, -1, -0.10).normalize(), across = new Vector3(1, -s * 0.36, 0).normalize(); back.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(Vector3.Cross(across, down), across, down); sword(back, 0.8, 0.05, accent);
       const sheath = at(j.chest, back.position.x, back.position.y, back.position.z); sheath.rotationQuaternion = back.rotationQuaternion.clone();
       part(sheath, (b) => {
-        const t: [number, number, number] = accent === 'solara' ? [0.6, 0.42, 0.3] : [0.2, 0.17, 0.2];
+        const lone = accent === look.lone, t: [number, number, number] = accent === 'solara' ? [0.6, 0.42, 0.3] : [0.2, 0.17, 0.2];
         b.beam('leather', [0, 0, 0.07], [0, 0, 0.90], 0.026, { tint: t }, 0.062); b.beam('leather', [0, 0, 0.07], [0, 0, 0.90], 0.034, { tint: t }, 0.036);
-        const m = accent === 'solara' ? 'gold' : 'metal', k = accent === 'solara' ? 0.9 : 0.4; for (const z of [0.075, 0.30, 0.56]) b.beam(m, [0, 0, z], [0, 0, z + 0.03], 0.039, { tint: k }, 0.068); b.beam(m, [0, 0, 0.84], [0, 0, 0.92], 0.036, { tint: k }, 0.058); b.ball(m, 0, 0, 0.925, 0.03, 0.04, 0.04, { tint: k });
+        const m = accent === 'solara' && !lone ? 'gold' : 'metal', k = accent === 'solara' ? 0.9 : 0.4; for (const z of [0.075, 0.30, 0.56]) b.beam(m, [0, 0, z], [0, 0, z + 0.03], 0.039, { tint: k }, 0.068); b.beam(m, [0, 0, 0.84], [0, 0, 0.92], 0.036, { tint: k }, 0.058); b.ball(m, 0, 0, 0.925, 0.03, 0.04, 0.04, { tint: k });
       });
     }
   } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
@@ -98,6 +105,8 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateLathe('torch-fire', { shape: [[0, 0], [0.05, 0.05], [0.055, 0.1], [0.035, 0.18], [0.012, 0.27], [0, 0.32]].map(([r, h]) => new Vector3(r, h, 0)), tessellation: 10, closed: true }, scene); fire.parent = t; fire.position.z = 0.42; fire.rotation.x = Math.PI / 2; fire.material = torchFire(scene); fire.isPickable = false; }
   // Three overlapping plates on each shoulder, and a strap across to hold them.
   if (look.plates) part(at(j.chest, 0, 0, 0), (b) => { for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) b.ball('metal', s * (0.165 + i * 0.022), 0.295 - i * 0.045, -0.005, 0.135 + i * 0.012, 0.075, 0.18 + i * 0.012, { tint: 0.75 - i * 0.12 }); b.ball('gold', s * 0.15, 0.335, 0.03, 0.022, 0.016, 0.022, { tint: 0.9 }); } });
+  // A round of red wax over the heart, on a plate of its own.
+  if (look.seal) part(at(j.chest, 0.055, 0.17, 0.155), (b) => { b.ball('metal', 0, 0, 0, 0.13, 0.13, 0.03, { tint: 0.4 }); b.ball('cloth', 0, 0, 0.012, 0.1, 0.1, 0.026, { tint: [0.9, 0.05, 0.03] }); b.ball('cloth', 0, 0, 0.022, 0.05, 0.05, 0.016, { tint: [0.5, 0.02, 0.02] }); });
   // Worn over the glove, on the finger next to the smallest.
   if (look.ring) part(at(j.gripAL, 0, 0, 0), (b) => b.cylinder('gold', 0, -0.022, -0.012, 0.027, 0.01, { sides: 12, tint: 1.4 }));
   if (look.shield) {

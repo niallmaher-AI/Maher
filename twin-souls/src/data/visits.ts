@@ -10,6 +10,7 @@
 import type { Chapter } from '../game/GameState';
 import type { LookId } from '../player/PersonModel';
 import type { Condition } from '../story/Script';
+import { FOLK } from './camp';
 import type { Conversation } from './dialogue';
 import type { PatrolDef } from './enemies';
 
@@ -30,7 +31,7 @@ export interface Visit {
 const stayed: Condition = { notFlag: 'c_arrived' };
 const after: Condition = { flag: STIRRED }, before: Condition = { notFlag: STIRRED };
 /** The middle of Ostrey, and the height of the ward at Cairnhold. Plain numbers, so that this file needs nothing of the 3D world. */
-const CX = 2000, WARD = 54;
+const CX = 2000, WARD = 54, KX = 4000;
 
 export const VISITS: Partial<Record<Chapter, Visit>> = {
   1: {
@@ -47,7 +48,7 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
   2: {
     name: 'Cairnhold', before: 'The fortress in the snow. The army has marched, and somebody is still counting the blankets.', after: 'The fortress in the snow, where nobody got up.',
     objective: 'You have come back to Cairnhold. The inner door will take you on again', road: [1001, WARD, 88.4], arrive: { x: 1001, y: WARD, z: 92.6, yaw: 0 },
-    people: [{ id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_pell', at: [1012.6, WARD, 89.6, 0.1] }, { id: 'lowrie', name: 'Lowrie', look: 'lowrie', talk: 'visit_lowrie', at: [1002.6, WARD, 104.2, -0.8] }],
+    people: [{ id: 'pell', name: 'Quartermaster Pell', look: 'pell', talk: 'visit_pell', at: [1012.6, WARD, 89.6, 0.1], if: [{ notFlag: 'gw_pell_met' }] }, { id: 'lowrie', name: 'Lowrie', look: 'lowrie', talk: 'visit_lowrie', at: [1002.6, WARD, 104.2, -0.8] }],
     patrols: [],
   },
   3: {
@@ -61,6 +62,19 @@ export const VISITS: Partial<Record<Chapter, Visit>> = {
       { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'visit_thrale', at: [CX + 1, 0, -84, 0], if: [{ flag: 'm_choice', is: 'accept' }, { notFlag: 'c_wave2' }] },
     ],
     patrols: [{ id: 'v_market', level: 'surface', y: 0, members: ['half_woken', 'tally_guard', 'half_woken'], route: [[CX - 1.2, -34], [CX + 1, -60]], speed: 0.7, bark: '"Everybody up. Everybody up. He is asking for us."', loot: [['potion', 1]] }],
+  },
+  5: {
+    name: 'The Long Camp', before: 'Four thousand people, behind an old sheep wall.', after: 'Four thousand people, behind an old sheep wall that held.',
+    objective: 'You have come back to the camp. The north road will take you on again', road: [KX, 0, 61], arrive: { x: KX, y: 0, z: 55, yaw: Math.PI },
+    people: [
+      { id: 'maren', name: 'Maren', look: 'maren', talk: 'visit_camp_maren', at: [KX + 1.8, 0, 45.6, 0] }, { id: 'tam', name: 'Tam', look: 'tam', talk: 'visit_camp_tam', at: [KX + 7.6, 0, -13.4, Math.PI] },
+      { id: 'brannoc', name: 'Brannoc', look: 'brannoc', talk: 'visit_camp_brannoc', at: [KX - 3.4, 0, -10.6, Math.PI] }, { id: 'wren', name: 'Wren', look: 'wren', talk: 'visit_camp_wren', at: [KX + 3.6, 0, 40.4, -0.6] },
+      { id: 'kerrow', name: 'Sergeant Kerrow', look: 'kerrow', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'refuse' }] }, { id: 'thrale', name: 'General Thrale', look: 'thrale', talk: 'camp_leader', at: [KX + 4.6, 0, -9.6, 2.6], if: [{ flag: 'm_choice', is: 'accept' }] },
+      { id: 'coyle', name: 'Everard Coyle', look: 'marshalAfter', talk: 'camp_marshal', at: [KX - 3, 0, 42.4, 1.2], if: [{ flag: 'marshal_fate', is: 'spared' }] },
+      // The rest of the four thousand. They do not talk.
+      ...FOLK.map(([look, x, z, yaw], i): Visitor => ({ id: `folk${i}`, name: '', look, talk: '', at: [x, 0, z, yaw] })),
+    ],
+    patrols: [],
   },
 };
 
@@ -127,6 +141,30 @@ export const VISIT_DIALOGUE: Record<string, Conversation> = {
   visit_corin: { start: [{ if: [after], node: 'after' }, { node: 'a' }], nodes: {
     a: { who: 'Corin', text: 'Good to see you, sir. Do I call you sir? I know that I tried to kill you. I\'ve remembered that one. I should like to swap it for something nicer.' },
     after: { who: 'Corin', text: 'It called me as well. I was sat at the table. It said "Corin", ever so kind, and I got half way up. And Wren put her hand on my sleeve, and I thought, no. No, I\'ve been. I didn\'t care for it.', do: [{ set: 'corin_held' }] } } },
+
+  // --- The camp, after Greywater. What was done with the truth has got here first. ----------------------
+  visit_camp_maren: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { if: [{ flag: 'truth_out', is: 'held' }], node: 'held' }, { node: 'a' }], nodes: {
+    a: { who: 'Maren', text: 'Back already? You were going to an island. Did you forget something, or did you miss the soup?', to: 'hub' },
+    told: { who: 'Maren', text: 'They read it out from the well. All of it. There was a man who took off his badge and dropped it in the fire, and there was a man who fished it out and gave it back to him. A good few went home that night, Kael. I am not going to tell you that they did not.', to: 'told2' },
+    told2: { who: 'Maren', text: 'The ones who are left know what they are here for. I would not say that there are enough of them. I would say that I have never seen a wall held better.', to: 'hub' },
+    held: { who: 'Maren', text: 'What is it? You have got a face like a shut door. No, do not tell me that it is nothing. I have been told that it was nothing by people with an arrow in them.', to: 'held2' },
+    held2: { who: 'Maren', text: 'All right. When you can, then. But I will want to know how long you knew, and I will be cross.', to: 'hub' },
+    hub: { who: 'Maren', text: 'Well? Is it a wound?', choices: [{ text: '"It is a wound."', to: 'heal', do: [{ heal: 999 }] }, { text: '"One of the swords has gone."', if: [{ flag: 'chapter_six_complete' }], to: 'gone' }, { text: '"Only passing."' }] },
+    heal: { who: 'Maren', text: 'Sit. There. Salt water in it, too. Honestly.', to: 'hub' },
+    gone: { who: 'Maren', text: 'I thought that you were walking a bit to one side. Edda and I did not speak for a whole year, once. I could not tell you now what it was about. I could tell you every single day of it.', to: 'hub' },
+  } },
+  visit_camp_tam: { start: [{ if: [{ flag: 'chapter_six_complete' }], node: 'after' }, { node: 'a' }], nodes: {
+    a: { who: 'Tam', text: 'Nothing to report. That is a proper thing that sentries say. I have reported it eleven times.' },
+    after: { who: 'Tam', text: 'Something went over last night. It was all in one piece, like a flock, only it was one. I waved. I think that it slowed down.' },
+  } },
+  visit_camp_brannoc: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
+    a: { who: 'Brannoc', text: 'I am putting a proper gate in the road gap. It opens. That is the thing about a gate. A wall has only got the one idea.' },
+    told: { who: 'Brannoc', text: 'So it was done to see what you would do. I dug six graves for that. I have been out here since with a hammer, because if I stop then I shall have to think about it. Pass me that nail.' },
+  } },
+  visit_camp_wren: { start: [{ if: [{ flag: 'truth_out', is: 'published' }], node: 'told' }, { node: 'a' }], nodes: {
+    a: { who: 'Wren', text: 'I have learned hinges. Hinges are just nails that have thought about it.' },
+    told: { who: 'Wren', text: 'I read it twice. I kept thinking that there would be a reason, further down. And you did say no. I wanted to tell you that. Whatever he wanted you to say, it was you that said it, and there were forty of us who went out by the mill race.' },
+  } },
 
   // --- Cairnhold ---------------------------------------------------------------------------------------
   visit_pell: { start: [{ if: [after], node: 'after' }, { node: 'a' }], nodes: {

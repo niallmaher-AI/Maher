@@ -14,6 +14,8 @@ export const BOSS_FILMS: Partial<Record<string, { film: Film; mark?: { x: number
   guard_relieved: { film: FILMS.guardFreed, mark: { x: 3000, z: 146, yaw: Math.PI } }, guard_slain: { film: FILMS.guardSlain, mark: { x: 3000, z: 146, yaw: Math.PI } },
   // On the north road, in front of the tents that he came to burn. Which one is played depends on what Kael said when he yielded.
   marshal_spared: { film: FILMS.marshalSpared, mark: { x: 4000, z: 50, yaw: Math.PI } }, marshal_slain: { film: FILMS.marshalSlain, mark: { x: 4000, z: 50, yaw: Math.PI } },
+  // On the round floor of the Red Room. Which one is played depends on what Kael said when she yielded.
+  archivist_spared: { film: FILMS.archivistSpared, mark: { x: 5000, z: 168, yaw: Math.PI } }, archivist_slain: { film: FILMS.archivistSlain, mark: { x: 5000, z: 168, yaw: Math.PI } },
   // In the middle of the round floor where he drilled them.
   first_rank: { film: FILMS.firstRank, mark: { x: 1100, z: 79.6, yaw: Math.PI } },
   // On the road, with his men behind him and the gate behind Kael.

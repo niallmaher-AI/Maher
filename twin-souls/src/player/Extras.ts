@@ -11,11 +11,15 @@ import { MeshBatch } from '../world/MeshBatch';
 import type { CharacterModel } from './CharacterModel';
 
 /** Puts a spear in the right hand. Carried upright, and lowered towards the enemy when on guard. */
-export function giveSpear(model: CharacterModel, scene: Scene, materials: Materials): CharacterModel {
+export function giveSpear(model: CharacterModel, scene: Scene, materials: Materials, hook = false): CharacterModel {
   const hand = model.root.getDescendants(false).find((n) => n.name === 'handR') as TransformNode | undefined;
   if (!hand) return model;
   const spear = new TransformNode('spear', scene), b = new MeshBatch(); spear.parent = hand; spear.position.set(-0.028, -0.082, 0.012);
-  b.beam('wood', [0, 0, -0.72], [0, 0, 1.15], 0.032, { tint: 0.45 }); b.beam('metal', [0, 0, 1.12], [0, 0, 1.3], 0.014, { tint: 0.55 }, 0.07); b.beam('metal', [0, 0, 1.28], [0, 0, 1.44], 0.01, { tint: 0.6 }, 0.035); b.beam('cloth', [0, 0, 1.02], [0, 0, 1.12], 0.05, { tint: [0.1, 0.03, 0.03] });
+  b.beam('wood', [0, 0, -0.72], [0, 0, 1.15], 0.032, { tint: 0.45 }); 
+  // A long pole for getting down books has a hook in place of a point.
+  if (hook) { b.beam('metal', [0, 0, 1.12], [0, 0, 1.36], 0.026, { tint: 0.6 }); for (let i = 0; i < 6; i++) { const at = (k: number): [number, number, number] => [0, 0.075 - Math.cos(k * 0.55) * 0.075, 1.36 + Math.sin(k * 0.55) * 0.085]; b.beam('metal', at(i), at(i + 1), 0.022, { tint: 0.7 }); } }
+  else { b.beam('metal', [0, 0, 1.12], [0, 0, 1.3], 0.014, { tint: 0.55 }, 0.07); b.beam('metal', [0, 0, 1.28], [0, 0, 1.44], 0.01, { tint: 0.6 }, 0.035); }
+  b.beam('cloth', [0, 0, 1.02], [0, 0, 1.12], 0.05, { tint: [0.1, 0.03, 0.03] });
   b.build('spear', scene, materials.carried, spear, false);
   const UPRIGHT = -1.35, LEVEL = 1.1, update = model.update.bind(model); spear.rotation.x = UPRIGHT;
   model.update = (dt) => { update(dt); spear.rotation.x += ((model.guard ? LEVEL : UPRIGHT) - spear.rotation.x) * Math.min(1, dt * 10); };
@@ -27,10 +31,10 @@ const CLOAKS: Record<string, [number, number, number]> = { white_cloak: [1.25, 1
 export class Wardrobe {
   private worn = '';
   constructor(private readonly model: CharacterModel, private readonly atmosphere: Atmosphere) {}
-  show(e: Partial<Record<EquipSlot, string>>): void {
-    const now = [ARMOUR_MODELS[e.armour ?? ''] ?? '', e.cloak ?? '', e.solaraFitting ?? '', e.umbraFitting ?? '', e.armour === 'wallwarden_harness', e.trinket === 'roll_ring'].join(); if (now === this.worn) return;
+  show(e: Partial<Record<EquipSlot, string>>, left?: unknown): void {
+    const now = [ARMOUR_MODELS[e.armour ?? ''] ?? '', e.cloak ?? '', e.solaraFitting ?? '', e.umbraFitting ?? '', e.armour === 'wallwarden_harness', e.trinket === 'roll_ring', left ?? ''].join(); if (now === this.worn) return;
     this.worn = now; this.atmosphere.removeCasters(this.model.root.getChildMeshes());
-    this.model.change({ model: ARMOUR_MODELS[e.armour ?? ''] ?? LOOKS.kael.model, cloak: CLOAKS[e.cloak ?? ''] ?? LOOKS.kael.cloak, nightiron: e.umbraFitting === 'nightiron_guard', mothguard: e.umbraFitting === 'dusk_guard', noonstone: e.solaraFitting === 'noon_pommel', thornguard: e.umbraFitting === 'thorn_guard', beacon: e.solaraFitting === 'beacon_pommel', plates: e.armour === 'wallwarden_harness', dawnglass: e.solaraFitting === 'dawnglass_pommel', ring: e.trinket === 'roll_ring' });
+    this.model.change({ model: ARMOUR_MODELS[e.armour ?? ''] ?? LOOKS.kael.model, cloak: CLOAKS[e.cloak ?? ''] ?? LOOKS.kael.cloak, nightiron: e.umbraFitting === 'nightiron_guard', mothguard: e.umbraFitting === 'dusk_guard', noonstone: e.solaraFitting === 'noon_pommel', thornguard: e.umbraFitting === 'thorn_guard', beacon: e.solaraFitting === 'beacon_pommel', plates: e.armour === 'wallwarden_harness', seal: e.armour === 'sealbearer_harness', lens: e.solaraFitting === 'lens_pommel', quill: e.umbraFitting === 'quill_guard', lone: left === 'solara' || left === 'umbra' ? left : undefined, dawnglass: e.solaraFitting === 'dawnglass_pommel', ring: e.trinket === 'roll_ring' });
     this.atmosphere.castShadow(this.model.root.getChildMeshes());
   }
 }

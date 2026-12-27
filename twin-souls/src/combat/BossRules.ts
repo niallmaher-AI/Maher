@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two to Five. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Six. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -26,6 +26,8 @@ export const BOSS = {
   known: 1.13, calledAt: 0.5,
   /** The camp, from 0 to 100, and what changes in him if Kael has brought somebody: what a round adds, what each pair of hands takes off that, what the Marshal's torch adds, and what beating at the flames takes away. */
   fire: { start: 26, round: 11, hands: 2, torch: 24, beaten: 60, scorchAt: 60, scorch: 18, ablaze: 42, ablazePower: 1.3, through: 0.84, power: 1.2 },
+  /** The Archivist: what is left of a blow that she has just read about, how much harder she strikes someone whose defence she has just read about, the share of health at which she keeps two pages open, how often Kael can always surprise her, and the first two again if he has brought somebody. */
+  read: { left: 0.45, harder: 1.3, twoAt: 0.5, tales: 1, through: 0.9, power: 1.12 },
 };
 
 /**
@@ -173,6 +175,46 @@ export function marshalRule(hands = 0): EncounterRule {
       const { stats } = c.player, burn = meter.value >= 100 ? F.ablaze : meter.value >= F.scorchAt ? F.scorch : 0;
       c.power[0] = (c.ally ? F.power : 1) * (meter.value >= 100 ? F.ablazePower : 1);
       if (burn) { stats.damage(burn); c.push({ t: 'playerHurt', amount: burn, health: stats.health, result: 'hit', grade: 'ordinary' }); if (!warned) { warned = true; c.say('The heat comes across the grass like something with hands.'); } }
+    },
+  };
+}
+
+type Page = 'steel' | 'shadow' | 'light' | 'guard';
+const PAGE_OF: Record<string, Page> = { attack: 'steel', umbra_strike: 'shadow', umbra_dash: 'shadow', umbra_whisper: 'shadow', solara_heal: 'light', solara_shield: 'light', solara_whisper: 'light', defend: 'guard' };
+const PAGE_NAMES: Record<Page, string> = { steel: 'plain steel', shadow: 'Umbra', light: 'Solara', guard: 'how you defend' };
+const TALES = [
+  '"I once walked back four miles to pay for an apple," you say. "It was not the apple. There was a girl on the stall." She stops. "That is not in here," she says, and feels for a pencil.',
+  '"I was sorry for Coyle. I have never told anybody." She writes it down. She cannot help it. The hook wavers.',
+  '"I do not count stairs. I am counting how many people I should have to carry down them." She looks at you over her glasses, for rather too long.',
+  '"I know who sent the gloves. I have always known that it was somebody." The page that she had open falls shut.',
+  '"I am frightened," you say. "I generally am." She turns to the index, and it is not there.',
+];
+/**
+ * THE ARCHIVIST. She has read everything that was ever written about Kael, and turns to the page about whatever he did last.
+ * Doing the same kind of thing again is what she is waiting for: a blow hardly lands, and behind a guard that she has read
+ * about her own land harder. Below half her strength she keeps two pages open. He can tell her something that nobody has
+ * written down, and she has to stop to write it: she does not strike, and every page falls shut. `unwritten` is
+ * how many things he has done on the way here that nobody expected of him, and each gives him one more to tell.
+ */
+export function archivistRule(unwritten = 0): EncounterRule {
+  const R = BOSS.read, tales = R.tales + unwritten; let open: Page[] = [], told = 0, close = false;
+  const read = (c: CombatManager) => { const p = PAGE_OF[c.lastAction]; return !!p && open.includes(p); };
+  return {
+    status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'The top shelf is coming down. ' : '') + (open.length ? `She has ${open.length > 1 ? 'the pages' : 'the page'} about ${open.map((p) => PAGE_NAMES[p]).join(' and ')} open. Do something else.` : c.round === 1 ? 'She knows how you fight. She will turn to the page about whatever you do.' : 'Every page is shut. She does not know what you will do next.'),
+    actions: () => [{ id: 'tell', label: `Tell her what is not written down (${tales - told})`, hint: 'She has to stop to write it. She does not strike this turn, and every page falls shut.', cost: 0, group: 'speak', needsTarget: false, blocked: told >= tales ? 'You cannot think of anything else' : undefined }],
+    perform: (c, action) => {
+      const p = PAGE_OF[action]; c.power[0] = (c.ally ? R.power : 1) * (p && open.includes(p) && (action === 'defend' || p === 'light') ? R.harder : 1);
+      if (action !== 'tell') return false;
+      c.push({ t: 'player', anim: 'speak' }); c.say(TALES[told % TALES.length]); told++; open = []; close = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;
+    },
+    modifyDamage: (c, _t, damage) => {
+      if (c.ally) damage *= R.through; if (c.allyActs || !c.striking || !read(c)) return damage;
+      c.say('"Page forty," she says, and is not there.'); return damage * R.left;
+    },
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return; if (close) { close = false; return; }
+      const p = PAGE_OF[c.lastAction], keep = e.health <= e.maxHealth * R.twoAt ? 2 : 1; if (keep === 2 && open.length === 1 && !read(c)) c.say('She has a finger in one page, and is looking for the next.');
+      if (p) open = [p, ...open.filter((q) => q !== p)]; open = open.slice(0, keep);
     },
   };
 }

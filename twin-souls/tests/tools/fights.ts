@@ -8,10 +8,11 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
+import { archivistRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
+import { ARCHIVE_PATROLS } from '../../src/data/archive';
 import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
 import { UNDER_PATROLS } from '../../src/data/under';
@@ -47,6 +48,8 @@ export const KAELS = {
   underEnd: { level: 11, might: 11, vigour: 10, spirit: 6, guard: 3, gear: { ...twins, armour: 'watch_cuirass', trinket: 'tally_cord', cloak: 'white_cloak', umbraFitting: 'nightiron_guard' }, potions: 4, powers: true },
   camp: { level: 12, might: 12, vigour: 11, spirit: 6, guard: 3, gear: { ...twins, armour: 'bronze_harness', trinket: 'tally_cord', cloak: 'white_cloak', umbraFitting: 'dusk_guard', solaraFitting: 'noon_pommel' }, potions: 4, powers: true },
   campEnd: { level: 14, might: 14, vigour: 13, spirit: 6, guard: 3, gear: { ...twins, armour: 'bronze_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'dusk_guard', solaraFitting: 'beacon_pommel' }, potions: 4, powers: true },
+  archive: { level: 14, might: 14, vigour: 13, spirit: 6, guard: 3, gear: { ...twins, armour: 'wallwarden_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'thorn_guard', solaraFitting: 'beacon_pommel' }, potions: 4, powers: true },
+  archiveEnd: { level: 15, might: 15, vigour: 14, spirit: 6, guard: 3, gear: { ...twins, armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'thorn_guard', solaraFitting: 'lens_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -81,6 +84,16 @@ export const plans: Record<string, Plan> = {
 
 /** Beats out the fire whenever it is close to burning him, unless the Marshal is about to add to it. */
 const firefighter: Plan = (c, can) => { const id = sensible(c, can); return id === 'potion' || c.enemies[0].intent.heavy && c.canBreak(0) && id === 'umbra_strike' ? id : c.rule.meter!.value >= 48 && can('beat') ? 'beat' : id; };
+
+/** Never does the kind of thing that the Archivist has just read about, and tells her something when she has a heavy blow ready that cannot be broken. */
+const unread: Plan = (c, can) => {
+  const id = sensible(c, can), open = c.rule.status!(c), shut = (what: string) => !open.includes(what), heavy = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted, hurt = low(c, 0.5);
+  if (id === 'potion') return id; const tell = can('tell');
+  if (heavy) { if (c.canBreak(0) && can('umbra_strike') && !c.enemies[0].braced) return 'umbra_strike'; if (tell) return 'tell'; if (can('solara_shield') && shut('Solara')) return 'solara_shield'; if (shut('how you defend')) return 'defend'; }
+  if (hurt && can('solara_heal') && shut('Solara')) return 'solara_heal';
+  if (can('umbra_strike') && shut('Umbra')) return 'umbra_strike'; if (shut('plain steel')) return 'attack'; if (tell) return 'tell';
+  return can('solara_shield') && shut('Solara') ? 'solara_shield' : shut('how you defend') ? 'defend' : id;
+};
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
@@ -123,4 +136,7 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   ...([1, 2, 3] as const).flatMap((night) => FOES[night].flatMap((enemies, i) => [undefined, IDONY].map((ally) => ({ name: `Night ${night}, ${['held well', 'held badly', 'hardly held'][i]}${ally ? ', with Idony' : ''}`, enemies, kael: night < 3 ? 'camp' as const : 'campEnd' as const, rule: () => waveRule(i ? 0.06 : 0.18), ally })))),
   ...[0, 2].flatMap((hands) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Marshal, ${hands ? 'with help' : 'without help'}${ally ? `, with ${ally.name}` : ''}`, enemies: ['marshal'], kael: 'campEnd' as const, rule: () => marshalRule(hands), plan: firefighter, ally }))),
   { name: 'The Marshal, ignoring the fire', enemies: ['marshal'], kael: 'campEnd', rule: () => marshalRule(2) },
+  ...ARCHIVE_PATROLS.flatMap((p) => [undefined, IDONY].map((ally) => ({ name: `${p.id}${ally ? ', with Idony' : ''}`, enemies: p.members, kael: 'archive' as const, ally }))),
+  ...[0, 3].flatMap((tales) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Archivist, ${tales ? 'much to tell' : 'little to tell'}${ally ? `, with ${ally.name}` : ''}`, enemies: ['archivist'], kael: 'archiveEnd' as const, rule: () => archivistRule(tales), plan: unread, ally }))),
+  { name: 'The Archivist, not listening', enemies: ['archivist'], kael: 'archiveEnd', rule: () => archivistRule(1) },
 ];

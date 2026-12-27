@@ -24,5 +24,5 @@ export const DEEDS: Deed[] = [
   { manner: 'fear', if: [{ flag: 'kings_fear' }] },
   { manner: 'deceit', if: [{ flag: 'kings_deceit' }] },
   { manner: 'fear', if: [{ flag: 'beat_kings_patrol' }] },
-  ...(['field', 'soldier', 'road', 'looters', 'lantern', 'quay', 'square', 'queue', 'oldsquare', 'servants', 'graves', 'market', 'orchard', 'riders'] as const).flatMap((who) => (['mercy', 'fear', 'deceit'] as const).map((manner): Deed => ({ manner, if: [{ flag: `${who}_${manner}` }] }))),
+  ...(['field', 'soldier', 'road', 'looters', 'lantern', 'quay', 'square', 'queue', 'oldsquare', 'servants', 'graves', 'market', 'orchard', 'riders', 'shingle', 'porters', 'copyists', 'sealers'] as const).flatMap((who) => (['mercy', 'fear', 'deceit'] as const).map((manner): Deed => ({ manner, if: [{ flag: `${who}_${manner}` }] }))),
 ];

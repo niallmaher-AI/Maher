@@ -27,6 +27,10 @@ export interface Look {
   noonstone?: boolean; mothguard?: boolean;
   /** From the camp: a caged lamp, a guard of iron thorns, and plates over the shoulders. */
   beacon?: boolean; thornguard?: boolean; plates?: boolean;
+  /** From Greywater: a lens for a pommel, a guard of steel feathers, and a red seal over the heart. */
+  lens?: boolean; quill?: boolean; seal?: boolean;
+  /** The sword that has left him. What he carries in her place is plain steel, whatever is fitted to it. */
+  lone?: 'solara' | 'umbra';
   /** A burning torch in the left hand. */
   torch?: boolean;
   /** A gold ring on the left hand. */
@@ -43,7 +47,10 @@ const HEARTH: Rgb = [1, 0.45, 0.15];
 /** Those who have answered the voice beneath Ostrey have a violet light. */
 const PALE: Rgb = [0.62, 0.42, 1];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter', Look> = {
+/** Those who came to Greywater by water, or never left it. */
+const SEA: Rgb = [0.35, 0.85, 0.8];
+
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter' | 'archivistAfter' | 'solaraShade' | 'umbraShade', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -80,6 +87,15 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   marshal: { model: 'captain', scale: 1.12, weapon: 'greatsword', cloak: [0.27, 0.28, 0.3], torch: true },
   /** Once he has put them down. */
   marshalAfter: { model: 'captain', scale: 1.12 },
+  drownedHand: { model: 'forsakenVillager', scale: 1.02, hunch: 0.2, dead: true, eyes: SEA },
+  archivePorter: { model: 'lowrie', scale: 1.1, weapon: 'hammer' },
+  copyist: { model: 'nurse', scale: 0.84, hunch: 0.34, dead: true, eyes: SEA },
+  sealbearer: { model: 'kaelPlate', scale: 1.16, hunch: 0.04, dead: true, eyes: [1, 0.12, 0.06], weapon: 'greatsword', cloak: [0.36, 0.04, 0.035], seal: true },
+  archivist: { model: 'archivist', scale: 1, cloak: [0.3, 0.035, 0.04] },
+  /** When she has put the long hook down. */
+  archivistAfter: { model: 'archivist', scale: 1, cloak: [0.3, 0.035, 0.04] },
+  /** What stands up out of a sword that is leaving. They were seventeen. */
+  solaraShade: { model: 'wren', scale: 0.88, spirit: 'light' }, umbraShade: { model: 'wren', scale: 0.85, spirit: 'shadow' },
   // People of Ostrey who have come home. They borrow the figures of others.
   // People of the camp who do not talk. They borrow figures from elsewhere, at other sizes.
   camperMan: { model: 'lowrie', scale: 0.95, hunch: 0.05 }, camperWoman: { model: 'hesper', scale: 0.91 }, camperOld: { model: 'nurse', scale: 0.86, hunch: 0.12 }, camperChild: { model: 'tam', scale: 0.76 },
@@ -92,5 +108,5 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },
 };
 /** The figure Kael wears for each armour that is not part of his usual coat. */
-export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail' };
+export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail', sealbearer_harness: 'kaelPlate' };
 export const MODEL_FILES = [...new Set([...Object.values(LOOKS).map((l) => l.model), ...Object.values(ARMOUR_MODELS)])];

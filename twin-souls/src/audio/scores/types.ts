@@ -20,7 +20,7 @@ export type Layer = 'wind' | 'leaves' | 'water' | 'hum' | 'fire' | 'drips' | 'bi
 /** How loud each sound is, where 1 is its normal level. Sounds that are left out are silent. */
 export type Scene = Partial<Record<Layer, number>>;
 
-/** `mountain` is the open air of Chapter Two, and `city` and `palace` belong to Chapter Three, and `undercity` and `door` to Chapter Four, and `camp` to Chapter Five. A later chapter can add places of its own here. */
-export type Place = 'surface' | 'peace' | 'mountain' | 'city' | 'palace' | 'undercity' | 'door' | 'camp' | 'tunnels' | 'sanctuary';
+/** `mountain` is the open air of Chapter Two, and `city` and `palace` belong to Chapter Three, and `undercity` and `door` to Chapter Four, `camp` to Chapter Five, and `island` and `archive` to Chapter Six. A later chapter can add places of its own here. */
+export type Place = 'surface' | 'peace' | 'mountain' | 'city' | 'palace' | 'undercity' | 'door' | 'camp' | 'island' | 'archive' | 'tunnels' | 'sanctuary';
 /** A chapter needs music for one place at least. A place without its own entry borrows the first one. */
 export interface Score { music: Partial<Record<Place, Piece>>; combat: Piece; scenes: Partial<Record<Place, Scene>> }

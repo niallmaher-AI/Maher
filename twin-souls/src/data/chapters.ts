@@ -7,6 +7,7 @@ import { CITY_FINDS, CITY_INTERACTIONS, CITY_PATROLS, CITY_QUEST, CITY_STORIES, 
 import { PATROLS, type PatrolDef } from './enemies';
 import { INTERACTIONS, TRIGGERS, type InteractionDef, type TriggerDef } from './interactions';
 import { CAMP_FINDS, CAMP_INTERACTIONS, CAMP_PATROLS, CAMP_QUEST, CAMP_STORIES, CAMP_TITLE, CAMP_TRIGGERS } from './camp';
+import { ARCHIVE_FINDS, ARCHIVE_INTERACTIONS, ARCHIVE_PATROLS, ARCHIVE_QUEST, ARCHIVE_STORIES, ARCHIVE_TITLE, ARCHIVE_TRIGGERS } from './archive';
 import { MOUNTAIN_FINDS, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_QUEST, MOUNTAIN_STORIES, MOUNTAIN_TITLE, MOUNTAIN_TRIGGERS } from './mountain';
 import { UNDER_FINDS, UNDER_INTERACTIONS, UNDER_PATROLS, UNDER_QUEST, UNDER_STORIES, UNDER_TITLE, UNDER_TRIGGERS } from './under';
 import { MAIN_QUEST, QUEST_TITLE, SIDE_STORIES, type QuestStep, type SideStory } from './quests';
@@ -37,5 +38,7 @@ export const CHAPTERS: Record<Chapter, ChapterDef> = {
     about: 'The older city that lies beneath the King\'s.', ready: 'Level 10, in a watch captain\'s breastplate, with both swords and their four powers. He refused the army, and rang the great bell.', follow: 'Go down the stair into Chapter Four', land: 'the older city', road: 'The stair' },
   5: { word: 'Five', title: CAMP_TITLE, place: 'the south road', interactions: CAMP_INTERACTIONS, triggers: CAMP_TRIGGERS, patrols: CAMP_PATROLS, quest: CAMP_QUEST, stories: CAMP_STORIES, finds: CAMP_FINDS, building: true, complete: 'chapter_five_complete',
     about: 'The camp on the south road, where everybody was sent.', ready: 'Level 12, in the harness of the older city, with both swords and their four powers. He told them who they were, and Dame Idony is with him.', follow: 'Go up to the living, and into Chapter Five', land: 'the camp', road: 'The road north' },
+  6: { word: 'Six', title: ARCHIVE_TITLE, place: 'this island', interactions: ARCHIVE_INTERACTIONS, triggers: ARCHIVE_TRIGGERS, patrols: ARCHIVE_PATROLS, quest: ARCHIVE_QUEST, stories: ARCHIVE_STORIES, finds: ARCHIVE_FINDS, building: false, complete: 'chapter_six_complete',
+    about: 'Greywater, an island where everything is written down.', ready: 'Level 14, in the wallwarden\'s harness, with both swords and their four powers. The camp was held, the dead were let in, and Dame Idony is with him.', follow: 'Take Hesper\'s boat into Chapter Six', land: 'the island', road: 'Hesper\'s boat' },
 };
 export const ALL_CHAPTERS = Object.keys(CHAPTERS).map(Number) as Chapter[];

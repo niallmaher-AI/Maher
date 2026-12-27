@@ -294,4 +294,57 @@ const marshalSlain: Film = {
   end: (s) => { s.plantSword([-0.8, 0, 0.9]); s.hide(); },
 };
 
-export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain };
+/** The Archivist, if she lives. The braziers burn down, and she begins again on a clean page. In ink. */
+const archivistSpared: Film = {
+  seconds: 24, kael: 2.2,
+  shots: [
+    { at: 0, eye: [2.4, 1.7, 3.4], toEye: [2.0, 1.5, 2.9], look: [0, 0.9, 0] },
+    { at: 4.4, eye: [-0.9, 1.1, 1.9], toEye: [-0.75, 1.1, 1.6], look: [0, 1.0, 0], lens: 0.6 },
+    { at: 9.0, eye: [1.5, 1.7, -1.6], toEye: [1.2, 1.7, -1.4], look: [0.1, 1.45, 2.2], lens: 0.7 },
+    { at: 12.8, eye: [0.7, 1.45, 1.8], toEye: [0.6, 1.5, 1.55], look: [0, 1.4, 0], lens: 0.56 },
+    { at: 18.0, eye: [-2.2, 1.6, 3.8], toEye: [-3.4, 3.4, 6.4], look: [0, 1.1, 0.4] },
+  ],
+  captions: [
+    { at: 4.8, until: 8.6, who: 'The Archivist', text: 'I have never written anything that nobody told me to.' },
+    { at: 9.2, until: 12.4, who: 'Umbra', text: 'You get used to it.' },
+    { at: 13.2, until: 17.6, who: 'The Archivist', text: 'Page one. "It was raining, and I was twenty-three, and I knew."' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel', false); s.kael(null); s.sheathe(); s.lamp([2.2, 1.7, 1.2], new Color3(1, 0.6, 0.32), 11, 9); } },
+    { at: 2.4, do: (s) => { s.sound('page'); } },
+    { at: 4.4, do: (s) => { s.pose('gaze', false); } },
+    { at: 12.8, do: (s) => { s.pose(null, false); s.sound('page'); } },
+    { at: 15.0, do: (s) => { s.pose('speak', false); } },
+    { at: 18.0, do: (s) => { s.pose(null, false); s.sound('page'); } },
+    { at: 19.6, do: (s) => { s.sound('bell'); } },
+  ],
+  end: () => {},
+};
+
+/** The Archivist, if Kael finishes it. It is quiet, and she is tidy to the end. All the wax in the room lets go of the walls. */
+const archivistSlain: Film = {
+  seconds: 24, kael: 1.75,
+  shots: [
+    { at: 0, eye: [3.0, 1.4, 1.9], toEye: [2.6, 1.3, 1.7], look: [0, 1.0, 0.7] },
+    { at: 3.0, eye: [-1.5, 1.0, 1.5], toEye: [-1.3, 1.0, 1.3], look: [0, 0.95, 0], lens: 0.62 },
+    { at: 7.6, eye: [0.9, 1.1, 1.8], toEye: [0.8, 1.05, 1.6], look: [0, 0.95, 0], lens: 0.58 },
+    { at: 12.2, eye: [2.8, 0.7, 2.6], toEye: [2.5, 0.7, 2.3], look: [0, 0.4, 0.1] },
+    { at: 16.4, eye: [-1.2, 1.6, 3.4], toEye: [-2.4, 4.2, 6.2], look: [0, 1.0, -1.0] },
+  ],
+  captions: [
+    { at: 3.4, until: 7.2, who: 'The Archivist', text: 'You always do look so sorry. It is on nearly every page.' },
+    { at: 8.0, until: 11.8, who: 'The Archivist', text: 'Somebody will have to water the cabbages.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.speed = 0.36; s.pose('kneel', false); s.kael('heavy', true); s.sound('swing'); s.lamp([2.2, 1.7, 1.2], new Color3(1, 0.42, 0.26), 11, 9); } },
+    { at: 1.9, do: (s) => { s.sound('hit'); s.shake(0.08); } },
+    { at: 3.0, do: (s) => { s.speed = 1; s.kael(null); s.pose('gaze', false); } },
+    { at: 12.3, do: (s) => { s.pose('fall', false); } },
+    { at: 13.4, do: (s) => { s.sound('page'); } },
+    { at: 16.4, do: (s) => { s.sheathe(); s.burst([-1.6, 2.6, -2.4], new Color3(0.8, 0.08, 0.05), 40); s.burst([1.8, 2.8, -2.6], new Color3(0.8, 0.08, 0.05), 40); s.sound('crumble'); } },
+    { at: 18.8, do: (s) => { s.sound('bell'); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+
+export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };

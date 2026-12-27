@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist';
 
 export interface EnemyDef {
   id: string;
@@ -208,6 +208,45 @@ const list: EnemyDef[] = [
       { name: 'Fire the row', power: 77, heavy: true, telegraph: 'takes the torch in his left hand, and turns towards the tents' },
       { name: 'With regret', power: 51, uneven: 0.6, telegraph: 'lowers his sword, as though he had thought better of it. Wait for it' },
     ], pattern: [0, 1, 2, 3, 0, 2] },
+
+  // --- Chapter Six: Greywater ----------------------------------------------------------------------
+  { id: 'drowned_hand', name: 'Drowned Hand', appearance: 'drownedHand', health: 140, armour: 1, weakness: 'light', xp: 92, gold: 12,
+    lore: 'He came ashore a long time ago. Nobody has told him.',
+    moves: [
+      { name: 'Haul away', power: 43, weight: 3, telegraph: 'reaches out hand over hand, as though there were a rope' },
+      { name: 'Wave, and wave', power: 26, blows: 2, weight: 2, telegraph: 'sways back, and forward, and back. Block twice' },
+      { name: 'The big one', power: 70, heavy: true, weight: 2, telegraph: 'looks up at something behind you, a good deal taller than you are' },
+    ] },
+  { id: 'archive_porter', name: 'Porter', appearance: 'archivePorter', health: 162, armour: 4, weakness: 'shadow', xp: 94, gold: 20,
+    lore: 'His name is Humphrey. So is the other one\'s. It has never been a difficulty.',
+    moves: [
+      { name: 'Mind your backs', power: 44, weight: 3, telegraph: 'comes straight on, with his head down' },
+      { name: 'Stamp, and counter-stamp', power: 26, blows: 2, weight: 2, telegraph: 'lifts the mallet a very short way. Block twice' },
+      { name: 'Top shelf', power: 71, heavy: true, weight: 2, telegraph: 'takes the mallet right back over his shoulder, and stands on his toes' },
+    ] },
+  { id: 'copyist', name: 'Copyist', appearance: 'copyist', health: 132, armour: 1, weakness: 'light', xp: 90, gold: 10,
+    lore: 'She was told to go on until somebody said stop.',
+    moves: [
+      { name: 'Ditto', power: 41, weight: 3, telegraph: 'does what you have just done, rather more neatly' },
+      { name: 'Ditto, ditto, ditto', power: 18, blows: 3, weight: 2, telegraph: 'makes three small marks on the air. Block three times' },
+      { name: 'Blot', power: 66, heavy: true, weight: 2, telegraph: 'holds up both black hands, and they run' },
+      { name: 'A pause, for the ink', power: 46, uneven: 0.6, weight: 1, telegraph: 'has stopped, and is waiting for something to dry. Wait for it' },
+    ] },
+  { id: 'sealbearer', name: 'Sealbearer', appearance: 'sealbearer', health: 176, armour: 6, weakness: 'shadow', xp: 110, gold: 26,
+    lore: 'What is cut stays cut. There may once have been somebody in there.',
+    moves: [
+      { name: 'Closed', power: 46, weight: 3, telegraph: 'puts itself between you and the table' },
+      { name: 'Signed, and sealed', power: 27, blows: 2, weight: 2, telegraph: 'lifts its sword a little, and then a little more. Block twice' },
+      { name: 'By order', power: 74, heavy: true, weight: 2, telegraph: 'raises its sword until the point touches the roof' },
+    ] },
+  { id: 'archivist', name: 'Constance Vellacott, the Archivist', appearance: 'archivist', health: 590, armour: 5, weakness: 'light', xp: 460, gold: 0,
+    lore: 'She has read every fight that you were ever in. She has been hoping, for thirty-one years, that you would never have this one.',
+    moves: [
+      { name: 'As he did at the ford', power: 56, telegraph: 'moves her feet the way you move yours, half a step sooner' },
+      { name: 'See also, see also', power: 34, blows: 3, telegraph: 'swings the long hook low, and across, and back. Block three times' },
+      { name: 'The top shelf', power: 97, heavy: true, telegraph: 'hooks something very heavy, a long way up, and begins to pull' },
+      { name: 'He looks at the door', power: 64, uneven: 0.6, telegraph: 'waits. She knows that you are going to look at the door. Wait for it' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

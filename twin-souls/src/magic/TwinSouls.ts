@@ -12,7 +12,9 @@ export class TwinSouls {
 
   get awakened(): boolean { return this.state.has('swords_stirred'); }
   isUnlocked(id: string): boolean { return this.state.data.skills.includes(id); }
-  canUse(id: string): boolean { return this.isUnlocked(id) || this.lent.has(id); }
+  /** From the end of Chapter Six one of the swords is only a sword, and her powers have gone with her. */
+  private gone(id: string): boolean { return ABILITIES[id]?.sword === this.state.data.flags.sword_left; }
+  canUse(id: string): boolean { return !this.gone(id) && (this.isUnlocked(id) || this.lent.has(id)); }
 
   lend(ids: string[]): void { this.lent = new Set(ids); }
   endLoan(): void { this.lent.clear(); }

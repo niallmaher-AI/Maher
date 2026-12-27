@@ -3,6 +3,7 @@ import { PLAYER } from '../data/balance';
 import { BASIC_ABILITIES } from '../data/abilities';
 import { CHAPTERS } from '../data/chapters';
 import { CITY_START } from '../data/city';
+import { ARCHIVE_START } from '../data/archive';
 import { CAMP_START } from '../data/camp';
 import { UNDER_START } from '../data/under';
 import { ALL_CHAPTERS } from '../data/chapters';
@@ -11,7 +12,7 @@ import { MOUNTAIN_START } from '../data/mountain';
 import { newSky } from '../world/Weather';
 import { newGame, START_POSITION, type Chapter, type SaveData } from './GameState';
 
-const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START };
+const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START, 6: ARCHIVE_START };
 /** Where Kael stands when he goes back to where the story is. */
 export const startOf = (chapter: Chapter) => STARTS[chapter];
 /** The chapter after this one, if it has been made. */
@@ -30,7 +31,7 @@ export function carryOver(from: SaveData): SaveData {
 
 /** A ready-made Kael, for players who start here. He matches the shortest route through the chapters before. */
 export function readyMade(chapter: Chapter = 2): SaveData {
-  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5;
+  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5, camped = chapter >= 6;
   // Each level brings two attribute points. They are spent for him, so that nobody has to choose before the first fight.
   d.stats.level = late ? 8 : 4; d.stats.attributes = late ? { might: might + 6, vigour: vigour + 5, spirit: spirit + 2, guard: guard + 1 } : { might: might + 2, vigour: vigour + 2, spirit: spirit + 1, guard: guard + 1 };
   d.gold = late ? 120 : 60; d.skills = [...BASIC_ABILITIES];
@@ -51,6 +52,13 @@ export function readyMade(chapter: Chapter = 2): SaveData {
     d.equipment = { ...d.equipment, armour: 'bronze_harness', umbraFitting: 'dusk_guard', solaraFitting: 'noon_pommel' };
     for (const f of ['u_opened', 'with_idony', 'u_street', 'u_square', 'nan_met', 'lamps_done', 'room_seen', 'toys_done', 'u_gate', 'u_guard', 'u_king', 'chapter_four_complete']) d.flags[f] = true;
     Object.assign(d.flags, { u_choice: 'told', guard_fate: 'relieved', king_words: 'truth' });
+  }
+  if (camped) {
+    d.stats.level = 14; d.stats.attributes = { might: might + 11, vigour: vigour + 10, spirit: spirit + 3, guard: guard + 2 }; d.gold = 280;
+    for (const id of ['wallwarden_harness', 'thorn_guard', 'beacon_pommel', 'landlord_flask', 'marshal_orders']) d.inventory[id] = 1;
+    d.equipment = { ...d.equipment, armour: 'wallwarden_harness', umbraFitting: 'thorn_guard', solaraFitting: 'beacon_pommel', trinket: 'landlord_flask' };
+    for (const f of ['c_arrived', 'c_maren_met', 'c_hesper_met', 'c_tam_met', 'c_brannoc_met', 'c_wave1', 'c_wave2', 'c_wave3', 'c_wren_told', 'camp_settled', 'clue_greywater', 'chapter_five_complete']) d.flags[f] = true;
+    Object.assign(d.flags, { camp_dead: 'in', marshal_fate: 'spared' });
   }
   return arriveIn(chapter, d);
 }

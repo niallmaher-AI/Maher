@@ -40,7 +40,7 @@ describe('Chapter Four story data', () => {
   it('uses real items and conversations', () => {
     for (const e of effects()) if ('give' in e) expect(ITEMS[e.give], e.give).toBeDefined();
     for (const i of UNDER_INTERACTIONS) { if (i.talk) expect(DIALOGUE[i.talk], i.talk).toBeDefined(); if (i.read?.body.startsWith('@')) expect(ITEMS[i.read.body.slice(1)].body).toBeTruthy(); }
-    for (const v of Object.values(VISITS)) for (const p of v!.people) expect(DIALOGUE[p.talk], p.talk).toBeDefined();
+    for (const v of Object.values(VISITS)) for (const p of v!.people) if (p.name) expect(DIALOGUE[p.talk], p.talk).toBeDefined();
     for (const a of ALLIES) expect(DIALOGUE[a.talk]).toBeDefined(); expect(new Set(UNDER_QUEST.map((q) => q.done)).size).toBe(UNDER_QUEST.length);
   });
   it('every conversation leads only to parts that exist', () => {

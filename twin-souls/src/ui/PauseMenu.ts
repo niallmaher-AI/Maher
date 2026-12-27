@@ -2,6 +2,7 @@
 import type { Game } from '../game/Game';
 import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { CITY_DECISIONS } from '../data/city';
+import { ARCHIVE_DECISIONS } from '../data/archive';
 import { CAMP_DECISIONS } from '../data/camp';
 import { UNDER_DECISIONS } from '../data/under';
 import { VISITS } from '../data/visits';
@@ -221,6 +222,10 @@ export class PauseMenu {
   /** The end of Chapter Five. */
   campEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Five' }), el('p', { class: 'sub', text: `${CHAPTERS[5].title}: what the south road will remember` }), this.deeds(CAMP_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
+  /** The end of Chapter Six. */
+  archiveEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Six' }), el('p', { class: 'sub', text: `${CHAPTERS[6].title}: what will be written down` }), this.deeds(ARCHIVE_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** Which place to travel to. Null for staying where he is. */
   travel(): Promise<Chapter | null> {
