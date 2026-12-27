@@ -196,9 +196,11 @@ function crowds(scene: Scene, materials: Materials, collision: CollisionWorld, a
   return [make('last-rows-long', U, 0, [[-15.2, -9, 27, 38.4], [-15.2, -9, 44, 57.3], [9, 15.2, 30, 34.4], [9, 15.2, 39.8, 51.2], [9, 15.2, 57, 60.8]]), make('last-rows-calling', L, Math.PI, both([[16.6, 24.4, 146, 186], [5.6, 13.4, 187.4, 189.4]]))];
 }
 const COATS: Rgb[] = [[0.34, 0.3, 0.26], [0.26, 0.3, 0.36], [0.4, 0.3, 0.22], [0.3, 0.34, 0.27], [0.42, 0.4, 0.38], [0.3, 0.22, 0.28]];
+/** Old cloth, by lamplight. */
+const WORN = [0.55, 0.7, 0.85];
 function standing(b: Builder, x: number, y: number, z: number, ry: number): void {
-  b.setFrame(x, y, z, ry); const h = b.between(0.84, 1.08), kind = Math.floor(b.random() * 6), t = COATS[kind].map((v) => v * b.between(0.9, 1.5)) as Rgb, pale: Rgb = [0.72, 0.72, 0.84];
-  b.lathe('cloth', 0, 0, 0, [[0.3, 0], [0.25, 0.55 * h], [0.2, 0.98 * h], [0.26, 1.34 * h], [0.1, 1.47 * h], [0.001, 1.49 * h]], 1, 0.78, { tint: t, tile: 1, sides: 8 }); b.lathe('plaster', 0, 1.45 * h, 0.02, [[0.05, 0], [0.1, 0.08], [0.11, 0.17], [0.07, 0.26], [0.001, 0.28]], 1, 1.1, { tint: pale, sides: 7 });
+  b.setFrame(x, y, z, ry); const h = b.between(0.84, 1.08), kind = Math.floor(b.random() * 6), worn = WORN[Math.floor(b.random() * 3)], t = COATS[kind].map((v) => v * worn) as Rgb, pale: Rgb = [0.5, 0.5, 0.58];
+  b.lathe('cloth', 0, 0, 0, [[0.3, 0], [0.25, 0.55 * h], [0.2, 0.98 * h], [0.26, 1.34 * h], [0.1, 1.47 * h], [0.001, 1.49 * h]], 1, 0.78, { tint: t, tile: 1, sides: 8 }); b.lathe('skin', 0, 1.45 * h, 0.02, [[0.05, 0], [0.1, 0.08], [0.11, 0.17], [0.07, 0.26], [0.001, 0.28]], 1, 1.1, { tint: pale, sides: 7 });
   for (const s of [-1, 1]) b.beam('cloth', [s * 0.25, 1.3 * h, 0], [s * 0.29, 0.72 * h, 0.05], 0.09, { tint: t });
   if (kind < 2) b.lathe('metal', 0, 1.56 * h, 0, [[0.14, 0], [0.13, 0.1], [0.05, 0.19], [0.001, 0.2]], 1, 1, { tint: 0.5, sides: 7 }); else if (kind === 2) b.lathe('cloth', 0, 1.42 * h, -0.01, [[0.17, 0], [0.15, 0.16], [0.13, 0.28], [0.001, 0.36]], 1, 1, { tint: t, sides: 7 }); else if (kind === 3) b.beam('wood', [0.33, 0, 0.12], [0.33, 1.7, 0.12], 0.035, { tint: 0.6 });
   b.setFrame(0, 0, 0);

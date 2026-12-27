@@ -108,6 +108,7 @@ export class StoryManager {
     const { visiting } = this.game.state.data, visit = visiting && VISITS[visiting];
     if (this.home) { this.last.atHome(); return; }
     if (visit) {
+      if (visiting === 9) this.game.cityLife.hideKing(3, this.game.state.has('fk_held')); // He got down off his plinth in Chapter Nine.
       for (const v of visit.people) if (this.game.consequences.allowed(v.if)) { const actor = this.person(v.look, ...v.at); actor.model.drawWeapons(false); this.people.push({ id: `v_${v.id}`, name: v.name, talk: v.talk, actor }); }
       if (this.game.state.has(STIRRED)) this.placePatrols(visit.patrols); return;
     }

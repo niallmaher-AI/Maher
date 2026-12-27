@@ -21,8 +21,8 @@ import type { StoryManager } from './StoryManager';
 
 type Place = readonly [number, number, number, number];
 interface Wanted { id: string; name: string; look: LookId; talk: string; at: Place }
-/** The hour of the light in Harrowmere, when it is over. */
-const DAWN = 6.1;
+/** The hour of the light in Harrowmere, when it is over. The sun is properly up in only one of the three. */
+const MORNING: Record<Ending, number> = { free: 7.2, hold: 6.3, crown: 6.1 };
 const NAMED = { osric: 'Osric', elfled: 'Elfled', godwin: 'Godwin', bertha: 'Bertha' } as const;
 const FORGOTTEN: [string, LookId][] = [['an old man', 'drover'], ['a small round woman', 'copyist'], ['a thin man', 'nameTaker'], ['a tall woman', 'counted']];
 /** Who comes down through the hall in the end, and which of the dead each of them goes to. The places are measured from the level floor. */
@@ -117,9 +117,10 @@ export class LastFinale {
       await g.dialogue.run('ln_king');
       await g.fade(async () => { this.dismiss('ln_first'); him = this.add('ln_first', 'firstKingNear', [x, L, z + 2.9, Math.PI]); this.arrive(x, z - 2, 0, L); this.story.ally?.place(x - 6.4, L, z + 8.2, 0.6); place(); });
       const minnow = s.has('rd_minnow') || s.has('fk_minnow_held'); this.full(); await this.story.untilWon(['first_king'], [him], () => firstKingRule(helpers(g.lastLife.lamps), minnow), place, LAST_FLOOR, null); g.rewards(['first_king']);
-      await g.fade(async () => { this.dismiss('ln_first'); him = this.add('ln_first', 'wilf', [x, L, z + 2.6, Math.PI]); him.model.play('kneel'); g.stats.restore(); this.arrive(x, z - 0.2, 0, L, true); this.frame([x + 1.9, L + 1.7, z - 2], [x - 0.1, L + 1, z + 2.6]); });
+      await g.fade(async () => { this.dismiss('ln_first'); him = this.add('ln_first', 'wilf', [x, L, z + 2.6, Math.PI]); him.model.play('kneel'); g.stats.restore(); this.arrive(x, z - 0.2, 0, L); this.frame([x + 1.9, L + 1.7, z - 2], [x - 0.1, L + 1, z + 2.6]); });
       await g.dialogue.run('ln_yields'); const end = this.end;
       const twins = end === 'free' ? [this.add('ln_sunny', 'solaraShade', [x + 1, L, z + 2, Math.PI]), this.add('ln_moth', 'umbraShade', [x - 1, L, z + 2, Math.PI])] : [];
+      this.story.ally?.place(x - 6.4, L, z + 8.2, 0.6); // Out of the picture, and among the others who are busy.
       await playBossDeath(g, `first_king_${end}`, him, twins);
       await g.fade(async () => { this.dismiss('ln_first', 'ln_sunny', 'ln_moth'); await this.after(end); }); await g.dialogue.run(`ln_after_${end}`);
     });
@@ -135,13 +136,13 @@ export class LastFinale {
   /** What the hall looks like when it is over. */
   private async after(end: Ending): Promise<void> {
     const g = this.game, { x, z } = LAST_FLOOR, held = HANDS.map((_, i) => `ln_held${i}`);
-    if (end === 'free') { const f = g.state.data.flags; this.add('ln_leader', f.m_choice === 'accept' && !f.thrale_freed ? 'thrale' : 'kerrow', [x + 0.9, L, z + 2, Math.PI]); this.arrive(x, z, 0, L, true); this.frame([x + 2.3, L + 1.7, z - 2.6], [x - 0.6, L + 1.3, z + 3.4]); return; }
+    if (end === 'free') { const f = g.state.data.flags; this.add('ln_leader', f.m_choice === 'accept' && !f.thrale_freed ? 'thrale' : 'kerrow', [x + 0.9, L, z + 2, Math.PI]); this.arrive(x, z, 0, L); this.frame([x + 2.3, L + 1.7, z - 2.6], [x - 0.6, L + 1.3, z + 3.4]); return; }
     if (end === 'hold') { this.dismiss(...HANDS.map((_, i) => `ln_hand${i}`), ...held); g.player.place(x, L, 189.4, Math.PI); g.kael.guard = true; this.frame([x + 0.4, L + 2, 183.4], [x, L + 1.7, 189.6]); return; }
     this.arrive(x, z + 1, Math.PI, L, true); this.frame([x + 1.9, L + 0.9, z - 2.2], [x - 0.2, L + 1.5, z + 1.2]);
   }
   private async goHome(end: Ending, before: NonNullable<Game['state']['data']['lastStand']>): Promise<void> {
     const g = this.game;
-    await g.travel(1, (d) => { d.lastStand = before; Object.assign(d.flags, { ln_home: true, chapter_ten_complete: true, with_idony: false, with_corin: false, [`ln_seen_${end}`]: true }); d.sky.hour = DAWN; });
+    await g.travel(1, (d) => { d.lastStand = before; Object.assign(d.flags, { ln_home: true, chapter_ten_complete: true, with_idony: false, with_corin: false, [`ln_seen_${end}`]: true }); d.sky.hour = MORNING[end]; });
     await g.playScene(async () => { await g.fade(async () => { this.frame([14.4, 2.3, 47.8], [6, 0.9, 30]); }); await g.dialogue.run(`ln_home_${end}`); });
     g.save();
   }

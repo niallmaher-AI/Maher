@@ -202,6 +202,18 @@ Ostrey is not built a second time. `World.ts` shows the city for Chapter Three a
 
 **Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
 
+### Chapter Ten: how it all comes together
+
+`src/world/LastShape.ts` is the plan and `Last.ts` builds it. `src/data/last.ts` and `lastTalk.ts` are the story, `src/story/LastPuzzles.ts` holds the rules of the puzzles, `LastLife.ts` works them, and `LastFinale.ts` has the great scenes.
+
+**The sixteen lamps are the sixteen lines of `HOPES`** in `src/data/legacy.ts`. Nothing about them is saved: they are worked out from the story flags whenever they are needed, so an old save counts in full. A line may have an `or`, which is a second way of meeting it. Chapter Ten uses that for the three that can still be put right. `LAMPS_NEEDED` says how many it takes, and `helpers()` how many friends there is time for in the last fight.
+
+**The two fights** are `knightRule` and `firstKingRule` in `BossRules.ts`, with their numbers in `BOSS.post` and `BOSS.roll`.
+
+**The morning after is a visit.** Kael is in Harrowmere, so `visiting` is 1, while the story is still in Chapter Ten. The flag `ln_home` tells the two apart from an ordinary journey back. `last_end` is `free`, `hold` or `crown`, and everything that is different about that morning follows from it: who is up, what they say, who the player is, and where the last walk goes.
+
+**Choosing again.** Just before the First King speaks, the whole game is copied into `lastStand` inside the save. **Stand before him again** puts that copy back, and keeps only the list of endings that have been seen.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
@@ -297,6 +309,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Seven | `src/data/moor.ts` and `src/data/moorTalk.ts` |
 | Anything said or found in Chapter Eight | `src/data/quiet.ts` and `src/data/quietTalk.ts` |
 | Anything said or found in Chapter Nine | `src/data/fallen.ts` and `src/data/fallenTalk.ts` |
+| Anything said or found in Chapter Ten | `src/data/last.ts` and `src/data/lastTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |

@@ -22,6 +22,7 @@ export class HUD {
   private readonly buildKey = el('span', {}, keycap('build'), 'Build');
   private readonly sneakKey = el('span', {}, keycap('sneak'), el('span', { text: 'Sneak' }));
   private readonly flash = el('div', { class: 'flash' });
+  private readonly who = el('span', { text: 'Kael' });
   private thoughtUntil = 0;
   private objectiveText = '';
 
@@ -29,7 +30,7 @@ export class HUD {
     const compass = el('div', { class: 'compass' }, this.strip, this.marker);
     for (const [name, a] of [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]] as const) { const s = el('span', { text: name, class: name.length > 1 ? 'minor' : '' }); s.dataset.a = String(a); this.strip.append(s); }
     this.root.append(
-      el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
+      el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, this.who, this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer, this.watch,
       this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, this.sneakKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', { class: 'keys-only' }, keycap('note'), 'Note'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
@@ -47,6 +48,8 @@ export class HUD {
     this.watch.className = `watch${watch && (low || watch.seen) ? ' on' : ''}${watch?.seen ? ' seen' : watch && watch.suspicion > 0 ? ' unsure' : ''}`;
     if (watch) { this.watch.firstElementChild!.textContent = watch.seen ? 'Seen' : watch.suspicion > 0 ? 'They have noticed something' : watch.near ? 'Hidden' : 'Sneaking'; (this.watch.lastElementChild as HTMLElement).style.width = `${(watch.seen ? 1 : watch.suspicion) * 100}%`; }
     this.health.set(stats.health, stats.maxHealth); this.energy.set(energy.current, energy.max);
+    // At the very end of the story it may be somebody else who walks through Harrowmere.
+    const f = this.game.state.data.flags, who = f.ln_home && f.last_end === 'hold' ? 'Wren' : 'Kael'; if (this.who.textContent !== who) this.who.textContent = who;
     this.level.textContent = `Level ${stats.level}`; this.xp.style.width = `${stats.xp / stats.xpNeeded * 100}%`;
     const goal = controls.fill(quests.objective);
     if (this.objectiveText !== goal) { this.objectiveText = this.objective.textContent = goal; const p = this.objective.parentElement!; p.classList.remove('fresh'); void p.offsetWidth; p.classList.add('fresh'); }

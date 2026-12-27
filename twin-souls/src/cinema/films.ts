@@ -520,7 +520,7 @@ const firstFree: Film = {
   shots: [
     { at: 0, eye: [2.4, 1.4, 3.2], toEye: [2.0, 1.35, 2.8], look: [0, 1.0, 0] },
     { at: 5.2, eye: [-1.5, 1.4, 0.4], toEye: [-1.3, 1.45, 0.7], look: [0, 1.25, 2.6], lens: 0.75 },
-    { at: 11.0, eye: [0.3, 1.1, 3.6], toEye: [0.2, 1.1, 3.1], look: [0, 0.95, 0] },
+    { at: 11.0, eye: [-0.3, 1.4, 4.2], toEye: [-0.1, 1.3, 3.6], look: [0, 1.0, 0] },
     { at: 17.0, eye: [-2.4, 1.0, 2.8], toEye: [-3.0, 1.6, 4.2], look: [0, 1.0, 0], toLook: [0, 2.2, -1.4] },
     { at: 23.0, eye: [1.7, 1.5, 0.2], toEye: [2.8, 3.0, -1.8], look: [0, 1.2, 2.6] },
   ],
@@ -532,14 +532,16 @@ const firstFree: Film = {
     { at: 19.0, until: 22.4, who: 'Wilf', text: 'Good night, everybody. I shall not come and look.' },
   ],
   cues: [
-    { at: 0, do: (s) => { s.hideOther(0); s.hideOther(1); s.pose('kneel', false); s.kael(null); s.lamp([1.6, 2.4, 2.0], GOLD, 10, 10); s.other(0, null); s.other(1, null); } },
+    { at: 0, do: (s) => { s.hideOther(0); s.hideOther(1); s.pose('kneel', false); s.kael(null); s.sheathe(); s.lamp([1.6, 2.4, 2.0], GOLD, 10, 10); s.other(0, null); s.other(1, null); } },
     { at: 3.4, do: (s) => { s.pose('reach', false); } },
     { at: 6.0, do: (s) => { s.kael('gaze'); s.sound('light'); s.soul(SOLARA_COLOUR, [[0.4, 1.2, 2.5], [1.0, 1.9, 1.9], [1.5, 1.6, 1.0], [1.0, 0.9, 0.5]], 4.6, () => { s.showOther(0); s.burst([1.0, 0.9, 0.5], SOLARA_COLOUR, 60, true); s.sound('perfect'); }); } },
     { at: 6.8, do: (s) => { s.sound('shadow'); s.soul(UMBRA_COLOUR, [[-0.4, 1.2, 2.5], [-1.0, 1.9, 1.9], [-1.5, 1.6, 1.0], [-1.0, 0.9, 0.5]], 4.0, () => { s.showOther(1); s.burst([-1.0, 0.9, 0.5], UMBRA_COLOUR, 60, true); }); } },
+    // He steps to one side, so that there is nobody between the three of them and the camera.
+    { at: 11.0, do: (s) => { s.kaelTo([1.9, 0, 2.6]); } },
     { at: 12.0, do: (s) => { s.other(0, 'reach'); s.other(1, 'reach'); s.pose('gaze', false); s.sheathe(); } },
     { at: 18.4, do: (s) => { s.sound('bell'); s.other(0, null); s.other(1, null); } },
     { at: 21.6, do: (s) => { s.hide(); s.hideOther(0); s.hideOther(1); s.burst([0, 1.0, 0.2], FREED, 160, true); s.sound('perfect'); for (const [x, c] of [[0, FREED], [0.9, SOLARA_COLOUR], [-0.9, UMBRA_COLOUR]] as const) s.soul(c, [[x, 1, 0.3], [x * 1.6, 2.4, 0], [x * 0.6, 4.6, -1.2], [0, 9, -3]], 6); } },
-    { at: 23.0, do: (s) => { s.kael(null); for (let i = 0; i < 9; i++) { const x = (i - 4) * 1.5; s.soul(i % 2 ? FREED : GOLD, [[x, 0.6, 3.4 + (i % 3)], [x * 1.1, 2, 3.6], [x * 0.9, 4.4, 3.2], [x * 0.5, 8.5, 2]], 4.4 + (i % 4) * 0.5); } } },
+    { at: 23.0, do: (s) => { s.kaelTo([0, 0, 2.6]); s.kael(null); for (let i = 0; i < 9; i++) { const x = (i - 4) * 1.5; s.soul(i % 2 ? FREED : GOLD, [[x, 0.6, 3.4 + (i % 3)], [x * 1.1, 2, 3.6], [x * 0.9, 4.4, 3.2], [x * 0.5, 8.5, 2]], 4.4 + (i % 4) * 0.5); } } },
   ],
   end: (s) => { s.hide(); s.hideOther(0); s.hideOther(1); },
 };
@@ -573,7 +575,7 @@ const firstHold: Film = {
 const firstCrown: Film = {
   seconds: 24, kael: 2.2,
   shots: [
-    { at: 0, eye: [1.6, 0.7, 0.6], toEye: [1.4, 0.8, 0.8], look: [0, 1.0, 2.2] },
+    { at: 0, eye: [2.2, 0.9, 0.0], toEye: [2.0, 1.0, 0.3], look: [0, 1.3, 2.2] },
     { at: 5.2, eye: [-1.4, 0.7, 0.7], toEye: [-1.2, 0.7, 0.9], look: [0, 1.55, 2.2], lens: 0.7 },
     { at: 10.6, eye: [2.2, 1.6, 3.6], toEye: [1.9, 1.6, 3.2], look: [0, 1.15, 0], lens: 0.8 },
     { at: 16.4, eye: [0, 0.6, -0.9], toEye: [0, 0.4, -4.2], look: [0, 1.5, 2.2] },
