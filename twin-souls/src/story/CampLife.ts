@@ -5,6 +5,7 @@
 import { CAMP_HINTS, CAMP_PILES } from '../data/camp';
 import { controls } from '../game/Controls';
 import type { Game } from '../game/Game';
+import type { Restart } from './StartAgain';
 import { CART, GAPS, IRON, KX, PITCHES, type GapId } from '../world/CampShape';
 import { allPlaced, allSettled, HELPER_IDS, HOUSEHOLDS, PITCH_NAMES, readPitches, SETTLED, verdict, WISHES, type Night, type Situation } from './CampDefence';
 
@@ -80,16 +81,24 @@ export class CampLife {
     // Nobody pitches a tent on top of Kael.
     if (g.world.collision.push(g.player.x, g.player.z, 0, 0.35).hit) g.player.place(PITCHES[i].x, 0, PITCHES[i].z - 2.6);
     if (allSettled(at)) { g.state.set('camp_settled'); this.count(); g.audio.play('light'); void g.playScene(async () => { await g.dialogue.run('settled_done'); g.consequences.apply([{ give: 'timber', count: 10 }]); }).then(() => g.save()); return; }
+    g.again.turned('pitches');
     if (other >= 0) g.hud.think(HOUSEHOLDS[other].look);
     else if (allPlaced(at)) g.hud.think(`Everybody has somewhere, and nobody is asleep. ${WISHES.find((w) => !w.ok(at))!.says}`);
   }
+
+  /** Every bundle back on the cart, for whoever would rather begin again. Offered among the pitches, once one has been moved. */
+  get restart(): Restart {
+    if (!this.nearPitches || (this.carried === null && this.at.every((p) => p < 0))) return null;
+    return () => { this.carried = null; this.passed = -1; this.told = 0; this.write([-1, -1, -1, -1, -1]); this.game.world.sync(false); };
+  }
+  private get nearPitches(): boolean { const p = this.game.player; return this.settling && Math.abs(p.x - KX) <= 28 && p.z >= 14 && p.z <= 39; }
 
   // --- Hints ------------------------------------------------------------------------------
 
   /** As everywhere: a small hint, a plainer one, and then the next step. */
   hint(): string | null {
-    const g = this.game, p = g.player; if (!this.settling || Math.abs(p.x - KX) > 28 || p.z < 14 || p.z > 39) return null;
-    const cat = g.cityLife.withKael, step = this.told || (cat ? 1 : 0); this.told = Math.min(2, step + 1); if (step === 0) return CAMP_HINTS.pitches.small;
+    const g = this.game; if (!this.nearPitches) return null;
+    const cat = g.cityLife.withKael, step = g.again.isLost('pitches') ? 2 : this.told || (cat ? 1 : 0); this.told = Math.min(2, step + 1); if (step === 0) return CAMP_HINTS.pitches.small;
     const wrong = this.at.findIndex((x, i) => x !== SETTLED[i]), i = this.carried ?? Math.max(0, wrong), to = PITCHES[SETTLED[i]]; if (cat) g.cityLife.showTheWay(to.x, to.z - 2.6);
     return step === 1 ? CAMP_HINTS.pitches.plain : `Umbra: "Put ${HOUSEHOLDS[i].name} ${PITCH_NAMES[SETTLED[i]]}. Then ask me again, if you must."`;
   }

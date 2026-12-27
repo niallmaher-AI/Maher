@@ -11,6 +11,7 @@ import { Actor } from '../world/Actor';
 import { Cat } from '../world/Cat';
 import { HEARTH, ROPES, WHEELS } from '../world/City';
 import { BARGE, CANAL, CISTERN, COURT, CX, deckAt, LANE, LODGING, STATUES, TOWER, waterAt, within } from '../world/CityShape';
+import type { Restart } from './StartAgain';
 import { bargeFloat, bargeFree, FACING, KINGS, KINGS_ANSWER, KINGS_START, kingsSolved, locksSolved, LOCKS_START, nextWheel, PLATES, pull, readKings, readMarks, readRung, RINGING, turnKing, turnWheel } from './CityPuzzles';
 
 const WHEEL_NAMES = ['the sun wheel', 'the leaf wheel', 'the pump'], PLINTH_TOP = 1.31;
@@ -197,7 +198,7 @@ export class CityLife {
     if (locksSolved(after)) { g.state.set('ch3_level'); g.audio.play('light'); g.hud.think('The chain has come off its ring, and the deck is level with the stones. I can walk across.'); g.save(); return; }
     const said = `Upper ${after[0]}, middle ${after[1]}, lower ${after[2]}.`;
     g.hud.think(bargeFree(after) ? (bargeFree(before) ? `${said} She is free, but not level.` : `${said} The lower pound is dry, and the barge has come free of her chain.`) : after[1] >= 2 ? `${said} The barge is pulling at her chain. It is holding her down.` : said);
-    g.saveSoon();
+    g.again.turned('locks'); g.saveSoon();
   }
   private setWater(): void {
     const city = this.game.world.city!; city.pounds.forEach((m, i) => { m.position.y = this.levels[i]; }); city.barge.node.position.y = this.bargeAt; city.barge.deck.y0 = city.barge.deck.y1 = this.bargeAt;
@@ -216,7 +217,7 @@ export class CityLife {
   turnKing(i: number): void {
     const g = this.game, kings = turnKing(readKings(g.state.data.flags.kings), i); g.state.set('kings', kings.join()); g.kael.play('reach'); g.audio.play('stone');
     if (kingsSolved(kings)) { g.state.set('ch3_kings'); g.camera.bump(0.2); g.audio.play('horn'); g.hud.think('Something very heavy has let go, behind the wall. The palace is open.'); g.save(); }
-    else { g.hud.think(`${KINGS[i]} looks ${FACING[kings[i]]}.`); g.saveSoon(); }
+    else { g.hud.think(`${KINGS[i]} looks ${FACING[kings[i]]}.`); g.again.turned('kings'); g.saveSoon(); }
   }
 
   // --- Hints ------------------------------------------------------------------
@@ -229,10 +230,17 @@ export class CityLife {
     if (s.has('ch3_bell') && !s.has('ch3_kings') && within(COURT, p.x, p.z)) return 'kings';
     return null;
   }
+  /** Puts the water or the statues back as they were. See StartAgain.ts. The ropes do it by themselves after a wrong one. */
+  get restart(): Restart {
+    const s = this.game.state, id = this.puzzle;
+    if (id === 'locks' && this.marks.join() !== LOCKS_START.join()) return () => s.set('locks', LOCKS_START.join());
+    if (id === 'kings' && readKings(s.data.flags.kings).join() !== KINGS_START.join()) return () => s.set('kings', KINGS_START.join());
+    return null;
+  }
   /** Called when Kael listens to the swords. A small hint, then a plainer one, then the next thing to do. The cat saves him the first, and walks to the last. */
   hint(): string | null {
     const id = this.puzzle; if (!id) return null;
-    const step = this.told[id] ?? (this.withKael ? 1 : 0), next = this.nextStep(id); this.told[id] = Math.min(2, step + 1);
+    const step = this.game.again.isLost(id) ? 2 : this.told[id] ?? (this.withKael ? 1 : 0), next = this.nextStep(id); this.told[id] = Math.min(2, step + 1);
     if (this.withKael && step >= 1) { this.guide = { x: next.x, z: next.z, left: 14 }; this.catStuck = 0; }
     return step === 0 ? CITY_HINTS[id].small : step === 1 ? CITY_HINTS[id].plain : next.text;
   }

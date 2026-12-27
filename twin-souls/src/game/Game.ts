@@ -29,6 +29,7 @@ import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
 import { CampLife } from '../story/CampLife';
 import { CityLife } from '../story/CityLife';
+import { StartAgain } from '../story/StartAgain';
 import { UnderLife } from '../story/UnderLife';
 import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
@@ -87,6 +88,8 @@ export class Game {
   readonly cityLife: CityLife;
   readonly underLife: UnderLife;
   readonly campLife: CampLife;
+  /** Puts the puzzle beside Kael back to its start. */
+  readonly again: StartAgain;
   private readonly wardrobe: Wardrobe;
   private readonly pull = new SwordsPull(this);
   private readonly gamepad = new Gamepad(this);
@@ -127,7 +130,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -199,7 +202,7 @@ export class Game {
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore(); this.campLife.reset();
-    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.underLife.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.underLife.reset(); this.again.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
   /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
