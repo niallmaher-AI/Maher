@@ -143,6 +143,16 @@ The older city stands three kilometres east, and is made in the same way: `src/w
 
 **Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a skilled player should beat each boss more than eight times in ten, one with good timing more than half the time, and one with ordinary timing now and then. On Story, everybody should get through. What enemies do on each difficulty is in `DIFFICULTY` in `data/balance.ts`. A unit test fails if this stops being true.
 
+### Chapter Five: the walls count
+
+The camp stands four kilometres east. `src/world/CampShape.ts` is the plan, `Camp.ts` builds it, `src/data/camp.ts` and `campTalk.ts` are the story, and `src/story/CampFinale.ts` has the great scenes.
+
+**The defence is arithmetic.** `src/story/CampDefence.ts` knows nothing about 3D. It takes a list of what has been built, who stands where, and which night it is, and answers three questions: what does each gap hold, who gets through, and what is broken in the morning. The sign at a gap, the night itself and the tests all ask the same functions, so what the player is told is always what happens. The numbers are `WORTH`, `HELPERS`, `DEFENCE` and `LOADS`, at the top of that file. Who comes is `FOES` in `src/data/camp.ts`.
+
+**Nothing is saved between dusk and morning.** A night is worked out, shown and written down in one go. If the game is closed half way, the night begins again.
+
+**The fire in the last fight** is an add-on rule, like those of the other bosses: `marshalRule` in `BossRules.ts`, with its numbers in `BOSS.fire`.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
@@ -233,6 +243,8 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
 | Anything said or found in Chapter Three | `src/data/city.ts` and `src/data/cityTalk.ts` |
 | Anything said or found in Chapter Four | `src/data/under.ts` and `src/data/underTalk.ts` |
+| Anything said or found in Chapter Five | `src/data/camp.ts` and `src/data/campTalk.ts` |
+| How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |
 | Which choices open the hopeful ending | `src/data/legacy.ts` |

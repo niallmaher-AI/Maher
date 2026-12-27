@@ -302,7 +302,7 @@ export class StoryManager {
         return;
       }
       const paid = g.state.has(`paid_${def.id}`); g.state.set(`paid_${def.id}`); g.rewards(def.members, !paid); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);
-      g.state.set(`beat_${def.id}`);
+      g.state.set(`beat_${def.id}`); if (def.beaten) g.state.set(def.beaten);
       patrol.actors.forEach((a) => this.fadeAway(a)); this.patrols.splice(this.patrols.indexOf(patrol), 1);
       g.save();
     });

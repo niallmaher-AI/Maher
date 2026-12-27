@@ -43,7 +43,7 @@ const HEARTH: Rgb = [1, 0.45, 0.15];
 /** Those who have answered the voice beneath Ostrey have a violet light. */
 const PALE: Rgb = [0.62, 0.42, 1];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'townswoman' | 'marshalAfter', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -81,6 +81,8 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   /** Once he has put them down. */
   marshalAfter: { model: 'captain', scale: 1.12 },
   // People of Ostrey who have come home. They borrow the figures of others.
+  // People of the camp who do not talk. They borrow figures from elsewhere, at other sizes.
+  camperMan: { model: 'lowrie', scale: 0.95, hunch: 0.05 }, camperWoman: { model: 'hesper', scale: 0.91 }, camperOld: { model: 'nurse', scale: 0.86, hunch: 0.12 }, camperChild: { model: 'tam', scale: 0.76 },
   baker: { model: 'lowrie', scale: 1 }, townswoman: { model: 'hesper', scale: 0.97 },
   /** The King himself. `king` below is a statue in the Court of Kings. */
   kingAlive: { model: 'king', scale: 1.01 },

@@ -30,6 +30,12 @@ export const CAMPERS: Camper[] = [
   { id: 'townswoman', name: 'A woman with a cart', look: 'townswoman', talk: 'camp_townswoman', at: [INN.x - 6.4, 0, INN.z - 4.6, -1.2], if: [{ flag: 'ch3_bell', is: 'rung' }] },
   { id: 'boy', name: 'The boy', look: 'boy', talk: 'camp_boy', at: [INN.x - 7.4, 0, INN.z - 1.4, -1.8], if: [{ flag: 'boy_home' }] },
 ];
+/** Some of the four thousand: look, x, z, the way they face, and whether they are down beside a fire or a tent. They do not talk. */
+export const FOLK: readonly (readonly [LookId, number, number, number, boolean])[] = [
+  ['camperOld', FIRE.x - 2.9, FIRE.z + 1, 1.9, true], ['camperMan', FIRE.x - 1.2, FIRE.z + 3, 2.8, true], ['camperChild', FIRE.x + 2.2, FIRE.z + 1.9, -2.3, true], ['camperWoman', FIRE.x + 1.1, FIRE.z - 3, -0.35, false],
+  ['camperWoman', KX - 16.2, 20.4, 0.9, false], ['camperChild', KX - 15.2, 21.2, -2.2, false], ['camperMan', KX + 17.6, 27, -1.2, false], ['camperOld', KX + 18.4, 22, -0.6, true], ['camperMan', KX - 22, 33.4, 2.2, false],
+  ['camperWoman', INN.x - 7.6, INN.z + 6.4, -1.9, false], ['camperMan', INN.x - 8.8, INN.z + 6, 1.3, false], ['camperChild', KX + 6.4, 39.4, -2.6, false],
+];
 /** Where Idony waits when she is neither beside Kael nor at a gap. */
 export const IDONY_AT = [FIRE.x - 4.4, 0, FIRE.z - 3.6, 0.6] as const;
 /** Where whoever leads the dead stands, once they have been let in or sent out to the field. */
@@ -66,7 +72,7 @@ export const CAMP_STORIES: SideStory[] = [
 
 export const CAMP_PATROLS: PatrolDef[] = [
   { id: 'c_orchard', level: 'surface', y: 0, members: ['risen_walker', 'half_woken'], route: [[KX + 38, 5], [KX + 40, -8]], speed: 0.6, bark: '"I only want to sit down. Is this where we sit down?"', loot: [['potion', 1]] },
-  { id: 'c_riders', level: 'surface', y: 0, members: ['marshals_man', 'marshals_man'], route: [[KX + 16, -30], [KX + 27, -34]], speed: 0.9, bark: '"He has seen us. Put the book away. Put it away!"', loot: [['potion', 2]], skipIf: 'c_wave3' },
+  { id: 'c_riders', level: 'surface', y: 0, members: ['marshals_man', 'marshals_man'], route: [[KX + 16, -30], [KX + 27, -34]], speed: 0.9, bark: '"He has seen us. Put the book away. Put it away!"', loot: [['potion', 2]], skipIf: 'c_wave3', beaten: 'c_riders_gone' },
 ];
 
 export const CAMP_INTERACTIONS: InteractionDef[] = [
@@ -114,9 +120,9 @@ export const FOES: Record<Night, [string[], string[], string[]]> = {
 /** Heaps of timber and stone. People bring more after every night (see CampLife.refill). */
 export const CAMP_PILES: PileDef[] = ([[-20, -3, 't'], [-16, -9, 's'], [-31, -9, 't'], [-34, -11, 's'], [-10, -4, 't'], [10, -4, 't'], [12, -8, 's'], [15, -9, 't'], [34, -11, 't'], [32, 0, 's'], [-7, 2, 's'], [8, 3, 't'], [-24, 6, 't'], [22, 8, 't'], [-11, 10, 's'], [14, 13, 's'], [-30, -26, 't'], [-12, -25, 's'], [6, -27, 't'], [33, -24, 't']] as const)
   .map(([x, z, m]) => ({ id: `camp:${x}:${z}`, x: KX + x, z, material: m === 't' ? 'timber' : 'stone' }));
-/** What has to stay clear: where Kael makes his stand, where people are, and what can be used. */
+/** What has to stay clear: where Kael makes his stand, where people are, and what can be used. The foot of the Shepherd's Stone is for ladders. */
 export const CAMP_CLEAR: Circle[] = [
   ...GAPS.map((g): Circle => [g.x, STAND_Z, 4.2]), ...GAPS.flatMap((g) => [0, 1, 2, 3].map((n): Circle => { const p = postAt(g.id, n); return [p[0], p[2], 0.8]; })),
-  ...[...CAMPERS.map((c) => c.at), IDONY_AT, LEADER_AT.in, LEADER_AT.out].map((p): Circle => [p[0], p[2], 1.1]), ...CAMP_INTERACTIONS.filter((i) => i.at[1] < 1).map((i): Circle => [i.at[0], i.at[2], 1.1]),
+  ...[...CAMPERS.map((c) => c.at), IDONY_AT, LEADER_AT.in, LEADER_AT.out].map((p): Circle => [p[0], p[2], 1.1]), ...CAMP_INTERACTIONS.filter((i) => i.at[1] < 1 && i.id !== 'c_stone_look').map((i): Circle => [i.at[0], i.at[2], 1.1]),
   [IRON.x, IRON.z, 1.6], [FIRE.x, FIRE.z, 3], [CART.x, CART.z, 2.4], [KX, 47, 6],
 ];

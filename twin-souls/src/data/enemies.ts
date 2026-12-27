@@ -239,7 +239,7 @@ const list: EnemyDef[] = [
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(list.map((e) => [e.id, e]));
 
 /** Patrols that walk the world. `route` points are x, z in metres. Defeated patrols stay defeated (saved by id). */
-export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; loot?: [item: string, quantity: number][];
+export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; /** A flag to set when they have been beaten, besides beat_<id>. */ beaten?: string; loot?: [item: string, quantity: number][];
   /** They do not walk about. They crouch at these spots, and spring when Kael is inside the area, so the area should be well inside the room. */
   ambush?: { hide: [x: number, z: number][]; area: { minX: number; maxX: number; minZ: number; maxZ: number } } }
 export const PATROLS: PatrolDef[] = [

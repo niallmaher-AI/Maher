@@ -256,7 +256,7 @@ const marshalSpared: Film = {
     { at: 13.0, until: 16.8, who: 'The Marshal', text: 'I did the sum so many times. I never once thought to ask who had set it.' },
   ],
   cues: [
-    { at: 0, do: (s) => { s.pose('kneel'); s.other(0, null); s.other(1, null); s.kael(null); s.plantSword([-0.9, 0, 0.9]); s.lamp([2.4, 1.6, 1.4], new Color3(1, 0.62, 0.3), 10, 9); } },
+    { at: 0, do: (s) => { s.pose('kneel'); s.other(0, null); s.other(1, null); s.kael(null); s.sheathe(); s.plantSword([-0.9, 0, 0.9]); s.lamp([2.4, 1.6, 1.4], new Color3(1, 0.62, 0.3), 10, 9); } },
     { at: 2.2, do: (s) => { s.sound('knock'); } },
     { at: 4.2, do: (s) => { s.pose('gaze', false); } },
     { at: 8.4, do: (s) => { s.other(0, 'reach'); s.sound('step'); } },

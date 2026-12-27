@@ -5,7 +5,7 @@
 import { Vector3 } from '@babylonjs/core';
 import { playBossDeath } from '../cinema/bossDeaths';
 import { marshalRule, waveRule } from '../combat/BossRules';
-import { CAMPERS, FOES, IDONY_AT, LEADER_AT, postAt } from '../data/camp';
+import { CAMPERS, FOES, FOLK, IDONY_AT, LEADER_AT, postAt } from '../data/camp';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { Game } from '../game/Game';
@@ -31,7 +31,7 @@ export class CampFinale {
 
   // --- Who is where ----------------------------------------------------------------
 
-  populate(): void { this.settle(); }
+  populate(): void { for (const [look, x, z, yaw, down] of FOLK) { const a = this.add('folk', look, [x, 0, z, yaw]); if (down) a.model.play('kneel'); } this.settle(); }
   /** Puts everybody where the flags say that they are. Whoever is there already is left alone. */
   settle(): void {
     const g = this.game, s = g.state, f = s.data.flags, wanted: { id: string; name: string; look: LookId; talk: string; at: Place; armed: boolean }[] = [];
@@ -158,7 +158,7 @@ export class CampFinale {
         g.save(); await g.dialogue.run('marshal'); await g.clock.wait(0.5); this.rest();
         const hands = ['camp_settled', 'c_riders_gone'].filter((f) => s.has(f)).length + (s.data.flags.camp_dead === 'in' ? 1 : 0);
         await this.story.untilWon(['marshal'], [m], () => marshalRule(hands), place, NORTH); g.rewards(['marshal']);
-        await g.fade(async () => { this.douse(); m.model.clear(); m.model.guard = false; m.place(KX, 0, 50, Math.PI); m.model.play('kneel'); this.arrive(KX, 0, 47.9, 0); g.camera.frame(new Vector3(KX + 1.4, 1.75, 46.5), new Vector3(KX - 0.2, 0.95, 50.2)); });
+        await g.fade(async () => { this.douse(); m.model.clear(); m.model.guard = false; m.model.drawWeapons(false); m.place(KX, 0, 50, Math.PI); m.model.play('kneel'); this.arrive(KX, 0, 47.9, 0); g.camera.frame(new Vector3(KX + 1.4, 1.75, 46.5), new Vector3(KX - 0.2, 0.95, 50.2)); });
         await g.dialogue.run('marshal_yields');
         await playBossDeath(g, `marshal_${s.data.flags.marshal_fate}`, m, men.slice(1, 3));
         await g.fade(async () => { this.dismiss('marshal'); this.dismiss('escort'); this.arrive(KX, 0, 49, Math.PI); this.bringAlly(); g.camera.frame(new Vector3(KX + 1.5, 1.8, 46.2), new Vector3(KX - 0.3, 1.35, 49.4)); }); g.save();

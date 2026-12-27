@@ -1,5 +1,5 @@
 /** Weapons, scabbards, shields and cloaks: the equipment that is attached to a person's joints. */
-import { Color3, CreateSphere, Mesh, PBRMaterial, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
+import { Color3, CreateLathe, CreateSphere, Mesh, PBRMaterial, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
 import { MeshBatch } from '../world/MeshBatch';
 import type { Materials } from '../world/Materials';
 import type { Look } from './Appearance';
@@ -31,6 +31,11 @@ function steel(scene: Scene, materials: Materials) {
   const base = materials.get('metal'), m = base.clone('steel'); m.albedoTexture = base.albedoTexture; m.metallicTexture = base.metallicTexture; m.bumpTexture = null; m.useRoughnessFromMetallicTextureGreen = false; m.roughness = 0.42; m.metallic = 0.6; m.albedoColor = new Color3(1.7, 1.7, 1.8); m.backFaceCulling = false; return m;
 }
 
+/** The flame of a torch in somebody's hand. It is its own light, and takes none from anywhere else. */
+function torchFire(scene: Scene): PBRMaterial {
+  const old = scene.getMaterialByName('torch-fire') as PBRMaterial | null; if (old) return old;
+  const m = new PBRMaterial('torch-fire', scene); m.metallic = 0; m.roughness = 1; m.albedoColor = Color3.Black(); m.emissiveColor = new Color3(1, 0.42, 0.1); m.disableLighting = true; m.backFaceCulling = false; return m;
+}
 /** Warm glass that seems to have a light inside it. */
 function dawnglass(scene: Scene): PBRMaterial {
   const old = scene.getMaterialByName('dawnglass') as PBRMaterial | null; if (old) return old;
@@ -90,7 +95,7 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
   else if (look.weapon === 'greatsword') sword(hand('R'), 1.35, 0.13);
   else if (look.weapon === 'hammer') part(hand('R'), (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.44], 0.028, { tint: 3 }, 0.036); b.box('metal', 0, -0.10, 0.42, 0.065, 0.19, 0.065, { tint: 0.6, rough: 0.003 }); b.box('metal', 0, -0.012, 0.415, 0.05, 0.024, 0.085, { tint: 0.35 }); });
-  if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateSphere('torch-fire', { diameterX: 0.11, diameterY: 0.11, diameterZ: 0.24, segments: 10 }, scene); fire.parent = t; fire.position.z = 0.56; fire.material = dawnglass(scene); fire.isPickable = false; }
+  if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateLathe('torch-fire', { shape: [[0, 0], [0.05, 0.05], [0.055, 0.1], [0.035, 0.18], [0.012, 0.27], [0, 0.32]].map(([r, h]) => new Vector3(r, h, 0)), tessellation: 10, closed: true }, scene); fire.parent = t; fire.position.z = 0.42; fire.rotation.x = Math.PI / 2; fire.material = torchFire(scene); fire.isPickable = false; }
   // Three overlapping plates on each shoulder, and a strap across to hold them.
   if (look.plates) part(at(j.chest, 0, 0, 0), (b) => { for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) b.ball('metal', s * (0.165 + i * 0.022), 0.295 - i * 0.045, -0.005, 0.135 + i * 0.012, 0.075, 0.18 + i * 0.012, { tint: 0.75 - i * 0.12 }); b.ball('gold', s * 0.15, 0.335, 0.03, 0.022, 0.016, 0.022, { tint: 0.9 }); } });
   // Worn over the glove, on the finger next to the smallest.

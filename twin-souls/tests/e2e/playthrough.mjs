@@ -5,9 +5,10 @@
  * A fifth climbs the pass in Chapter Two, a sixth plays the fortress, and a seventh the end of the chapter, both ways.
  * An eighth plays Chapter Three from its menu to its end, with the cat and without.
  * A ninth and a tenth play Chapter Four in two halves, and travel back to every earlier place.
+ * Three more play Chapter Five: the camp and its first two nights, and then its end, both ways.
  * Others try the fighting, comfort and backup features, a pretend game controller, and time and weather.
  * Another sneaks past patrols, talks to them, and hears what people say about it.
- * Name a run (saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath or weather) to do only that one.
+ * Name a run (saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes or weather) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -453,13 +454,13 @@ async function pad() {
 /** Gathers materials, builds a two-storey house by aiming the camera, walks through it, and takes some of it down. */
 /** Gives the page a way to build as a player does. Shared by the runs that build. */
 function builderHands() {
-  const pages = [['floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'], ['bridge', 'ramp', 'ladder', 'stairs', 'floor', 'fence']];
+  const pages = [['floor', 'wall', 'stone_wall', 'doorway', 'window', 'stairs', 'roof', 'fence', 'campfire'], ['bridge', 'ramp', 'ladder', 'stairs', 'floor', 'fence'], ['barricade', 'wall', 'stone_wall', 'doorway', 'window', 'fence', 'campfire', 'ladder']];
   /** Stands somewhere, looks at the place where a piece should go, and presses the keys. Returns 'ok' or what went wrong. */
   window.put = async (kind, x, z, level, turn, from, base = 0) => {
     const b = game.build, p = game.player, c = game.camera, name = `${kind} ${x},${z},${level * 2.5 + base}`;
     if (from) p.place(from[0], from[1], from[2]);
-    if (!b.active) await D.press('KeyB'); if (!pages[b.page].includes(kind)) await D.press('KeyG'); await D.press(`Digit${pages[b.page].indexOf(kind) + 1}`);
-    const def = { floor: [0.06, 0], stairs: [1.1, 1], fence: [0.55, 0], campfire: [0.2, 0], bridge: [0.06, 0], ramp: [0.5, 0], ladder: [1.25, -0.2] }[kind] ?? [1.25, 0], dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][turn], mx = x + dir[0] * def[1], mz = z + dir[1] * def[1], my = base + level * 2.5 + def[0];
+    if (!b.active) await D.press('KeyB'); for (let i = 0; i < pages.length && !pages[b.page].includes(kind); i++) await D.press('KeyG'); await D.press(`Digit${pages[b.page].indexOf(kind) + 1}`);
+    const def = { floor: [0.06, 0], stairs: [1.1, 1], fence: [0.55, 0], barricade: [0.55, 0], campfire: [0.2, 0], bridge: [0.06, 0], ramp: [0.5, 0], ladder: [1.25, -0.2] }[kind] ?? [1.25, 0], dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][turn], mx = x + dir[0] * def[1], mz = z + dir[1] * def[1], my = base + level * 2.5 + def[0];
     for (let i = 0; i < 40; i++) { const e = c.camera.position; c.yaw = Math.atan2(mx - e.x, mz - e.z); c.pitch = Math.max(-0.55, Math.min(1.15, -Math.atan2(my - e.y, Math.hypot(mx - e.x, mz - e.z)))); await D.advance(1 / 30); if (b.target && b.turn !== turn) await D.press('KeyT'); }
     const t = b.target; if (!b.active) return `${name}: building closed, mode ${game.state.mode}, at ${D.pos()}`; if (!t || t.x !== x || t.z !== z || Math.abs(t.base + t.level * 2.5 - base - level * 2.5) > 0.01) return `${name}: aimed at ${JSON.stringify(t)}, ${b.problem}`; if (b.problem) return `${name}: ${b.problem}`;
     const n = b.plan.pieces.length; await D.press('KeyE'); return b.plan.pieces.length === n + 1 ? 'ok' : `${name}: not placed`;
@@ -839,8 +840,8 @@ async function fortress() {
 /** Lets scenes play themselves, and fights the bosses. */
 function sceneHands() {
   /** Lets scenes, films and fights run until something is true. Talks and fights on the way. */
-  window.pump = async (done, answers = [], steps = 900) => { let falls = 0; for (let i = 0; i < steps; i++) { if (done()) return { ok: true, falls }; if (game.state.mode === 'combat' && game.stage.current && !pump.hold) await D.fight(P.boss); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } if (!done() && document.querySelector('.dialogue.on button')) { if (pump.step) { await D.real(130); const all = [...document.querySelectorAll('.dialogue.on .choices button')]; (all.find((b) => answers.some((a) => b.innerText.includes(a))) ?? all.at(-1))?.click(); await D.real(0); } else await D.talk(answers); } await D.advance(0.1); } return { ok: false, falls, mode: game.state.mode, said: D.text().slice(0, 80) }; };
-  P.boss = (c, ids) => { const has = (x) => ids.includes(x), h = c.player.stats.health / c.player.stats.maxHealth, heavy = c.enemies.some((_, n) => c.canBreak(n)); return h < 0.45 && has('potion') ? 'potion' : h < 0.45 && has('solara_heal') ? 'solara_heal' : heavy && c.lastAction !== 'umbra_strike' && has('umbra_strike') ? 'umbra_strike' : heavy ? (has('solara_shield') ? 'solara_shield' : 'defend') : c.lastAction === 'attack' && c.enemies.length === 1 ? 'defend' : 'attack'; };
+  window.pump = async (done, answers = [], steps = 900) => { let falls = 0; for (let i = 0; i < steps; i++) { if (done()) return { ok: true, falls }; if (game.state.mode === 'combat' && game.stage.current && !pump.hold) await D.fight(P.boss); const again = document.querySelector('.menu.on.defeat button'); if (again) { falls++; again.click(); await D.real(0); } const paper = !done() && document.querySelector('.paper-wrap.on button'); if (paper && pump.step) { await D.real(130); paper.click(); await D.real(0); } if (!done() && document.querySelector('.dialogue.on button')) { if (pump.step) { await D.real(130); const all = [...document.querySelectorAll('.dialogue.on .choices button')]; (all.find((b) => answers.some((a) => b.innerText.includes(a))) ?? all.at(-1))?.click(); await D.real(0); } else await D.talk(answers); } await D.advance(0.1); } return { ok: false, falls, mode: game.state.mode, said: D.text().slice(0, 80) }; };
+  P.boss = (c, ids) => { const has = (x) => ids.includes(x), h = c.player.stats.health / c.player.stats.maxHealth, heavy = c.enemies.some((_, n) => c.canBreak(n)); if (has('beat') && c.rule.meter.value >= 50 && !heavy) return 'beat'; return h < 0.45 && has('potion') ? 'potion' : h < 0.45 && has('solara_heal') ? 'solara_heal' : heavy && c.lastAction !== 'umbra_strike' && has('umbra_strike') ? 'umbra_strike' : heavy ? (has('solara_shield') ? 'solara_shield' : 'defend') : c.lastAction === 'attack' && c.enemies.length === 1 ? 'defend' : 'attack'; };
 }
 
 async function finale() {
@@ -1082,7 +1083,105 @@ async function beneath() {
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
-const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, weather };
+/** Chapter Five as far as the second night: carrying Kael over, the camp, the finds, building at the gaps, a night, Wren, and the households. */
+async function camp() {
+  const run = 'camp', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot } = g; await ev(builderHands); await ev(sceneHands);
+  const own = await ev(async () => { game.startChapter(4, false); Object.assign(game.state.data.flags, { chapter_four_complete: true, u_opened: true, m_choice: 'accept', cat_fate: 'saved', cat_with: true, cat_name: 'Biscuit', ch3_bell: 'rung', corin_saved: true, with_idony: true }); game.state.data.gold = 83; game.save(); game.toMenu(); const r = [await click('Start at Chapter Five'), await click('Bring my own Kael'), await click('Normal')]; await D.advance(1); const f = game.state.data.flags, out = { r, gold: game.state.data.gold, chapter: game.chapter, cat: f.cat_name, corin: f.corin_saved, x: game.player.x, old: !!game.saves.load(4)?.flags.chapter_four_complete }; game.toMenu(); return out; });
+  check(run, 'carry', 'Kael comes to the camp with what he owns, his cat and his choices, and his old save stays', all(own.r) && own.gold === 83 && own.chapter === 5 && own.cat === 'Biscuit' && own.corin && own.x > 3900 && own.old, JSON.stringify(own));
+  const start = await ev(async () => { const r = [await click('Start at Chapter Five'), await click('Start with a ready-made Kael')]; if (document.querySelector('.menu.on').innerText.includes('Are you sure')) r.push(await click('Start again')); r.push(await click('Normal')); D.timing = 'perfect'; return { r, level: game.stats.level, step: game.quests.step.id }; });
+  check(run, 'start', 'Chapter Five starts from the menu with a ready-made Kael', all(start.r) && start.level >= 10 && start.step === 'c_in', JSON.stringify(start));
+  // The ready-made Kael does not know what became of Corin, so Wren will ask him.
+  await ev(async () => { pump.step = true; await pump(() => game.state.mode === 'dialogue' && !!document.querySelector('.dialogue.on button'), [], 60); await D.advance(1.2); }); await shot('opening');
+  await ev(async () => { await pump(() => D.text().includes('Maren'), [], 100); await D.advance(1); }); await shot('maren');
+  const opened = await ev(async () => { const r = await pump(() => game.state.mode === 'explore' && game.state.has('c_arrived')); pump.step = false; await D.advance(1); return { r, step: game.quests.step.id, people: game.story.people.map((p) => p.id) }; }); await shot('arrived');
+  check(run, 'opening', 'The chapter opens on the north road, and the people of Harrowmere are in the camp', opened.r.ok && opened.step === 'c_maren' && ['maren', 'hesper', 'tam', 'brannoc', 'wren'].every((p) => opened.people.includes(p)) && !opened.people.includes('corin'), JSON.stringify(opened));
+  await ev(async () => { await go(4000, 0, 30, 1); await D.advance(1); }); await shot('camp');
+  const met = await ev(async () => { const r = []; for (const id of ['maren', 'hesper', 'tam', 'brannoc']) r.push(await meet(id, [])); await D.advance(1); return { r, step: game.quests.step.id, ally: !!game.story.ally }; }); await shot('people');
+  check(run, 'people', 'Maren, Hesper, Tam and Brannoc have something to say, and Dame Idony will fight beside Kael', all(met.r) && met.step === 'c_night_1' && met.ally, JSON.stringify(met));
+
+  const houses = await ev(async () => { const r = []; for (const id of ['c_board', 'c_toll_book', 'c_toll_chest', 'c_inn_bar', 'c_inn_chest', 'c_well', 'c_healer_shelf', 'c_barn_chest']) r.push(await act(id)); return r; }); await shot('barn');
+  const field = await ev(async () => { const r = []; for (const id of ['c_cairn', 'c_scarecrow', 'c_grave']) r.push(await act(id)); return r; }); await shot('field');
+  const stone = await ev(async () => { const r = [await act('c_stone_look')]; game.inventory.add('timber', 20); game.player.place(3961, 0, -31.4, Math.PI); for (let i = 0; i < 2; i++) r.push(await put('ladder', 3961, -34, i, 2, [3961, 0, -30.5])); await D.press('KeyB'); const up = await climb(3961, 0, -33, Math.PI, (q) => q.y > 4.9 && q.z < -34.4); r.push(await act('c_stone_chest')); return { r, up }; }); await shot('stone');
+  const worn = await ev(async () => { for (const id of ['wallwarden_harness', 'beacon_pommel', 'thorn_guard', 'landlord_flask']) if (game.inventory.has(id)) game.inventory.equip(id); await go(3990, 0, -24, 1); await D.advance(0.6); return game.state.data.equipment; }); await shot('worn');
+  check(run, 'finds', 'The houses can be entered, the field searched, two ladders reach the Shepherd\'s Stone, and the new gear can be worn', all(houses) && all(field) && all(stone.r) && stone.up && ['wallwarden_harness', 'beacon_pommel', 'thorn_guard', 'landlord_flask'].every((i) => JSON.stringify(worn).includes(i)), JSON.stringify({ houses, field, stone, worn }));
+
+  const built = await ev(async () => { const r = []; game.inventory.add('timber', 60); game.inventory.add('stone', 60); for (const x of [3997, 3999, 4001, 4003]) r.push(await put('barricade', x, -16, 0, 0, [x, 0, -13])); for (const x of [3997, 3999, 4001, 4003]) r.push(await put('stone_wall', x, -14, 0, 0, [x, 0, -11.4])); await D.press('KeyB'); await D.advance(0.5); return r; }); await shot('road-gap');
+  const west = await ev(async () => { const r = []; for (const x of [3971, 3973, 3975, 3977]) r.push(await put('wall', x, -16, 0, 0, [x, 0, -13])); for (const x of [4023, 4025, 4027, 4029]) r.push(await put('fence', x, -16, 0, 0, [x, 0, -13])); await D.press('KeyB'); return r; }); await shot('orchard-gap');
+  const sign = await ev(async () => { await go(4000, 0, -9.4, 1.4); await D.press('KeyE'); await D.advance(0.3); const text = D.text(); await D.talk(['Ask Brannoc', 'Leave it']); await D.advance(0.5); return { text, post: game.state.data.flags.post_brannoc, at: game.story.people.find((p) => p.id === 'brannoc').actor.z }; }); await shot('sign');
+  check(run, 'build', 'Walls and barricades can be built across the gaps, the sign counts them, and Brannoc comes to stand there', all(built) && all(west) && /It holds 20\. Tam counts 8\. That will do/.test(sign.text) && sign.post === 'road' && Math.abs(sign.at + 12.4) < 0.1, JSON.stringify({ built, west, sign }));
+
+  const dusk = await ev(async () => { const i = game.campLife.offers()[0]; await go(i.x, 0, i.z, 1.4); game.player.place(game.player.x, 0, game.player.z, Math.atan2(i.x - game.player.x, i.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); await D.advance(0.3); const text = D.text(); pump.step = true; pump.hold = true; await pump(() => D.text().includes('coughs'), ['The road gap'], 200); await D.advance(4); return text; }); await shot('dusk');
+  const wave = await ev(async () => { await pump(() => game.state.mode === 'combat' && !!document.querySelector('.combat.on .actions button')); await D.advance(1.2); return { foes: game.stage.current.enemies.map((e) => e.def?.name ?? e.id ?? '?'), tired: game.stage.current.enemies.map((e) => e.health / e.maxHealth), ally: !!game.stage.current.ally }; }); await shot('wave');
+  const morning = await ev(async () => { pump.hold = false; const r = await pump(() => !!document.querySelector('.paper-wrap.on') && D.text().includes('gap')); return { r, text: D.text() }; }); await shot('report');
+  const after = await ev(async () => { const r = await pump(() => game.state.mode === 'explore' && game.state.has('c_wave1')); pump.step = false; await D.advance(1); return { r, step: game.quests.step.id, pieces: game.build.plan.pieces.length, hurt: game.state.num('camp_hurt'), hour: game.state.data.sky.hour }; }); await shot('morning');
+  check(run, 'night', 'The iron begins the first night. The dead come over the barricades tired, and in the morning there is a report', dusk.includes('Where will you make your stand') && wave.foes.length === 1 && wave.tired[0] < 0.8 && wave.ally && morning.r.ok && after.r.ok && after.step === 'c_wren' && after.hurt === 0 && after.pieces === 17, JSON.stringify({ wave, morning, after }));
+
+  const wren = await ev(async () => { const w = await meet('wren', ['on his own feet']); await pump(() => game.state.mode === 'explore'); return { w, saved: game.state.has('corin_saved'), corin: game.story.people.some((p) => p.id === 'corin') }; }); await shot('wren');
+  const corin = await ev(async () => { const w = await meet('corin', ['Beside me']); await D.advance(1); return { w, ally: game.story.ally?.id ?? !!game.story.ally, with: [game.state.has('with_corin'), game.state.has('with_idony')], idony: game.story.people.some((p) => p.id === 'idony') }; }); await shot('corin');
+  check(run, 'wren', 'Wren asks what became of her father, he comes round the barn, and he can fight beside Kael instead of Idony', wren.w === 'ok' && wren.saved && wren.corin && corin.w === 'ok' && corin.with[0] && !corin.with[1] && corin.idony, JSON.stringify({ wren, corin }));
+
+  const hints = await ev(async () => { await go(4000, 0, 31, 1.2); const said = [], think = game.hud.think.bind(game.hud); game.hud.think = (t, ...a) => { said.push(t); return think(t, ...a); }; for (let i = 0; i < 3; i++) { await D.press('KeyF'); await D.advance(2.7); } game.hud.think = think; return said; });
+  const settled = await ev(async () => {
+    const use = async (match) => { const o = game.campLife.offers().find((q) => match.test(q.prompt)); if (!o) return `no ${match}: ${game.campLife.offers().map((q) => q.prompt).join('/')}`; const w = await go(o.x, o.y, o.z, o.radius * 0.6); if (w !== 'arrived') return `${match}: ${w}`; game.player.place(game.player.x, 0, game.player.z, Math.atan2(o.x - game.player.x, o.z - game.player.z)); await D.advance(0.1); const p = document.querySelector('.prompt.on')?.innerText ?? ''; if (!match.test(p)) return `${match}: prompt was ${p}`; await D.press('KeyE'); await D.advance(0.2); return 'ok'; };
+    const r = [], where = { Oakes: 'healer', Pardoe: 'well', Lisle: 'inn wall', Gannet: 'wood-stack', Tunny: 'the fire' };
+    for (let n = 0; n < 5; n++) { r.push(await use(/^.*Take .*bundle/)); const name = Object.keys(where).find((k) => game.campLife.offers().some((o) => o.prompt.includes('Put') && o.prompt.includes(k))); r.push(name ? await use(new RegExp(`Give .*${name}.* pitch .*${where[name]}`)) : 'nothing in hand'); }
+    await pump(() => game.state.mode === 'explore' && game.state.has('camp_settled'), [], 200); await D.advance(0.6); return { r, done: game.state.has('camp_settled'), step: game.quests.step.id };
+  }); await ev(async () => { await go(4000, 0, 36, 1.2); game.camera.yaw = Math.PI; await D.advance(1); }); await shot('settled');
+  check(run, 'households', 'Three hints help, and the five households can be carried to their pitches until everybody sleeps', hints.length >= 3 && all(settled.r) && settled.done && settled.step === 'c_night_2', JSON.stringify({ hints, settled }));
+
+  // The second night, with the mill gap left open on purpose: Kael has to go there as well.
+  const second = await ev(async () => { const s = game.state; for (const p of [...game.build.plan.pieces]) if (p.x < 3980 && p.z > -20) game.build.breakDown([p]); game.save(); s.set('c_stand', 'road'); pump.step = true; game.story.run('wave'); const r = await pump(() => game.state.mode === 'explore' && s.has('c_wave2'), [], 3000); pump.step = false; await D.advance(1); return { r, hurt: s.num('camp_hurt'), step: game.quests.step.id }; }); await shot('second-morning');
+  check(run, 'broken', 'A gap that does not hold is broken on the second night, and Kael has to fight there too', second.r.ok && second.hurt >= 1 && second.step === 'c_army', JSON.stringify(second));
+  const riders = await ev(async () => { const q = game.story.patrols.find((p) => p.def.id === 'c_riders'); for (let i = 0; i < 8 && !game.state.has('c_riders_gone') && !game.state.has('beat_c_riders'); i++) { await D.walk(q.actors[0].x, 0, q.actors[0].z, 1.4); await pump(() => game.state.mode === 'explore', [], 300); } return { gone: game.state.has('c_riders_gone'), beat: game.state.has('beat_c_riders') }; });
+  check(run, 'riders', 'The men who count tents can be stopped', riders.gone, JSON.stringify(riders));
+  const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
+  await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
+  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue Chapter Five'); await D.advance(0.6); return { title, r, chapter: game.chapter, step: game.quests.step.id, pieces: game.build.plan.pieces.length, settled: game.state.has('camp_settled'), corin: !!game.story.ally }; });
+  check(run, 'save', 'The camp has its own map and save, with everything that was built', map.open && /Chapter Five/.test(again.title) && again.r === 'ok' && again.chapter === 5 && again.step === 'c_army' && again.pieces > 5 && again.settled && again.corin, JSON.stringify({ map, again }));
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+/** The end of Chapter Five: the dead let in and the Marshal spared, or the dead kept out and the Marshal slain. */
+const dawn = () => lastNight('dawn', true), ashes = () => lastNight('ashes', false);
+async function lastNight(run, kind) {
+  const profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot } = g; await ev(sceneHands);
+  await ev(async () => { game.startChapter(4, false); game.save(); game.startChapter(5, false); const d = structuredClone(game.state.data); for (const f of ['c_arrived', 'c_maren_met', 'c_hesper_met', 'c_tam_met', 'c_brannoc_met', 'c_wave1', 'c_wren_told', 'camp_settled', 'c_wave2', 'corin_saved', 'boy_home', 'with_corin', 'c_corin_met', 'taught_ring', 'taught_open', 'chapter_four_complete']) d.flags[f] = true; Object.assign(d.flags, { m_choice: 'refuse', cat_fate: 'saved', cat_with: true, cat_name: 'Biscuit', ch3_bell: 'silent', post_brannoc: 'west', with_idony: false, u_opened: true }); game.begin(d); D.timing = 'perfect'; for (const id of ['wallwarden_harness', 'beacon_pommel', 'thorn_guard']) { game.inventory.add(id); game.inventory.equip(id); } game.inventory.add('potion', 5); game.player.place(4000, 0, 0, Math.PI); game.world.sync(true); await D.advance(1); window.atArmy = structuredClone(game.state.data);
+    window.films = []; let request = null, said = null; const play = game.cinema.update.bind(game.cinema); game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (now.request !== request) { request = now.request; films.push({ time: 0, seconds: request.film.seconds, captions: 0, all: request.film.captions.length }); } const f = films.at(-1); f.time = now.time; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== said) f.captions++; said = c; }; });
+  const play = async (name, dead, fate) => {
+    await ev(async () => { pump.step = true; pump.hold = true; await D.walk(4000, 0, -11, 1); await pump(() => game.state.mode === 'dialogue' && !!document.querySelector('.dialogue.on button')); await D.advance(3); }); await shot(`${name}-army`);
+    const choice = await ev(async (dead) => { const r = await pump(() => game.state.mode === 'explore' && game.state.has('camp_dead'), dead); await D.advance(1); return { r, dead: game.state.data.flags.camp_dead, step: game.quests.step.id, leader: game.story.people.find((p) => p.id === 'leader')?.name, ranks: game.story.people.filter((p) => p.id.startsWith('rank')).length }; }, dead); await shot(`${name}-choice`);
+    const night = await ev(async () => { game.state.set('c_stand', 'road'); game.story.run('wave'); await pump(() => game.state.mode === 'combat' && !!document.querySelector('.combat.on .actions button')); await D.advance(1.2); return { foes: game.stage.current.enemies.map((e) => e.def?.name ?? e.id ?? '?') }; }); await shot(`${name}-night`);
+    const morning = await ev(async () => { pump.hold = false; const r = await pump(() => game.state.mode === 'explore' && game.state.has('c_wave3'), [], 4000); await D.advance(1); return { r, step: game.quests.step.id }; }); await shot(`${name}-morning`);
+    const torches = await ev(async () => { pump.hold = true; const w = await go(4000, 0, 38, 1.2); await pump(() => game.state.mode === 'dialogue' && !!document.querySelector('.dialogue.on button')); await D.advance(1); return w; }); await shot(`${name}-marshal`);
+    const flames = await ev(async () => { await pump(() => D.text().includes('tent') || game.state.mode === 'combat'); await D.advance(2.8); return D.text().slice(0, 90); }); await shot(`${name}-fire`);
+    const fight = await ev(async () => { await pump(() => game.state.mode === 'combat' && !!document.querySelector('.combat.on .actions button')); await D.advance(1.3); const c = game.stage.current; return { who: c.enemies[0].def?.name, status: c.rule.status(c), ally: !!c.ally, acts: c.actions().map((a) => a.id) }; }); await shot(`${name}-boss`);
+    const yields = await ev(async () => { pump.hold = false; const r = await pump(() => game.state.mode === 'dialogue' && /yield/i.test(D.text()), [], 3000); await D.advance(1); return r; }); await shot(`${name}-yield`);
+    const film = await ev(async (fate) => { films.length = 0; return pump(() => game.cinema.playing && films.length && films.at(-1).time > 8, fate); }, fate); await shot(`${name}-film`);
+    const orders = await ev(async (fate) => { const r = await pump(() => !!document.querySelector('.paper-wrap.on'), fate); await D.advance(0.5); return { r, text: D.text().slice(0, 200), films: structuredClone(films) }; }, fate); await shot(`${name}-orders`);
+    const end = await ev(async () => { const r = await pump(() => !!document.querySelector('.menu.on.ending')); pump.step = false; return { r, text: document.querySelector('.menu.on.ending')?.innerText.replace(/\n+/g, ' | ') ?? '' }; }); await shot(`${name}-end`);
+    const after = await ev(async () => { await click('Keep exploring'); await D.advance(1); const f = game.state.data.flags; return { mode: game.state.mode, complete: !!f.chapter_five_complete, fate: f.marshal_fate, coyle: game.story.people.some((p) => p.id === 'coyle'), step: game.quests.step.id, orders: game.inventory.has('marshal_orders'), lens: game.camera.camera.fov }; }); await shot(`${name}-after`);
+    return { choice, night, morning, torches, flames, fight, yields, film, orders, end, after };
+  };
+  const good = (r, dead, fate) => r.choice.r.ok && r.choice.dead === dead && r.choice.step === 'c_night_3' && r.choice.leader && r.choice.ranks > 0 && r.morning.r.ok && r.morning.step === 'c_dawn' && r.fight.acts.length > 0 && r.fight.ally && r.yields.ok && r.film.ok && r.orders.r.ok && r.orders.films.length === 1 && r.orders.films[0].captions === r.orders.films[0].all && r.end.text.includes('End of Chapter Five') && r.after.mode === 'explore' && r.after.complete && r.after.fate === fate && r.after.orders && r.after.coyle === (fate === 'spared') && r.after.lens === 0.95;
+  if (kind) {
+    const spared = await play('in', ['Open the gaps'], ['Get up']);
+    check(run, 'in', 'The dead are let in, the last night is held, the Marshal is beaten and spared, and his orders are read', good(spared, 'in', 'spared'), JSON.stringify(spared));
+
+    const talks = await ev(async () => { const out = {}; for (const id of ['maren', 'hesper', 'tam', 'brannoc', 'wren', 'baker', 'boy', 'leader', 'coyle', 'idony']) { const n = D.log.length; out[id] = `${await meet(id, [])} ${D.log.length - n}`; await pump(() => game.state.mode === 'explore', [], 60); } return out; });
+    check(run, 'talks', 'Everybody has something to say afterwards', Object.values(talks).every((t) => t.startsWith('ok') && !t.endsWith(' 0')), JSON.stringify(talks));
+    const travel = await ev(async () => { const w = await act('c_road_north'); await pump(() => !!document.querySelector('.menu.on.travel'), [], 60); const menu = document.querySelector('.menu.on.travel')?.innerText.replace(/\n+/g, ' | '), r = await click('Ostrey'); await pump(() => game.state.mode === 'explore', [], 60); await D.advance(1); const there = game.chapter; const w2 = await act('travel_on'); await pump(() => !!document.querySelector('.menu.on.travel'), [], 60); const b = await click('Back to'); await pump(() => game.state.mode === 'explore', [], 60); await D.advance(1); return { w, menu, r, there, w2, b, back: game.chapter, complete: game.state.has('chapter_five_complete') }; });
+    check(run, 'travel', 'The north road leads to earlier places and back', travel.w === 'ok' && travel.r === 'ok' && travel.there === 3 && travel.w2 === 'ok' && travel.b === 'ok' && travel.back === 5 && travel.complete, JSON.stringify(travel));
+  } else {
+    await ev(async () => { const d = structuredClone(atArmy); Object.assign(d.flags, { m_choice: 'accept', with_corin: false, corin_saved: false, corin_lost: true, with_idony: true, u_opened: true, camp_settled: true }); game.begin(d); game.world.sync(true); await D.advance(1); });
+    const slain = await play('out', ['Not inside'], ['There were children']);
+    check(run, 'out', 'The dead are kept outside, and the Marshal is slain, with his own closing scene', good(slain, 'out', 'slain'), JSON.stringify(slain));
+  }
+  check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
+  await g.context.close(); rmSync(profile, { recursive: true, force: true });
+}
+
+const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, weather };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 await server?.close?.(); server?.httpServer?.close();

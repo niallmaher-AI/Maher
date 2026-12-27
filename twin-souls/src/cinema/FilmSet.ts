@@ -30,6 +30,8 @@ export class FilmSet {
   // --- People ----------------------------------------------------------------
 
   pose(action: ActionName | null, drawn = true): void { const m = this.boss.model; m.clear(); m.guard = false; m.drawWeapons(drawn && !this.sword); if (action) m.play(action); }
+  /** Kael puts the swords away: he has made up his mind. */
+  sheathe(): void { this.game.kael.drawWeapons(false); }
   kael(action: ActionName | null, guard = false): void { const k = this.game.kael; k.clear(); k.guard = guard; if (action) k.play(action); }
   /** The same for one of those who stood beside the boss. */
   other(i: number, action: ActionName | null, drawn = false): void { const m = this.others[i]?.model; if (!m) return; m.clear(); m.guard = false; m.drawWeapons(drawn); if (action) m.play(action); }
