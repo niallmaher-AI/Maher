@@ -173,6 +173,10 @@ This part contains spoilers.
 
 ## Chapter Three: What the City Left Behind
 
+![Bell Square in the empty city](docs/images/ostrey.jpg)
+
+![The cat, beside Kael](docs/images/cat.jpg)
+
 Finish Chapter Two and choose **Follow the King's road into Chapter Three**, or walk to the south end of the pass later. To begin there directly with a ready-made Kael at level 8, choose **Start at Chapter Three** on the main menu. It has its own save.
 
 This part contains spoilers.

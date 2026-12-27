@@ -628,18 +628,22 @@ async function weather() {
       const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, [gone, front, back] = px, W = 1280, H = 720, tall = (foot[1] - head[1]) * H; let n = 0, sum = 0, turned = 0, ground = 0, m = 0;
       for (let i = 0; i < gone.length; i += 4) { const x = (i / 4) % W, y = Math.floor(i / 4 / W); if (i > gone.length * 0.62) { ground += lum(gone, i); m++; } if (Math.abs(x - foot[0] * W) > tall * 0.5 || y < head[1] * H - tall * 0.1 || y > foot[1] * H + 4) continue; const d = Math.abs(gone[i] - front[i]) + Math.abs(gone[i + 1] - front[i + 1]) + Math.abs(gone[i + 2] - front[i + 2]); if (d > 24) { n++; sum += Math.abs(lum(gone, i) - lum(front, i)); } if (Math.abs(back[i] - front[i]) + Math.abs(back[i + 1] - front[i + 1]) + Math.abs(back[i + 2] - front[i + 2]) > 36) turned++;}
       return { tall: Math.round(tall), pixels: n, contrast: Math.round(sum / Math.max(1, n)), turned, ground: Math.round(ground / m) }; }; });
-  const seen = {};
-  for (const [id, kael, at] of [['kings_patrol', [24, 12], [40, 12]], ['field_forsaken', [-28, 14], [-43.5, 18]], ['lone_soldier', [14, 48], [21, 62.4]]]) for (const sky of ['clear', 'rain', 'mist']) {
+  const night = async (places) => { const seen = {}; for (const [id, kael, at] of places) for (const sky of ['clear', 'rain', 'mist']) {
     const where = await ev((a) => scene16(...a), [id, kael, at, sky]), pictures = [];
     for (const mode of ['gone', 'front', 'away']) { await ev((m) => pose(m), mode); pictures.push((await page.screenshot({ type: 'png' })).toString('base64')); if (mode === 'front') await shot(`${id}-${sky}`); }
     seen[`${id} ${sky}`] = await ev(([l, b]) => look(l, b), [pictures, where]);
-  }
+  } return seen; };
+  const seen = await night([['kings_patrol', [24, 12], [40, 12]], ['field_forsaken', [-28, 14], [-43.5, 18]], ['lone_soldier', [14, 48], [21, 62.4]]]);
   check(run, 'night', 'At the darkest hour a patrol 16 metres away can be seen, and so can which way it faces', Object.values(seen).every((s) => s.pixels > 500 && s.contrast >= 18 && s.turned > 400), JSON.stringify(seen));
   check(run, 'paths', 'The ground ahead stays readable on the darkest night', Object.values(seen).every((s) => s.ground >= 22), Object.entries(seen).map(([k, s]) => `${k} ${s.ground}`).join(', '));
 
   // Drawing cost of the weather itself.
   const cost = await ev(async () => { const w = game.world.atmosphere, count = (sky) => { Object.assign(w.weather.sky, { weather: sky, left: 999 }); w.weather.settle(); game.world.update(0.01, game.player.x, 0, game.player.z); D.render(); return game.scene.getActiveMeshes().length; }; return { clear: count('clear'), rain: count('rain') }; });
   check(run, 'cost', 'Rain adds one drawn object', cost.rain - cost.clear <= 1, JSON.stringify(cost));
+  // The same look at the King's city, whose streets are narrower and have hardly a lamp left burning.
+  await ev(async () => { game.startChapter(3, false); await D.advance(1); });
+  const city = await night([['c_gate', [2000, -78], [2000, -62]], ['c_lantern', [1987, -48], [1971, -48]], ['c_square', [1993, 10], [2007, 18]]]);
+  check(run, 'city', 'The same is true in the streets of Ostrey, and the ground there stays readable', Object.values(city).every((s) => s.pixels > 500 && s.contrast >= 18 && s.turned > 400 && s.ground >= 22), JSON.stringify(city));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
 }
 
