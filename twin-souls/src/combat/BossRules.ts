@@ -7,11 +7,11 @@ import type { EncounterRule } from './EncounterRules';
 
 export const BOSS = {
   /** How much of a blow reaches the ensign while either of his shieldbearers stands. */
-  rankCover: 0.4,
+  rankCover: 0.45,
   /** When his health falls to this share, he calls the fallen back, once, with this share of theirs. */
-  recallAt: 0.5, recallWith: 0.25,
+  recallAt: 0.5, recallWith: 0.2,
   /** What is left of an attack that General Thrale has just seen, and the share of health at which he stops being polite. */
-  seenBefore: 0.35, inEarnest: 0.5, earnestPower: 1.3,
+  seenBefore: 0.35, inEarnest: 0.5, earnestPower: 1.2,
   /** A fallen warden is rung up again after this many rounds, with this share of its health, and no more than this many times in all. */
   tollAfter: 2, tollWith: 0.5, tolls: 2,
   /** What is left of the power of a sword that the Herald has just called by name, and how much the other one gains. */
@@ -28,6 +28,7 @@ export function firstRankRule(ensign = 1): EncounterRule {
   let recalled = false;
   const others = (c: CombatManager) => c.enemies.map((_, i) => i).filter((i) => i !== ensign), covered = (c: CombatManager) => others(c).some((i) => c.alive(i));
   return {
+    fury: false, // They get up again instead.
     status: (c) => covered(c) ? 'While a shield stands beside him, the ensign can hardly be touched. Break the shields first.' : recalled ? 'He has nobody left to call. Finish it.' : 'The rank is broken. Strike the ensign now, and be ready: he still has the standard.',
     modifyDamage: (c, target, damage) => (target === ensign && covered(c) ? damage * BOSS.rankCover : damage),
     endOfRound: (c) => {
@@ -67,6 +68,7 @@ export function captainRule(captain = 1): EncounterRule {
 export function wardensRule(): EncounterRule {
   const down = [0, 0]; let tolls = 0;
   return {
+    fury: false, // It rings the other one up instead.
     status: (c) => {
       const i = c.enemies.findIndex((e) => e.health <= 0); if (i < 0) return 'They are one thing in two halves. Wear them down together, so that they fall close to one another.';
       return tolls >= BOSS.tolls ? 'The rope has frayed through. It cannot be rung up again.' : down[i] + 1 >= BOSS.tollAfter ? 'It is reaching for the rope. Finish it now, or the other will rise.' : 'One is down. The other will ring it up again if you give it time.';

@@ -70,7 +70,7 @@ describe('the nameless dead of the pass', () => {
   };
   const many = (skill: 'good' | 'ordinary', careful: boolean, patrol = 0) => Array.from({ length: 200 }, (_, i) => play((i + 1) * 7919, skill, careful, patrol));
   // These players never use the swords' powers. With them, see `npm run fights`.
-  it('good timing alone usually wins, but at a price', () => { const r = many('good', true); expect(r.filter((x) => x.won).length).toBeGreaterThan(150); expect(r.reduce((n, x) => n + x.lost, 0) / 200).toBeGreaterThan(40); });
+  it('good timing alone is not enough on Normal, but good timing with the swords\' powers is', () => { expect(many('good', true).filter((x) => x.won).length).toBeLessThan(100); const r = measure(MOUNTAIN_PATROLS[0].members, KAELS.readyMade, 'good', 'normal', { times: 300 }); expect(r.won).toBeGreaterThan(0.95); expect(r.cost).toBeGreaterThan(0.4); });
   it('neither timing nor powers is not enough on Normal', () => { expect(many('ordinary', true).filter((x) => x.won).length).toBeLessThan(100); });
   it('the pair on the bastion can be beaten with the ready-made Kael', () => { expect(measure(MOUNTAIN_PATROLS[1].members, KAELS.readyMade, 'good', 'normal', { times: 300 }).won).toBeGreaterThan(0.9); });
 });

@@ -10,6 +10,8 @@ export interface EncounterRule {
   meter?: Meter;
   /** False if heavy attacks must always land, because the fight is about surviving or using them. Otherwise Kael can break them. */
   breakable?: false;
+  /** False if the rest should not fight harder when one falls, because the fight has its own answer to that. */
+  fury?: false;
   /** One line of guidance shown above the actions. */
   status?(c: CombatManager): string;
   actions?(c: CombatManager): ActionView[];

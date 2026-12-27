@@ -7,7 +7,7 @@
  * key. The rules never ask where the answer came from, so a test can answer at once and the game can wait for a person.
  */
 import { ABILITIES } from '../data/abilities';
-import { DIFFICULTY, PLAYER, TIMING, WEAKENED, type Difficulty, type Grade } from '../data/balance';
+import { DIFFICULTY, PLAYER, TIMING, WEAKENED, type Difficulty, type DifficultyDef, type Grade } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import type { Inventory } from '../inventory/Inventory';
@@ -62,7 +62,7 @@ export class CombatManager {
   actions(): ActionView[] {
     const { inventory, energy, souls, stats } = this.player;
     const list: ActionView[] = [
-      { id: 'attack', label: 'Sword Attack', hint: `Strike for about ${stats.attack} damage. Time the key ({jump}) for up to half as much again, and more Spirit Energy.`, cost: 0, group: 'steel', needsTarget: true },
+      { id: 'attack', label: 'Sword Attack', hint: `Strike for about ${stats.attack} damage. Time the key ({jump}) for up to 40% more, and more Spirit Energy.`, cost: 0, group: 'steel', needsTarget: true },
       { id: 'defend', label: 'Defend', hint: 'Take 65% less damage and build Spirit Energy. Time the key ({jump}) as each blow lands to block even more.', cost: 0, group: 'steel', needsTarget: false },
     ];
     for (const a of souls.forCombat()) {
@@ -164,19 +164,28 @@ export class CombatManager {
   canBreak(index: number): boolean { const e = this.enemies[index]; return this.rule.breakable !== false && !!e && e.health > 0 && !!e.intent.heavy && !e.interrupted; }
   /** One line of guidance for an ordinary fight. */
   advice(): string {
-    if (!this.enemies.some((_, i) => this.canBreak(i))) return '';
+    const coming = this.enemies.filter((_, i) => this.canBreak(i));
+    if (!coming.length) return this.furious ? 'One has fallen, and whoever is left fights harder.' : '';
+    if (coming.every((e) => e.braced)) return 'It has learned, and braced itself. A sword\'s power will only weaken this. Defend, or avoid it.';
     return this.player.souls.forCombat().some((a) => a.needsTarget) ? 'A heavy attack is coming. A sword\'s power breaks it, and a perfect strike weakens it.' : 'A heavy attack is coming. A perfectly timed strike will weaken it.';
   }
   /**
    * BREAKING A HEAVY ATTACK. Kael sees it coming, so he can plan: striking with either sword's power costs energy and stops
-   * it, a perfect plain strike costs nothing and halves it, and blocking it instead earns energy.
+   * it, a perfect plain strike costs nothing and halves it, and blocking it instead earns energy. Where enemies learn, each
+   * can be broken only once. After that it is braced: a power halves the blow, and plain steel does nothing to it.
    */
   private interrupt(target: number, kind: 'steel' | 'light' | 'shadow'): void {
     if (!this.kaelActs || !this.canBreak(target) || (kind === 'steel' && this.strikeGrade !== 'perfect')) return;
-    const how = kind === 'steel' ? 'weakened' : 'broken';
-    this.enemies[target].interrupted = how;
+    const enemy = this.enemies[target]; if (enemy.braced && kind === 'steel') return;
+    const how = kind === 'steel' || enemy.braced ? 'weakened' : 'broken';
+    enemy.interrupted = how; if (how === 'broken' && this.rules.learns) enemy.braced = true;
     this.push({ t: 'interrupted', enemy: target, how });
+    if (how === 'broken' && enemy.braced) this.say(`${enemy.def.name} will not be caught like that again.`);
   }
+
+  private get rules(): DifficultyDef { return DIFFICULTY[this.difficulty()]; }
+  /** One of a group has fallen, and the rest are fighting harder for it. */
+  get furious(): boolean { return this.rule.fury !== false && this.rules.fury > 1 && this.enemies.some((e) => e.health <= 0) && this.enemies.some((e) => e.health > 0); }
 
   private allyTurn(): void {
     const target = this.enemies.findIndex((e) => e.health > 0);
@@ -191,7 +200,7 @@ export class CombatManager {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent, { interrupted } = enemy;
       this.say(interrupted === 'broken' ? `${enemy.def.name} staggers. The blow never comes.` : `${enemy.def.name}: ${move.name}.`);
-      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1) * (this.power[index] ?? 1);
+      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1) * (this.power[index] ?? 1) * (this.furious ? this.rules.fury : 1);
       for (let blow = 1; blow <= of && enemy.health > 0 && this.player.stats.health > 0; blow++) {
         // Someone who is about to step into shadow has nothing to block.
         const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of });
@@ -211,12 +220,13 @@ export class CombatManager {
       this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded', grade });
       return;
     }
-    const force = this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage; let damage = Math.max(1, force * PLAYER.armourLetsThrough, force - stats.armour);
+    const force = this.vary(power) * this.rules.enemyDamage; let damage = Math.max(1, force * PLAYER.armourLetsThrough, force - stats.armour);
     let result: 'hit' | 'blocked' | 'shielded' = 'hit';
     if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
     else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }
     else if (grade !== 'ordinary') result = 'blocked'; // The right moment is a block, even without choosing Defend.
-    damage = Math.max(1, Math.round(damage * TIMING.guard[grade]));
+    // Timing alone does little against a heavy blow. With Defend or the shield behind it, it counts in full.
+    damage = Math.max(1, Math.round(damage * (heavy && result === 'blocked' && !this.defending ? this.rules.guardHeavy : this.rules.guard)[grade]));
     stats.damage(damage);
     this.push({ t: 'playerHurt', amount: damage, health: stats.health, result, grade });
 
