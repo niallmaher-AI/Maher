@@ -91,8 +91,8 @@ class PersonModel implements CharacterModel {
     }
     const drop = chase('drop', active?.drop ?? 0), free = chase('lying', lying ? 1 : 0), standingHeight = this.leg.hip * -1 + this.leg.ankle + this.leg.thigh + this.leg.shin;
     j.hips.position.y = this.footing() * (1 - free) + (standingHeight - drop) * free;
-    // Bent low, the cloak lies along the back and hangs from there, instead of streaming out behind.
-    this.cloak?.update(this.time, this.speed, this.sneaking ? chase('drape', -0.3) : chase('drape', s.hipsx + s.chestx), dt);
+    // Bent low or fallen, the cloak lies along the back, instead of streaming out behind or standing up from a body on the ground.
+    this.cloak?.update(this.time, this.speed, chase('drape', this.sneaking ? -0.3 : lying && !this.climbing ? 0 : s.hipsx + s.chestx), dt);
   }
 
   /** The height of the hips that puts the lower foot exactly on the ground, worked out from the angles of the legs. */
