@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: Chapters One to Five, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: Chapters One to Six, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 395 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 447 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -256,6 +256,29 @@ This part contains spoilers.
 
 Pieces count on the line of the wall, and one square before or behind it. Only the best two in each square count, and a square with nothing in it halves all the rest. Barricades also tire whoever climbs them, so that the fight begins with them hurt. Nothing is left to chance: the sign says beforehand what the night will bring. If Kael falls, he can try the fight again. If the game is closed during a night, that night begins again.
 
+## Chapter Six: The Red Wax
+
+![The landing stage on Greywater](docs/images/greywater.jpg)
+
+It opens on the landing stage of an island. Finish Chapter Five and choose to go on, or choose **Start at Chapter Six** on the main menu to begin with a ready-made Kael at level 14. It has its own save.
+
+This part contains spoilers.
+
+1. Go ashore, and speak to the man at the gatehouse, on the north side.
+2. In the wax house, on the west side, measure exactly four from a ladle of five and a ladle of three. The recipe is on the wall.
+3. Put the request through the slot in the gatehouse door, and ring the bell on the long desk.
+4. In the room of orders, on the east side, hang the five letters in the order in which they were sealed. The dates on them are not all true. Look at the seal. A book in the reading room says what happened to it.
+5. Search the table in the room of corrections, in the north-east.
+6. Set the three wheels beside the red door: where Kael was born, which Banner he served in, and what he did. The room of names, on the west side, has the first.
+7. Behind the red door, do not do the same thing twice. The Archivist opens the page about whatever Kael did last, and stops most of it the next time. Below half her health she keeps two pages open. **Tell her something** costs a turn, and shuts every page. How often it can be done depends on what Kael has done before.
+8. Read what is in the box, and decide.
+
+Each puzzle can be begun again from the pause menu, and **Listen** gives three hints beside it.
+
+**Hidden places:** nine. The harness, the lens and the crossguard can be seen on Kael.
+
+**The sword that goes.** One of the two swords leaves Kael at the end, and takes her powers with her. It is the one that he has listened to least, by the choices in Chapters Three to Six. Her fitting stays, on a plain sword.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -280,11 +303,12 @@ Pieces count on the line of the wall, and one square before or behind it. Only t
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone and the five households were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone, the five households, Constance Vellacott the Archivist, Low Ferry, Kael's mother Annis, the two Humphreys and Dora were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
 | **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
 | **Chapter Four** | Complete from the stair to the last scene. The streets are simple shapes. The baker and the woman with the cart in Ostrey borrow the figures of Lowrie and Hesper. The choices that decide the later chapters are recorded, and have no effect yet |
 | **Chapter Five** | Complete from the north road to the last scene. The four thousand are about thirty figures and many tents, and those who do not speak borrow the figures of others. The hills, trees and tents are simple shapes |
+| **Chapter Six** | Complete from the landing stage to the last scene. The porters borrow Lowrie's figure, the copyists the nurse's, the drowned sailors a villager's, and the two shades Wren's. The books cannot be taken down, apart from the ones that offer to be read. The sword that leaves cannot be won back yet: that is Chapter Seven |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. In Chapter Five it decides how each night goes. Fires do not heal, and doorways have no door. Enemies walk past buildings, except at the wall in Chapter Five. Heaps and trees do not grow back, except in the camp |

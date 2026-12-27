@@ -154,6 +154,16 @@ The camp stands four kilometres east. `src/world/CampShape.ts` is the plan, `Cam
 
 **The fire in the last fight** is an add-on rule, like those of the other bosses: `marshalRule` in `BossRules.ts`, with its numbers in `BOSS.fire`.
 
+### Chapter Six: what the Archivist knows
+
+The island and the archive stand five kilometres east, and the archive is fourteen metres down. `src/world/ArchiveShape.ts` is the plan, `Archive.ts` builds it, `src/data/archive.ts` and `archiveTalk.ts` are the story, and `src/story/ArchiveFinale.ts` has the great scenes.
+
+**The puzzles are kept apart from the scenery.** `src/story/ArchivePuzzles.ts` holds the rules of the wax, the letters and the wheels, and knows nothing about 3D. That lets a test try all twenty-four states of the ladles and prove that each of them can still be solved. The hint for the wax is worked out too: `waxSteps` tries every pour from where the ladles are now, one step deeper each time, until it finds four. This is called a breadth-first search, and it always finds the shortest way.
+
+**The Archivist** is an add-on rule: `archivistRule` in `BossRules.ts`, with its numbers in `BOSS.read`. Every action belongs to one of four pages (steel, shadow, light, guard). She keeps the last page open, and an action on an open page does less.
+
+**The sword that goes** is worked out by `whoLeaves` in `src/story/Legacy.ts`, from the leanings in `src/data/legacy.ts`. It is written down once, in the flag `sword_left`. `TwinSouls.ts` asks that flag before it allows a power, so no other part of the game needs to know.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
@@ -245,6 +255,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Three | `src/data/city.ts` and `src/data/cityTalk.ts` |
 | Anything said or found in Chapter Four | `src/data/under.ts` and `src/data/underTalk.ts` |
 | Anything said or found in Chapter Five | `src/data/camp.ts` and `src/data/campTalk.ts` |
+| Anything said or found in Chapter Six | `src/data/archive.ts` and `src/data/archiveTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |

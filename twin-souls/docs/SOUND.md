@@ -37,6 +37,8 @@ These are design choices, not findings.
 | The older city | D Dorian, about 52 beats a minute. A lullaby for bell, harp, flute and voices | Lamps burning, a low hum, a thread of water |
 | The door | The beginning of the same lullaby, over and over, very slowly | A deep hum, a little wind, drips |
 | The camp | G Mixolydian, about 66 beats a minute. A plain song for harp, flute and humming voices | Many small fires, wind over an open field, a few birds |
+| Greywater, the island | E Aeolian, about 52 beats a minute. A rowing song for flute, harp and humming voices | The sea on every side, wind, very few birds |
+| The archive | The same mode and speed, one note at a time, with rests. Harp, flute and voices | Lamps burning, a low hum, one slow drip |
 | Fights | A piece for each chapter, in the same mode as the rest of it | The same sounds, at half their level |
 
 ## What the weather and the night do
