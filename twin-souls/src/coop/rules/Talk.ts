@@ -14,7 +14,7 @@ export const beginTalk = (at: string): TalkState => ({ at, votes: [null, null], 
 export const PATIENCE = 3;
 
 const HOLLIN = 'Hollin, keeper of the beacon', MERRIN = 'Merrin', ROOK = 'Rook';
-/** The first night. INVENTED, and part of the proposal. */
+/** The first night. INVENTED. The two heroes are confirmed; the words are still a proposal. */
 export const TALK: Record<string, TalkNode> = {
   hello: { who: HOLLIN, text: 'Merrin, there you are. And you have caught our thief. That is beacon timber, whoever you are.', to: 'thief' },
   thief: { who: ROOK, text: 'It was lying about. I have been cold for nine days. And there are people walking up the far side of your hill who are not breathing, so perhaps we could do this part later.', to: 'caught' },
