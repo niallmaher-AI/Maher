@@ -69,7 +69,7 @@ export class ArchiveFinale {
   async ring(): Promise<void> {
     const g = this.game; if (g.state.has('gw_met')) return;
     await g.playScene(async () => {
-      g.audio.play('knock'); await g.clock.wait(0.9); let her!: Actor;
+      g.hud.hush(); g.audio.play('knock'); await g.clock.wait(0.9); let her!: Actor;
       await g.fade(async () => { this.arrive(DESK.x - 0.3, Y, DESK.z - 1.7, 0); her = this.add('gw_keeper', 'archivist', KEEPER_AT, 'the Archivist', 'gw_keeper'); g.focusOn(her); });
       await g.dialogue.run('gw_desk'); await g.fade(async () => { this.dismiss('gw_keeper'); this.settle(); });
     });

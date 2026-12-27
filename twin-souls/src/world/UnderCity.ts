@@ -60,7 +60,7 @@ function shells(b: Builder): void {
 
 /** What the walls of a place are made of. */
 function skin(p: Place): Skin { return p.style === 'house' ? { material: 'plaster', tint: [0.6, 0.5, 0.38] } : p.style === 'street' || p.style === 'chapel' ? { material: 'masonry', tint: old(tintOf(p)) } : { material: 'ancient', tint: tintOf(p) * 1.5 }; }
-export interface Skin { material: 'plaster' | 'masonry' | 'ancient'; tint: number | Rgb }
+export interface Skin { material: 'plaster' | 'masonry' | 'ancient' | 'siding'; tint: number | Rgb }
 /** The walls of a plan, with an opening wherever two of its places touch. The archive on Greywater is built with this too. */
 export function shellWalls(b: Builder, plan: Place[], bottom: (p: Place) => number, top: (p: Place) => number, skin: (p: Place) => Skin): void {
   for (const w of walls(plan)) {

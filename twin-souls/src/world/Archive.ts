@@ -132,9 +132,14 @@ function houses(b: Builder): void {
 
 /** A small lighthouse, dark for a hundred years. Its lens is still in its box at the foot of the stair. */
 function oldLight(b: Builder): void {
-  const { x, z } = LIGHT; b.lathe('plaster', x, -0.2, z, [[2.5, 0], [2.3, 0.4], [2.1, 3], [1.7, 9], [2, 9.3], [2, 9.6], [0.01, 9.6]], 1, 1, { tint: 1.15, tile: 3 }); b.blocker(x, 0, z, 3.9, 9, 3.9); b.lathe('metal', x, 11.2, z, [[1.35, 0], [0.7, 0.7], [0.05, 1.1]], 1, 1, { tint: 0.35 });
+  const { x, z } = LIGHT, SIDES = 12;
+  // The tower is three rings of flat stones, each a little narrower than the one below it.
+  for (const [r, from, to] of [[2.3, -0.2, 3.2], [2.05, 3.2, 6.4], [1.8, 6.4, 9.3]]) {
+    for (let i = 0; i < SIDES; i++) { const a = i / SIDES * Math.PI * 2; b.box('plaster', x + Math.sin(a) * (r - 0.2), from, z + Math.cos(a) * (r - 0.2), 2 * r * Math.tan(Math.PI / SIDES) + 0.04, to - from, 0.4, { ry: a, tint: 1.1, tile: 3 }); b.box('masonry', x + Math.sin(a) * (r - 0.1), to - 0.12, z + Math.cos(a) * (r - 0.1), 2 * r * Math.tan(Math.PI / SIDES) + 0.1, 0.24, 0.4, { ry: a, tint: 0.9 }); }
+  }
+  b.cylinder('masonry', x, 9.3, z, 4, 0.16, { tint: 0.8 }); b.blocker(x, 0, z, 3.9, 9, 3.9); b.lathe('metal', x, 11.2, z, [[1.35, 0], [0.7, 0.7], [0.05, 1.1]], 1, 1, { tint: 0.35 });
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.beam('metal', [x + Math.cos(a) * 1.2, 9.4, z + Math.sin(a) * 1.2], [x + Math.cos(a) * 1.2, 11.2, z + Math.sin(a) * 1.2], 0.07, { tint: 0.35 }); }
-  b.box('wood', x - 2.24, 0, z, 0.16, 2, 1, { tint: 0.5 }); chest(b, x - 2.9, 0, z + 1.9, Math.PI / 2 - 0.3); b.finish('old-light', true);
+  b.box('wood', x - 2.32, 0, z, 0.16, 2, 1, { tint: 0.5 }); chest(b, x - 2.9, 0, z + 1.9, Math.PI / 2 - 0.3); b.finish('old-light', true);
 }
 
 // --- Inside the rock ------------------------------------------------------------------
@@ -151,7 +156,7 @@ function shelf(b: Builder, x: number, z: number, w: number, ry: number, high = 3
     }
   }
 }
-const style = (p: Place): Skin => (p.style === 'house' ? { material: 'plaster', tint: [0.62, 0.58, 0.5] } : p.id.startsWith('red') ? { material: 'ancient', tint: [1.05, 0.62, 0.55] } : { material: 'masonry', tint: [0.72, 0.74, 0.76] });
+const style = (p: Place): Skin => (p.style === 'house' ? { material: 'siding', tint: [0.62, 0.5, 0.38] } : p.id.startsWith('red') ? { material: 'ancient', tint: [1.05, 0.62, 0.55] } : { material: 'masonry', tint: [0.72, 0.74, 0.76] });
 
 function shells(b: Builder): void {
   const y = ARCHIVE_Y;

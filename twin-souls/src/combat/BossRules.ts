@@ -201,7 +201,7 @@ export function archivistRule(unwritten = 0): EncounterRule {
   const read = (c: CombatManager) => { const p = PAGE_OF[c.lastAction]; return !!p && open.includes(p); };
   return {
     status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'The top shelf is coming down. ' : '') + (open.length ? `She has ${open.length > 1 ? 'the pages' : 'the page'} about ${open.map((p) => PAGE_NAMES[p]).join(' and ')} open. Do something else.` : c.round === 1 ? 'She knows how you fight. She will turn to the page about whatever you do.' : 'Every page is shut. She does not know what you will do next.'),
-    actions: () => [{ id: 'tell', label: `Tell her what is not written down (${tales - told})`, hint: 'She has to stop to write it. She does not strike this turn, and every page falls shut.', cost: 0, group: 'speak', needsTarget: false, blocked: told >= tales ? 'You cannot think of anything else' : undefined }],
+    actions: () => [{ id: 'tell', label: `Tell her something (${tales - told})`, hint: 'Something that is not written down. She has to stop to write it. She does not strike this turn, and every page falls shut.', cost: 0, group: 'speak', needsTarget: false, blocked: told >= tales ? 'You cannot think of anything else' : undefined }],
     perform: (c, action) => {
       const p = PAGE_OF[action]; c.power[0] = (c.ally ? R.power : 1) * (p && open.includes(p) && (action === 'defend' || p === 'light') ? R.harder : 1);
       if (action !== 'tell') return false;

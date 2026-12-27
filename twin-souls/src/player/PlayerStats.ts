@@ -19,7 +19,8 @@ export class PlayerStats {
   get level(): number { return this.s.level; }
   get xp(): number { return this.s.xp; }
   get xpNeeded(): number { return PLAYER.xpForLevel(this.s.level); }
-  get health(): number { return this.s.health; }
+  /** Never more than he can have, for instance after he takes off a harness that gave him some. */
+  get health(): number { return Math.min(this.s.health, this.maxHealth); }
   get attributes() { return this.s.attributes; }
   get attributePoints(): number { return this.s.attributePoints; }
 
