@@ -39,7 +39,7 @@ export class CombatStage {
   protected striker: Point = { x: 0, z: 0 };
   /** What the blow in progress is made of, and whether it is a heavy one. */
   protected heavy = false;
-  /** The side on which the camera stands: 1 for the right. An enemy on that side has to go further out, or Kael's back hides it. */
+  /** The side on which the camera stands: 1 for the right. An enemy on the other side has to go further out, or Kael's back hides it. */
   protected camera: 1 | -1 = 1;
   /** Where each enemy stands when it is not up to anything. */
   protected places: Point[] = [];
@@ -114,7 +114,7 @@ export class CombatStage {
     if (!tactic || tactic.spoiled) return home;
     const side = (home.x - p.x) * f.z - (home.z - p.z) * f.x < 0 ? -1 : 1, from = (ahead: number, across: number): Point => ({ x: p.x + f.x * ahead + f.z * across, z: p.z + f.z * ahead - f.x * across });
     const partner = tactic.partner === undefined ? null : this.places[tactic.partner];
-    const wish = tactic.kind === 'flank' ? (side === this.camera ? from(1.5, side * 2.9) : from(1.25, side * 2.2)) : tactic.kind === 'withdraw' ? { x: home.x + f.x * 1.1, z: home.z + f.z * 1.1 }
+    const wish = tactic.kind === 'flank' ? (side === this.camera ? from(1.25, side * 2.2) : from(1.4, side * 2.7)) : tactic.kind === 'withdraw' ? { x: home.x + f.x * 1.1, z: home.z + f.z * 1.1 }
       : tactic.kind === 'guard' ? { x: home.x + (partner!.x - home.x) * 0.35 - f.x * 0.55, z: home.z + (partner!.z - home.z) * 0.35 - f.z * 0.55 } : { x: home.x + (partner!.x - home.x) * 0.2 - f.x * 0.45, z: home.z + (partner!.z - home.z) * 0.2 - f.z * 0.45 };
     const clear = !c.push(wish.x, wish.z, p.y, 0.45).hit && Math.abs(c.groundAt(wish.x, wish.z, p.y, 0.6) - p.y) < 0.5 && c.ray(home.x, p.y + 1, home.z, wish.x, p.y + 1, wish.z) === 1;
     return clear ? wish : home;

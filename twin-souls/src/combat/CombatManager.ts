@@ -230,7 +230,7 @@ export class CombatManager {
   /** Once everybody has moved: what the group will do next round. Each has already chosen a move of its own. */
   protected plan(): void {
     if (!(this.rule.tactics ?? !Object.keys(this.rule).length)) return;
-    const orders = planRound(this.enemies.map((e) => ({ def: e.def, health: e.health / e.maxHealth, intent: e.intent, withdrew: !!e.withdrew })), this.targets(), this.round + 1, this.random, this.lastTactic);
+    const orders = planRound(this.enemies.map((e) => ({ def: e.def, health: e.health / e.maxHealth, intent: e.intent, withdrew: !!e.withdrew })), this.targets(), this.round + 1, this.random, this.lastTactic, this.rules.drill);
     this.lastTactic = undefined;
     orders.forEach((o, i) => { const e = this.enemies[i]; e.intent = o.move; e.target = o.target; e.tactic = o.tactic; if (o.tactic) { this.lastTactic = o.tactic.kind; if (o.tactic.kind === 'withdraw') e.withdrew = true; } });
   }
@@ -249,8 +249,8 @@ export class CombatManager {
   /** What a tactic does to a blow, before it lands. */
   protected tacticPower(index: number): number {
     const t = this.enemies[index].tactic; if (!t) return 1;
-    if (t.kind === 'flank') return t.spoiled ? TACTICS.flank.turned : 1;
-    return t.kind === 'together' && t.second ? (t.spoiled || !this.alive(t.partner!) ? TACTICS.together.spoiled : TACTICS.together.second) : 1;
+    if (t.kind === 'flank') return t.spoiled ? TACTICS.flank.turned : this.rules.drill;
+    return t.kind === 'together' && t.second ? (t.spoiled || !this.alive(t.partner!) ? TACTICS.together.spoiled : TACTICS.together.second * this.rules.drill) : 1;
   }
 
   protected *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {

@@ -40,8 +40,8 @@ export interface Order { move: EnemyMove; tactic?: Tactic; target: number }
 const STILL = { power: 0, blows: 0 };
 const knows = (m: Member, kind: TacticId): boolean => m.health > 0 && !!m.def.tactics?.includes(kind);
 
-/** What everybody does next round. `last` is the tactic they used in the round before, which they do not use twice running. */
-export function planRound(group: Member[], targets: Target[], round: number, random: () => number, last?: TacticId): Order[] {
+/** What everybody does next round. `last` is the tactic they used in the round before, which they do not use twice running. The better their `drill`, the more seldom one of them only stands guard. */
+export function planRound(group: Member[], targets: Target[], round: number, random: () => number, last?: TacticId, drill = 1): Order[] {
   const orders = group.map((m): Order => ({ move: m.intent, target: m.health > 0 ? chooseTarget(targets, random) : 0 })), up = group.flatMap((m, i) => (m.health > 0 ? [i] : []));
   if (up.length < 2 || round < TACTICS.from) return orders;
   const light = (i: number) => !group[i].intent.heavy, options: (() => void)[] = [], first = <T>(list: T[]): T => list[Math.floor(random() * list.length) % list.length];
@@ -52,7 +52,7 @@ export function planRound(group: Member[], targets: Target[], round: number, ran
   });
   // Someone is worth covering when it is hurt, or has a heavy blow ready.
   const worth = (i: number) => up.filter((k) => k !== i && (group[k].health < 0.6 || !light(k)));
-  if (random() < TACTICS.guard.seldom) add('guard', up.filter((i) => knows(group[i], 'guard') && light(i) && worth(i).length), (i) => {
+  if (random() < TACTICS.guard.seldom / drill ** 2) add('guard', up.filter((i) => knows(group[i], 'guard') && light(i) && worth(i).length), (i) => {
     const partner = worth(i).sort((a, b) => Number(light(a)) - Number(light(b)) || group[a].health - group[b].health)[0];
     orders[i] = { ...orders[i], tactic: { kind: 'guard', partner }, move: { ...STILL, name: 'Covers its companion', telegraph: 'covers its companion. Plain steel does half to both. A sword\'s power goes through' } };
   });
