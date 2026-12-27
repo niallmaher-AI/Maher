@@ -28,6 +28,8 @@ export class DialogueUI {
   }
   get open(): boolean { return this.options.length > 0; }
 
+  /** The line on the screen, or an empty text outside conversations. */
+  get saying(): string { return this.root.classList.contains('on') ? this.history.at(-1)?.text ?? '' : ''; }
   /** Records a line that was skipped, so that Back can still show it. */
   remember(line: Line): void { this.history.push(line); }
 

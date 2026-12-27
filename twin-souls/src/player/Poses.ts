@@ -14,7 +14,7 @@ export const POSE_JOINTS: PoseJoint[] = ['hips', 'chest', 'head', 'armL', 'armR'
 export const GUARD: Pose = { hips: [0, 0.35, 0], chest: [0.12, -0.1, 0], armR: [-0.75, 0, 0.12], elbowR: [-0.85, 0, 0], armL: [-0.6, 0, -0.2], elbowL: [-1.0, 0, 0], legL: [-0.35, 0, -0.06], kneeL: [0.45, 0, 0], legR: [0.2, 0, 0.1], kneeR: [0.35, 0, 0], drop: 0.05 };
 
 /** `hold` keeps the last pose until the action is cleared. `lying` actions set the height of the hips themselves. */
-export interface Action { frames: [time: number, pose: Pose][]; hold?: boolean; lying?: boolean }
+export interface Action { frames: [time: number, pose: Pose][]; hold?: boolean; lying?: boolean; /** How quickly the body follows. Normally 26; a small number is slow and heavy. */ pace?: number }
 /** Blows land at a fixed moment, which CombatStage.ts relies on: 0.36 s into `attack` and 0.72 s into `heavy`. */
 export const ACTIONS: Record<ActionName, Action> = {
   attack: { frames: [[0.22, { chest: [-0.15, 0.7, 0], armR: [-2.5, 0, 0.5], elbowR: [-1.1, 0, 0], armL: [0.3, 0, -0.4] }], [0.36, { chest: [0.4, -0.7, 0], armR: [-0.75, -0.5, -0.3], elbowR: [-0.15, 0, 0], armL: [0.6, 0, -0.5], legR: [-0.5, 0, 0], kneeR: [0.5, 0, 0], legL: [0.45, 0, 0] }], [0.55, { chest: [-0.1, -0.7, 0], armL: [-2.4, 0, -0.4], elbowL: [-0.9, 0, 0], armR: [0.2, 0, 0.4] }], [0.7, { chest: [0.4, 0.6, 0], armL: [-0.7, 0.5, 0.3], elbowL: [-0.1, 0, 0], armR: [0.5, 0, 0.5] }], [1.0, {}]] },
@@ -28,6 +28,10 @@ export const ACTIONS: Record<ActionName, Action> = {
   reach: { frames: [[0.25, { chest: [0.35, 0, 0], armR: [-1.1, 0, 0], elbowR: [-0.2, 0, 0], drop: 0.05 }], [0.6, {}]] },
   jump: { lying: true, frames: [[0.12, { armL: [-0.7, 0, -0.5], armR: [-0.5, 0, 0.5], legL: [-0.75, 0, 0], kneeL: [1.0, 0, 0], legR: [0.2, 0, 0], kneeR: [0.6, 0, 0] }], [0.5, { armL: [-0.4, 0, -0.6], armR: [-0.4, 0, 0.6], legL: [-0.4, 0, 0], kneeL: [0.5, 0, 0], legR: [0.1, 0, 0], kneeR: [0.3, 0, 0] }], [0.7, {}]] },
   fall: { hold: true, lying: true, frames: [[0.4, { hips: [-0.2, 0, 0.1], chest: [0.5, 0, 0], legL: [-1.2, 0, 0], kneeL: [2.0, 0, 0], legR: [-0.4, 0, 0], kneeR: [1.9, 0, 0], drop: 0.48 }], [0.95, { hips: [1.5, 0, 0.1], chest: [0.05, 0, 0], head: [0, 0.8, 0], armL: [-2.4, 0, -0.5], armR: [-0.5, 0, 0.7], legL: [0.05, 0, 0], legR: [0.05, 0, 0.1], kneeL: [0.1, 0, 0], drop: 0.8 }]] },
+  /** Struck hard, bent over the wound and swaying. */
+  stagger: { hold: true, pace: 9, frames: [[0.25, { hips: [-0.12, 0.2, 0], chest: [-0.3, 0.25, 0.1], head: [0.25, 0, 0], armL: [-0.5, 0, -0.7], armR: [-0.3, 0, 0.8], legR: [0.45, 0, 0], kneeR: [0.3, 0, 0] }], [0.9, { hips: [0.2, 0.1, 0], chest: [0.5, 0.1, 0], head: [0.35, 0, 0], armL: [-0.75, 0.7, 0.1], elbowL: [-1.7, 0, 0], armR: [-0.1, 0, 0.3], legL: [-0.45, 0, 0], kneeL: [0.6, 0, 0], legR: [0.15, 0, 0], kneeR: [0.4, 0, 0] }]] },
+  /** Still on one knee, but looking up. */
+  gaze: { hold: true, lying: true, pace: 2.6, frames: [[0.6, { hips: [0, 0, 0], chest: [-0.02, 0, 0], head: [-0.22, 0, 0], armL: [-0.25, 0, -0.12], elbowL: [-0.45, 0, 0], armR: [-0.25, 0, 0.12], elbowR: [-0.45, 0, 0], legL: [-1.45, 0, 0], kneeL: [1.6, 0, 0], legR: [-0.05, 0, 0], kneeR: [1.65, 0, 0], drop: 0.43 }]] },
   kneel: { hold: true, lying: true, frames: [[0.6, { hips: [0.1, 0, 0], chest: [0.35, 0, 0], head: [0.45, 0, 0], armL: [-0.5, 0, 0.1], elbowL: [-0.7, 0, 0], armR: [-0.5, 0, -0.1], elbowR: [-0.7, 0, 0], legL: [-1.45, 0, 0], kneeL: [1.6, 0, 0], legR: [-0.05, 0, 0], kneeR: [1.65, 0, 0], drop: 0.43 }]] },
 };
 

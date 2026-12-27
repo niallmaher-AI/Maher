@@ -43,6 +43,8 @@ export type CombatEvent =
   | { t: 'ward'; ward: 'sun' | 'moon'; up: boolean }
   | { t: 'interrupted'; enemy: number; how: 'broken' | 'weakened' }
   | { t: 'enemyDown'; enemy: number }
+  /** Someone who had fallen gets up again. */
+  | { t: 'enemyRises'; enemy: number; health: number }
   | { t: 'intents' }
   | { t: 'end'; outcome: Outcome };
 

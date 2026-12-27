@@ -36,6 +36,12 @@ export class CombatManager {
 
   private events: CombatEvent[] = [];
   private currentAction = '';
+  /** What Kael chose this turn, for rules that remember it. */
+  get lastAction(): string { return this.currentAction; }
+  /** True while Kael himself is striking, and false when light is thrown back at an attacker. */
+  get striking(): boolean { return this.kaelActs; }
+  /** Multiplies what an enemy's blows do. A rule may change it during a fight. */
+  readonly power: number[] = [];
   /** How well Kael's current blow was timed. */
   strikeGrade: Grade = 'ordinary';
 
@@ -45,7 +51,8 @@ export class CombatManager {
     this.enemies = enemyIds.map((id) => {
       const def = ENEMIES[id];
       if (!def) throw new Error(`Unknown enemy "${id}"`);
-      return { def, health: def.health, maxHealth: def.health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
+      const health = Math.round(def.health * DIFFICULTY[difficulty()].enemyHealth);
+      return { def, health, maxHealth: health, turnsTaken: 0, intent: chooseMove(def, 0, null, random) };
     });
   }
 
@@ -184,7 +191,7 @@ export class CombatManager {
       if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
       const move = enemy.intent, { interrupted } = enemy;
       this.say(interrupted === 'broken' ? `${enemy.def.name} staggers. The blow never comes.` : `${enemy.def.name}: ${move.name}.`);
-      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1);
+      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (interrupted === 'weakened' ? WEAKENED : 1) * (this.power[index] ?? 1);
       for (let blow = 1; blow <= of && enemy.health > 0 && this.player.stats.health > 0; blow++) {
         // Someone who is about to step into shadow has nothing to block.
         const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of });
@@ -204,7 +211,7 @@ export class CombatManager {
       this.push({ t: 'playerHurt', amount: 0, health: stats.health, result: 'evaded', grade });
       return;
     }
-    let damage = Math.max(1, this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage - stats.armour);
+    const force = this.vary(power) * DIFFICULTY[this.difficulty()].enemyDamage; let damage = Math.max(1, force * PLAYER.armourLetsThrough, force - stats.armour);
     let result: 'hit' | 'blocked' | 'shielded' = 'hit';
     if (this.shield > 0) { damage *= 1 - this.shield; result = 'shielded'; }
     else if (this.defending) { damage *= 1 - PLAYER.defendReduction; result = 'blocked'; }

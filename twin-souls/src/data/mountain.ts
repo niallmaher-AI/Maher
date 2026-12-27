@@ -8,11 +8,12 @@ import type { PatrolDef } from './enemies';
 import type { InteractionDef, TriggerDef } from './interactions';
 import type { QuestStep, SideStory } from './quests';
 import { CAIRNHOLD_DIALOGUE, CAIRNHOLD_INTERACTIONS, CAIRNHOLD_PATROLS, CAIRNHOLD_PLACES, CAIRNHOLD_QUEST, CAIRNHOLD_STORIES, CAIRNHOLD_TRIGGERS } from './cairnhold';
+import { FINALE_DIALOGUE, FINALE_INTERACTIONS, FINALE_PATROLS, FINALE_PLACES, FINALE_QUEST, FINALE_STORIES, FINALE_TRIGGERS } from './finale';
 import { LEDGE, roadHeight, roadX } from '../world/MountainShape';
 
 export const MOUNTAIN_TITLE = 'What the Mountain Kept';
 /** The flags set by finding each piece of gear on the mountain. */
-export const MOUNTAIN_FINDS = ['scout_found', 'mail_found', 'dawnglass_found', 'roll_ring_found', 'old_plate_found'];
+export const MOUNTAIN_FINDS = ['scout_found', 'mail_found', 'dawnglass_found', 'roll_ring_found', 'old_plate_found', 'nightiron_found'];
 export const MOUNTAIN_START = { x: roadX(-84), y: roadHeight(-84), z: -84, yaw: 0 };
 
 /** Where Sergeant Kerrow keeps the gate, and the way she faces. */
@@ -25,6 +26,7 @@ export const MOUNTAIN_PLACES: MountainPlace[] = [
   { id: 'scouts_ledge', name: 'The Scout\'s Ledge', x: 985, z: 32, radius: 3.4 },
   { id: 'cairnhold_gate', name: 'Cairnhold, Outer Gate', x: 1001, z: 62, radius: 9 },
   ...CAIRNHOLD_PLACES,
+  ...FINALE_PLACES,
 ];
 
 export const MOUNTAIN_QUEST: QuestStep[] = [
@@ -35,21 +37,22 @@ export const MOUNTAIN_QUEST: QuestStep[] = [
   { id: 'm_name', done: 'm_admitted', objective: 'Give the sentry your name', target: [1004.6, 54, 59.2], xp: 20 },
   { id: 'm_yard', done: 'm_arrived', objective: 'Go in through the gate', target: [1001, 54, 74], xp: 0 },
   ...CAIRNHOLD_QUEST,
-  { id: 'm_free', done: 'never', objective: 'The way down beneath Cairnhold is still to come. The fortress and the pass are yours to explore', xp: 0 },
+  ...FINALE_QUEST,
+  { id: 'm_free', done: 'never', objective: 'The army has gone down the mountain. The next chapter follows it. Cairnhold and the pass are yours to explore', xp: 0 },
 ];
 
 export const MOUNTAIN_STORIES: SideStory[] = [
   { title: 'Absent from the roll', started: ['scout_found', 'scout_asked'], done: 'scout_named', finished: 'Wick has been read into the roll again, as still at his post.',
     steps: [{ flag: 'scout_found', text: 'Take the scout\'s last report to Sergeant Kerrow at the gate.' }, { text: 'Kerrow\'s scout never came down from his ledge above the pass. It is a sheer face: two ladders, one on top of the other, would reach it.' }] },
   ...CAIRNHOLD_STORIES,
+  ...FINALE_STORIES,
 ];
 
 export const MOUNTAIN_PATROLS: PatrolDef[] = [
-  { id: 'road_soldiers', level: 'surface', y: roadHeight(-55), members: ['forsaken_soldier', 'forsaken_soldier'], route: [[roadX(-60) - 3, -60], [roadX(-54) + 3, -54], [roadX(-50) - 2, -50]], speed: 0.8,
-    bark: '"Sir Kael? They sent us up to bring you back. It was, it was some time ago."', loot: [['ration', 1]] },
   { id: 'pass_nameless', level: 'surface', y: 50, members: ['nameless_spearman', 'forsaken_soldier'], route: [[995, 28], [1007, 33], [1004, 25]], speed: 0.8,
     bark: 'They turn their heads together. One has no face left to turn. Neither of them says my name.', loot: [['potion', 1]] },
   ...CAIRNHOLD_PATROLS,
+  ...FINALE_PATROLS,
 ];
 
 /** Heaps of timber and stone. A bridge needs 12 timber and the ladders 4. Heaps never grow back, so there is more than twice that. */
@@ -71,6 +74,7 @@ export const MOUNTAIN_INTERACTIONS: InteractionDef[] = [
   { id: 'inner_door', at: [1001, 54, 80.6], radius: 2.4, prompt: 'Listen at the inner door', repeat: true, if: [{ notFlag: 'm_arrived' }],
     read: { title: 'The inner door', body: 'It is barred from inside until the roll is done.\n\nBehind it, one after another, a great many people are saying "here".' } },
   ...CAIRNHOLD_INTERACTIONS,
+  ...FINALE_INTERACTIONS,
 ];
 
 export const MOUNTAIN_TRIGGERS: TriggerDef[] = [
@@ -81,10 +85,12 @@ export const MOUNTAIN_TRIGGERS: TriggerDef[] = [
   { id: 'm_challenge', at: [1001, 54, 56], radius: 5, if: [{ notFlag: 'm_challenged' }], do: [{ run: 'kerrow_challenge' }] },
   { id: 'm_yard', at: [1001, 54, 73], radius: 5, if: [{ flag: 'm_admitted' }, { notFlag: 'm_arrived' }], do: [{ run: 'mountain_arrival' }] },
   ...CAIRNHOLD_TRIGGERS,
+  ...FINALE_TRIGGERS,
 ];
 
 export const MOUNTAIN_DIALOGUE: Record<string, Conversation> = {
   ...CAIRNHOLD_DIALOGUE,
+  ...FINALE_DIALOGUE,
   kerrow: {
     start: [{ if: [{ notFlag: 'm_challenged' }], node: 'a' }, { if: [{ notFlag: 'm_named' }], node: 'name' }, { if: [{ flag: 'boots_wiped' }, { notFlag: 'boots_thanked' }], node: 'boots' }, { if: [{ flag: 'm_watch_found' }, { notFlag: 'm_reported' }], node: 'watch' }, { node: 'hub' }],
     nodes: {

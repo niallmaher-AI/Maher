@@ -31,7 +31,7 @@ export class HUD {
     this.root.append(
       el('div', { class: 'vitals' }, el('div', { class: 'vitals-name' }, el('span', { text: 'Kael' }), this.level), this.health.root, this.energy.root, el('div', { class: 'xp', title: 'Experience' }, this.xp)),
       compass, el('div', { class: 'objective' }, el('h2', { text: 'Objective' }), this.objective), this.timer, this.watch,
-      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, this.sneakKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
+      this.prompt, el('div', { class: 'keys' }, this.sprint, this.buildKey, this.sneakKey, el('span', {}, keycap('listen'), 'Listen'), el('span', {}, keycap('inventory'), 'Inventory'), el('span', {}, keycap('map'), 'Map'), el('span', { class: 'keys-only' }, keycap('note'), 'Note'), el('span', {}, fixedKey('Esc', () => controls.padLabel('start')), 'Pause')));
     // Never let the button keep the keyboard, or Space would press it instead of jumping.
     this.sprint.tabIndex = -1; this.sprint.addEventListener('mousedown', (e) => e.preventDefault());
     layer.append(this.root, this.thought, this.notices, this.flash);

@@ -1,3 +1,5 @@
+import { FIGHTS, KAELS, measure } from '../tools/fights';
+import { PATROLS } from '../../src/data/enemies';
 import { describe, expect, it } from 'vitest';
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
@@ -31,17 +33,19 @@ function fight(ids: string[], rule: EncounterRule, setup: (k: ReturnType<typeof 
 const can = (c: CombatManager, id: string) => { const a = c.actions().find((x) => x.id === id); return !!a && !a.blocked; };
 const winRate = (run: (seed: number) => boolean) => { let n = 0; for (let s = 1; s <= 200; s++) if (run(s * 7919)) n++; return n / 200; };
 
-const sensible: Policy = (c) => {
-  if (c.player.stats.health < 40 && can(c, 'potion')) return 'potion';
-  if (c.enemies.some((e) => e.health > 0 && e.intent.heavy)) return 'defend';
-  return 'attack';
-};
-
 describe('ordinary combat', () => {
-  it('a sensible player nearly always beats each patrol', () => {
-    for (const ids of [['kingsman', 'kingsman'], ['forsaken_villager', 'forsaken_villager'], ['forsaken_soldier', 'forsaken_villager']]) {
-      expect(winRate((s) => fight(ids, {}, () => {}, sensible, s).c.outcome === 'victory')).toBeGreaterThan(0.95);
+  it('on Normal, every patrol costs a fair part of Kael\'s health, and planning wins it', () => {
+    for (const f of FIGHTS.filter((x) => PATROLS.some((p) => p.id === x.name && p.members.length > 1))) {
+      const r = measure(f.enemies, KAELS[f.kael], 'ordinary', 'normal', { times: 200 }); expect(r.won, f.name).toBeGreaterThan(0.95); expect(r.cost, f.name).toBeGreaterThan(0.2); expect(r.cost, f.name).toBeLessThan(0.6);
     }
+  });
+  it('Story stays gentle, and Hard is harder than Normal', () => {
+    for (const f of FIGHTS.filter((x) => ['kings_patrol', 'tunnel_dead', 'Trial of Unity'].includes(x.name))) {
+      const r = (d: Difficulty) => measure(f.enemies, KAELS[f.kael], 'beginner', d, { ...f, times: 200 }), story = r('story'); expect(story.won, f.name).toBeGreaterThan(0.95); expect(story.cost, f.name).toBeLessThan(0.35); expect(r('hard').won, f.name).toBeLessThanOrEqual(r('normal').won);
+    }
+  });
+  it('armour never makes an enemy harmless', () => {
+    const r = fight(['forsaken_villager'], {}, (k) => { k.state.data.stats.attributes.guard = 50; }, () => 'defend', 5, 'ordinary'); expect(r.player.stats.health).toBeLessThan(r.player.stats.maxHealth);
   });
   it('can be lost', () => {
     const r = fight(['kingsman', 'kingsman'], {}, (k) => k.player.stats.damage(85), () => 'attack', 3, 'ordinary');

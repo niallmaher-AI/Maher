@@ -294,13 +294,20 @@ export const DIALOGUE: Record<string, Conversation> = {
       b: { who: 'Solara', text: 'Her strike for the Sun Ward. My shield for the Moon, but only against Judgement.', to: 'c' }, c: { who: 'Umbra', text: 'Look at us, helping.' },
     },
   },
-  trial_unity_done: {
+  trial_unity_yields: {
     start: [{ node: 'a' }],
     nodes: {
       a: { text: 'The Guardian lowers itself to one knee. It takes a long time. Dust that has not moved in centuries runs off its shoulders.', to: 'b' },
-      b: { who: 'The Guardian', text: 'IT IS ENOUGH. THE FIRST GIFTS ARE YOURS. THE LAST IS NOT. THEY WILL NOT SHARE A SINGLE BLOW UNTIL THEY FORGIVE EACH OTHER.', to: 'c' },
-      c: { text: 'The plain steel in your hands is gone. One blade holds the colour of early morning. The other holds no colour at all.', to: 'd' },
+      b: { who: 'The Guardian', text: 'IT IS ENOUGH. THE FIRST GIFTS ARE YOURS. THE LAST IS NOT. THEY WILL NOT SHARE A SINGLE BLOW UNTIL THEY FORGIVE EACH OTHER.', to: 'd' },
       d: { who: 'The Guardian', text: 'GO UP. THE CALLED ARE WAKING FASTER THAN WE COUNTED. SOMEONE IS TEACHING THEM THE WAY OUT, BEARER, AND HE IS USING A KING\'S VOICE.' },
+    },
+  },
+  trial_unity_done: {
+    start: [{ node: 'a' }],
+    nodes: {
+      a: { text: 'The Guardian is gone. So is the plain steel in your hands. One blade holds the colour of early morning. The other holds no colour at all.', to: 'b' },
+      b: { who: 'Umbra', text: 'All that time on its feet, waiting for somebody to beat it.', to: 'c' },
+      c: { who: 'Solara', text: 'Waiting for somebody to take over. Be kind about it.' },
     },
   },
   ending: {

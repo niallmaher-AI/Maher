@@ -50,6 +50,8 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
       const grip = 0.13 * Math.sqrt(big); for (let i = 0; i < 9; i++) b.ball('leather', 0, 0, 0.022 - i * grip / 9, 0.027, 0.032, grip / 9 * 1.7, { tint: i % 2 ? 0.28 : 0.38 });
       b.ball(metal, 0, 0, 0.012 - grip, 0.036, 0.05, 0.05, { tint: tone }); if (accent) b.ball(accent === 'solara' ? 'paper' : 'black', 0, 0, 0.012 - grip, 0.042, 0.022, 0.022, { tint: 1.4 });
     });
+    // Broad black arms that sweep towards the blade, over the plain guard.
+    if (accent === 'umbra' && look.nightiron) part(parent, (b) => { for (const s of [-1, 1]) { b.beam('black', [0, 0, 0.045], [0, s * 0.10, 0.06], 0.03, {}, 0.034); b.beam('black', [0, s * 0.09, 0.055], [0, s * 0.155, 0.14], 0.012, {}, 0.026); } b.ball('black', 0, 0, 0.05, 0.05, 0.07, 0.05); });
     if (accent === 'solara' && look.dawnglass) { const glass = CreateSphere('dawnglass', { diameter: 0.062, segments: 12 }, scene); glass.parent = parent; glass.position.z = -0.006 - 0.13 * Math.sqrt(big); glass.material = dawnglass(scene); glass.isPickable = false; }
   };
   // The palm closes around the grip a little below the wrist, towards the thumb.

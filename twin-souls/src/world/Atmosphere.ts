@@ -34,6 +34,8 @@ const SUNLIGHT = { village: new Color3(1, 0.60, 0.33), mountain: new Color3(0.86
 export type Climate = keyof typeof SUNLIGHT;
 const POOL = 4;
 
+/** Flakes begun each second on the mountain. */
+const SNOW = 150;
 export class Atmosphere {
   readonly sun: DirectionalLight;
   readonly sources: LightSource[] = [];
@@ -97,7 +99,7 @@ export class Atmosphere {
     p.particleTexture = this.puffTexture(); p.emitter = this.follow as unknown as AbstractMesh;
     p.minEmitBox = new Vector3(-16, 1, -16); p.maxEmitBox = new Vector3(16, 10, 16);
     p.color1 = new Color4(0.86, 0.9, 1, 0.85); p.color2 = new Color4(0.7, 0.76, 0.9, 0.7); p.colorDead = new Color4(0.7, 0.76, 0.9, 0);
-    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = 150; p.updateSpeed = 1 / 60;
+    p.minSize = 0.03; p.maxSize = 0.085; p.minLifeTime = 4; p.maxLifeTime = 7; p.emitRate = SNOW; p.updateSpeed = 1 / 60;
     p.direction1 = new Vector3(0.6, -1.3, -0.3); p.direction2 = new Vector3(1.7, -0.8, 0.6); p.gravity = Vector3.Zero(); p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     return p;
   }
@@ -109,6 +111,8 @@ export class Atmosphere {
     this.sources.push(s);
     return s;
   }
+
+  removeLight(s: LightSource): void { const i = this.sources.indexOf(s); if (i >= 0) this.sources.splice(i, 1); }
 
   /** A flame that is drawn as a flickering card facing the camera, plus a light source. */
   addFlame(x: number, y: number, z: number, size: number, parent: TransformNode | null, lit = true): { light: LightSource | null; mesh: InstancedMesh } {
@@ -191,6 +195,25 @@ export class Atmosphere {
     p.start();
   }
 
+  /** Stone dust: heavy puffs that roll outwards along the ground and thin out. */
+  dust(x: number, y: number, z: number, radius: number, count: number): void {
+    const p = new ParticleSystem('dust', count, this.scene); p.particleTexture = this.puffTexture(); p.emitter = new Vector3(x, y + 0.25, z);
+    p.minEmitBox = new Vector3(-radius, 0, -radius); p.maxEmitBox = new Vector3(radius, 0.9, radius);
+    p.color1 = new Color4(0.50, 0.46, 0.48, 0.95); p.color2 = new Color4(0.36, 0.34, 0.38, 0.8); p.colorDead = new Color4(0.3, 0.28, 0.32, 0);
+    p.minSize = 1; p.maxSize = 1.5; p.addSizeGradient(0, 0.7); p.addSizeGradient(1, 3); p.minLifeTime = 1.6; p.maxLifeTime = 3.6; p.manualEmitCount = count; p.updateSpeed = 1 / 60; p.targetStopDuration = 4; p.disposeOnStop = true;
+    p.direction1 = new Vector3(-1, 0.05, -1); p.direction2 = new Vector3(1, 0.6, 1); p.minEmitPower = 0.3; p.maxEmitPower = 1; p.minAngularSpeed = -0.4; p.maxAngularSpeed = 0.4; p.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    p.onDisposeObservable.addOnce(() => { p.particleTexture = null; }); p.start();
+  }
+  /** Sparks left behind by something that moves. Move `at` to move the source, and call stop() at the end. */
+  trail(at: Vector3, colour: Color3): ParticleSystem {
+    const p = new ParticleSystem('trail', 260, this.scene); p.particleTexture = this.puffTexture(); p.emitter = at;
+    p.minEmitBox = new Vector3(-0.04, -0.04, -0.04); p.maxEmitBox = new Vector3(0.04, 0.04, 0.04);
+    p.color1 = new Color4(colour.r * 2, colour.g * 2, colour.b * 2, 1); p.color2 = new Color4(colour.r, colour.g, colour.b, 0.9); p.colorDead = new Color4(colour.r * 0.3, colour.g * 0.3, colour.b * 0.3, 0);
+    p.minSize = 0.04; p.maxSize = 0.15; p.minLifeTime = 0.4; p.maxLifeTime = 1.3; p.emitRate = 130; p.updateSpeed = 1 / 60; p.blendMode = ParticleSystem.BLENDMODE_ADD; p.disposeOnStop = true;
+    p.direction1 = new Vector3(-0.25, -0.3, -0.25); p.direction2 = new Vector3(0.25, 0.25, 0.25); p.onDisposeObservable.addOnce(() => { p.particleTexture = null; }); p.start();
+    return p;
+  }
+
   // --- Shadows and post-processing -----------------------------------------
 
   castShadow(meshes: AbstractMesh[]): void { this.casters.push(...meshes); meshes.forEach((m) => this.shadows?.addShadowCaster(m, false)); }
@@ -256,6 +279,7 @@ export class Atmosphere {
     const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9);
     if (Math.abs(target - this.depth) > 0.001) this.setDepth(this.depth + (target - this.depth) * Math.min(1, dt * 4));
     this.follow.position.set(x, y, z);
+    if (this.snow) this.snow.emitRate = target > 0 ? 0 : SNOW; // None falls indoors
 
     for (const s of this.smokes) {
       const near = y > -3 && Math.hypot(s.x - x, s.z - z) < 75, running = s.system.isStarted() && !s.system.isStopping();

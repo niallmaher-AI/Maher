@@ -5,7 +5,8 @@
 import type { Manner } from '../data/reputation';
 
 export type Condition =
-  | { flag: string }
+  /** The flag is set, and if `is` is given, it holds that word. */
+  | { flag: string; is?: string }
   | { notFlag: string }
   | { item: string; count?: number }
   /** Kael carries at least this much gold. */

@@ -2,7 +2,7 @@
  * Plays a fight in the 3D world. CombatManager decides what happens; this file moves the characters, places the camera,
  * and shows each event in turn. It is the only place where the rules, the models and the combat screen meet.
  */
-import { Matrix, Vector3 } from '@babylonjs/core';
+import { Color3, Matrix, Vector3 } from '@babylonjs/core';
 import type { Game } from '../game/Game';
 import type { Actor } from '../world/Actor';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
@@ -117,7 +117,7 @@ export class CombatStage {
         if (!again) this.from = { x: a.x, z: a.z };
         const blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : stab ? 'reach' : 'attack'); audio.play('swing'); }, contact, { back: this.from!, stay: e.blow < e.of });
         if (!e.timed) { await blow(); break; }
-        const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), again ? TIMING.quickLead : (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * TIMING.vary, STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
+        const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), again ? TIMING.quickLead : (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * (TIMING.vary + (combat.enemies[e.enemy].intent.uneven ?? 0)), STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
         this.show(p, 2.3, grade); return grade.grade;
       }
       case 'enemyHurt': {
@@ -138,6 +138,7 @@ export class CombatStage {
         const a = actors[e.enemy], broken = e.how === 'broken'; ui.interrupted(e.enemy, e.how); this.float(a, a.model.height * 1.15, broken ? 'Broken' : 'Weakened', 'perfect timing');
         audio.play(broken ? 'shatter' : 'parry'); if (broken) { a.model.clear(); a.model.play('hurt'); g.camera.bump(0.1); } await clock.wait(0.45); break;
       }
+      case 'enemyRises': { const a = actors[e.enemy]; audio.play('whisper'); atmosphere.burst(a.x, a.y + 0.4, a.z, new Color3(0.3, 0.55, 1), 60, true); a.model.clear(); a.model.guard = true; ui.setFoe(e.enemy, e.health); this.float(a, a.model.height, 'Rises', 'small'); await clock.wait(0.7); break; }
       case 'enemyDown': actors[e.enemy].model.play('fall'); await clock.wait(0.8); break;
       case 'intents': kael.clear(); actors.forEach((a, i) => { if (combat.alive(i)) a.model.clear(); }); ui.intents(); break;
       case 'end': g.combatUI.ring.hide(); if (e.outcome === 'defeat') { kael.clear(); kael.play('fall'); await clock.wait(1.2); } break;

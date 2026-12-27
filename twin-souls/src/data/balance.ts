@@ -21,11 +21,11 @@ export const TIMING = {
 
 /** DIFFICULTY. `perfect` and `good` are seconds allowed either side of the exact moment. */
 export type Difficulty = 'story' | 'normal' | 'hard';
-export interface DifficultyDef { name: string; about: string; perfect: number; good: number; /** Multiplies the damage enemies do. */ enemyDamage: number }
+export interface DifficultyDef { name: string; about: string; perfect: number; good: number; /** Multiplies the damage enemies do. Normal is 1, so the numbers in enemies.ts are what Normal uses. */ enemyDamage: number; /** Multiplies their health, in the same way. */ enemyHealth: number }
 export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
-  story: { name: 'Story', about: 'Plenty of time to press the key, and gentler enemies. You can finish without good timing.', perfect: 0.14, good: 0.3, enemyDamage: 0.7 },
-  normal: { name: 'Normal', about: 'Fair timing. Fights reward attention and forgive a few mistakes.', perfect: 0.08, good: 0.18, enemyDamage: 1 },
-  hard: { name: 'Hard', about: 'A narrow moment and heavier blows. You will need to block well.', perfect: 0.045, good: 0.105, enemyDamage: 1.3 },
+  story: { name: 'Story', about: 'Plenty of time to press the key, and gentler enemies. You can finish without good timing.', perfect: 0.14, good: 0.3, enemyDamage: 0.5, enemyHealth: 0.6 },
+  normal: { name: 'Normal', about: 'Fair timing. Enemies hit hard, so read what they are about to do. You may lose a few fights.', perfect: 0.08, good: 0.18, enemyDamage: 1, enemyHealth: 1 },
+  hard: { name: 'Hard', about: 'A narrow moment and heavier blows. You will need to block well.', perfect: 0.045, good: 0.105, enemyDamage: 1.25, enemyHealth: 1.2 },
 };
 
 /**
@@ -77,6 +77,8 @@ export const PLAYER = {
   /** XP needed to go from level n to n + 1. */
   xpForLevel: (level: number) => 60 + (level - 1) * 50,
   defendReduction: 0.65,
+  /** Armour takes its number off every blow, but at least this share always gets through. Otherwise good armour made weak enemies harmless. */
+  armourLetsThrough: 0.5,
 };
 
 /** SNEAKING. Distances are in metres and times in seconds. The rules that use them are in story/Watch.ts. */
