@@ -7,9 +7,7 @@
 export type Grade = 'ordinary' | 'good' | 'perfect';
 export const TIMING = {
   /** Kael's damage is multiplied by this. */
-  strike: { ordinary: 1, good: 1.25, perfect: 1.5 } as Record<Grade, number>,
-  /** This share of an enemy's blow still gets through. It combines with Defend and the Dawn Shield. */
-  guard: { ordinary: 1, good: 0.65, perfect: 0.35 } as Record<Grade, number>,
+  strike: { ordinary: 1, good: 1.2, perfect: 1.4 } as Record<Grade, number>,
   /** Seconds between the ring appearing and the blow landing. Heavy blows take longer. */
   lead: 0.95,
   heavyLead: 1.25,
@@ -21,11 +19,18 @@ export const TIMING = {
 
 /** DIFFICULTY. `perfect` and `good` are seconds allowed either side of the exact moment. */
 export type Difficulty = 'story' | 'normal' | 'hard';
-export interface DifficultyDef { name: string; about: string; perfect: number; good: number; /** Multiplies the damage enemies do. Normal is 1, so the numbers in enemies.ts are what Normal uses. */ enemyDamage: number; /** Multiplies their health, in the same way. */ enemyHealth: number }
+export interface DifficultyDef { name: string; about: string; perfect: number; good: number; /** Multiplies the damage enemies do. Normal is 1, so the numbers in enemies.ts are what Normal uses. */ enemyDamage: number; /** Multiplies their health, in the same way. */ enemyHealth: number;
+  /** The share of a blow that still gets through a well-timed key. It combines with Defend and the Dawn Shield. */ guard: Record<Grade, number>;
+  /** The same for a HEAVY blow, when timing is all that Kael is relying on. He should defend, shield, dash or break it. */ guardHeavy: Record<Grade, number>;
+  /** An enemy whose heavy attack has been broken braces its next ones, and they can only be weakened. */ learns: boolean;
+  /** Once one of a group has fallen, the blows of those still standing are multiplied by this. */ fury: number }
 export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
-  story: { name: 'Story', about: 'Plenty of time to press the key, and gentler enemies. You can finish without good timing.', perfect: 0.14, good: 0.3, enemyDamage: 0.5, enemyHealth: 0.6 },
-  normal: { name: 'Normal', about: 'Fair timing. Enemies hit hard, so read what they are about to do. You may lose a few fights.', perfect: 0.08, good: 0.18, enemyDamage: 1, enemyHealth: 1 },
-  hard: { name: 'Hard', about: 'A narrow moment and heavier blows. You will need to block well.', perfect: 0.045, good: 0.105, enemyDamage: 1.25, enemyHealth: 1.2 },
+  story: { name: 'Story', about: 'Plenty of time to press the key, and gentler enemies. You can finish without good timing.', perfect: 0.14, good: 0.3, enemyDamage: 0.5, enemyHealth: 0.6,
+    guard: { ordinary: 1, good: 0.65, perfect: 0.35 }, guardHeavy: { ordinary: 1, good: 0.65, perfect: 0.35 }, learns: false, fury: 1 },
+  normal: { name: 'Normal', about: 'Enemies hit hard and learn from you. Timing alone will not stop a heavy attack. Expect to lose some fights.', perfect: 0.06, good: 0.145, enemyDamage: 1, enemyHealth: 1,
+    guard: { ordinary: 1, good: 0.7, perfect: 0.45 }, guardHeavy: { ordinary: 1, good: 0.9, perfect: 0.7 }, learns: true, fury: 1.25 },
+  hard: { name: 'Hard', about: 'All that Normal does, with a narrower moment and heavier blows. For players who want to be beaten.', perfect: 0.04, good: 0.095, enemyDamage: 1.15, enemyHealth: 1.1,
+    guard: { ordinary: 1, good: 0.7, perfect: 0.45 }, guardHeavy: { ordinary: 1, good: 0.9, perfect: 0.7 }, learns: true, fury: 1.3 },
 };
 
 /**
@@ -57,9 +62,9 @@ export const SPIRIT_ENERGY = {
   exploringPerSecond: 0.8,
   exploreCap: 0.6,
   gains: {
-    hit: { ordinary: 4, good: 10, perfect: 16 },       // landing an ordinary attack
-    block: { ordinary: 5, good: 10, perfect: 16 },     // blocking an attack
-    counter: { ordinary: 3, good: 6, perfect: 10 },    // extra, for blocking a HEAVY attack
+    hit: { ordinary: 5, good: 9, perfect: 13 },       // landing an ordinary attack
+    block: { ordinary: 5, good: 7, perfect: 10 },     // blocking an attack
+    counter: { ordinary: 3, good: 5, perfect: 7 },    // extra, for blocking a HEAVY attack
     weakness: { ordinary: 12, good: 12, perfect: 12 }, // damaging an enemy with something it is weak to
   } satisfies Record<string, Record<Grade, number>>,
 };

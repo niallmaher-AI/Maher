@@ -23,7 +23,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 202 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 205 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
@@ -74,13 +74,21 @@ A white ring closes on a circle just before a blow lands. Press Space, or click,
 
 | | Your own hit | An enemy's hit |
 |---|---|---|
-| **Perfect** | 1.5 times the damage, most Spirit Energy | About a third of the damage, most Spirit Energy |
-| **Good** | 1.25 times the damage | About two thirds of the damage |
+| **Perfect** | 1.4 times the damage, most Spirit Energy | Under half of the damage, most Spirit Energy |
+| **Good** | 1.2 times the damage | About 70% of the damage |
 | **Missed, or not pressed** | Normal damage, a little Spirit Energy | Full damage. Defend still stops 65% of it, and gives a little energy |
 
 The first fight begins with three practice rings. **Story**, **Normal** and **Hard** change how exact the press must be, how hard enemies hit and how much they can take. Choose when a new game starts, and change it at any time in Settings.
 
 **Read what is coming.** Above each enemy is what it will do next. A heavy attack can be broken by striking that enemy with a sword's power, which costs it the turn. A perfect ordinary strike halves the blow. Story bosses follow their own rules, and say so.
+
+**On Normal and Hard, enemies fight back harder.**
+
+- They learn. Each enemy's heavy attack can be broken only once. After that it is braced, and a sword's power only halves the blow.
+- Timing alone hardly slows a heavy attack. Defend, raise the Dawn Shield, dash, or break it.
+- When one of a group falls, the others hit about a quarter harder. Choose who falls first.
+
+On **Story**, none of this applies.
 
 **Armour helps but never makes Kael safe.** It takes its number off each blow, up to half of it.
 

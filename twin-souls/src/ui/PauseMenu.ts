@@ -193,7 +193,7 @@ export class PauseMenu {
       const choose = (answer: AfterDefeat) => () => { this.close(); r(answer); };
       this.show('defeat', el('h1', { text: 'Kael falls' }), el('p', { class: 'sub', text: story ? 'The swords will not let him stay down.' : `The dead of ${g.chapter === 2 ? 'this mountain' : 'Harrowmere'} do not rest here. Neither will he.` }),
         this.item('Fight again', choose('again')), ...(next ? [this.item(next[1], () => { s.timingHelp = next[0]; g.applySettings(); choose('again')(); })] : []),
-        ...(story ? [] : [this.item('Step away', choose('leave'))]), el('p', { class: 'sub', text: 'Health and potions go back to what they were before the fight.' }));
+        ...(story ? [] : [this.item('Step away', choose('leave'))]), ...(!story && g.stats.attributePoints ? [el('p', { class: 'sub', text: `Kael has ${g.stats.attributePoints} attribute ${g.stats.attributePoints === 1 ? 'point' : 'points'} to spend. Step away and press ${controls.label('inventory')}, and he will be stronger.` })] : []), el('p', { class: 'sub', text: 'Health and potions go back to what they were before the fight.' }));
     });
   }
   /** Shown where the unfinished chapter stops. */

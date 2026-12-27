@@ -36,7 +36,8 @@ const winRate = (run: (seed: number) => boolean) => { let n = 0; for (let s = 1;
 describe('ordinary combat', () => {
   it('on Normal, every patrol costs a fair part of Kael\'s health, and planning wins it', () => {
     for (const f of FIGHTS.filter((x) => PATROLS.some((p) => p.id === x.name && p.members.length > 1))) {
-      const r = measure(f.enemies, KAELS[f.kael], 'ordinary', 'normal', { times: 200 }); expect(r.won, f.name).toBeGreaterThan(0.95); expect(r.cost, f.name).toBeGreaterThan(0.2); expect(r.cost, f.name).toBeLessThan(0.6);
+      const r = measure(f.enemies, KAELS[f.kael], 'ordinary', 'normal', { times: 200 }); expect(r.won, f.name).toBeGreaterThan(0.95); expect(r.cost, f.name).toBeGreaterThan(0.35); expect(r.cost, f.name).toBeLessThan(0.85);
+      expect(measure(f.enemies, KAELS[f.kael], 'skilled', 'normal', { times: 200 }).cost, f.name).toBeGreaterThan(0.25); // Quick hands alone must not make it easy.
     }
   });
   it('Story stays gentle, and Hard is harder than Normal', () => {

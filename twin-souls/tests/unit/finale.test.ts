@@ -58,11 +58,11 @@ describe('the way through the finale', () => {
 });
 
 describe('how hard the great fights are, on Normal', () => {
-  const won = (name: string, player: 'beginner' | 'ordinary' | 'good', difficulty: 'story' | 'normal' = 'normal') => { const f = FIGHTS.find((x) => x.name === name)!; return measure(f.enemies, KAELS[f.kael], player, difficulty, { ...f, times: 300 }).won; };
-  for (const name of ['The First Rank', 'General Thrale']) it(`${name}: good timing usually wins, ordinary timing about half the time, and Story lets everyone through`, () => {
-    expect(won(name, 'good')).toBeGreaterThan(0.8); const o = won(name, 'ordinary'); expect(o).toBeGreaterThan(0.3); expect(o).toBeLessThan(0.75); expect(won(name, 'beginner', 'story')).toBeGreaterThan(0.9);
+  const won = (name: string, player: 'beginner' | 'ordinary' | 'good' | 'skilled', difficulty: 'story' | 'normal' = 'normal') => { const f = FIGHTS.find((x) => x.name === name)!; return measure(f.enemies, KAELS[f.kael], player, difficulty, { ...f, times: 300 }).won; };
+  for (const name of ['The First Rank', 'General Thrale']) it(`${name}: skilled players usually win, others may need several tries, and Story lets everyone through`, () => {
+    expect(won(name, 'skilled')).toBeGreaterThan(0.85); expect(won(name, 'good')).toBeGreaterThan(0.5); const o = won(name, 'ordinary'); expect(o).toBeGreaterThan(0.08); expect(o).toBeLessThan(0.75); expect(won(name, 'beginner', 'story')).toBeGreaterThan(0.9);
   });
-  it('the captain is hard, but fairer, because Kael does not fight him alone', () => { expect(won('The King\'s captain', 'good')).toBeGreaterThan(0.9); expect(won('The King\'s captain', 'ordinary')).toBeLessThan(0.95); });
+  it('the captain is as hard, even with a friend beside Kael', () => { expect(won('The King\'s captain', 'skilled')).toBeGreaterThan(0.85); expect(won('The King\'s captain', 'good')).toBeGreaterThan(0.5); expect(won('The King\'s captain', 'ordinary')).toBeLessThan(0.75); });
   it('General Thrale punishes the same attack made twice', () => { expect(won('General Thrale, repeating', 'ordinary')).toBeLessThan(won('General Thrale', 'ordinary')); });
   it('the ensign can hardly be touched while a shieldbearer stands', () => { const rule = firstRankRule(), c = { enemies: [{ health: 5 }, { health: 9 }, { health: 0 }], alive: (i: number) => [true, true, false][i] } as unknown as CombatManager; expect(rule.modifyDamage!(c, 1, 100, 'steel')).toBeLessThan(50); expect(rule.modifyDamage!(c, 0, 100, 'steel')).toBe(100); });
 });

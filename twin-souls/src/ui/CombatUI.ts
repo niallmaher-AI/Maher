@@ -68,7 +68,7 @@ export class CombatUI {
 
   intents(): void {
     const c = this.combat; if (!c) return;
-    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? 'Heavy attack: ' : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
+    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? (e.braced && c.canBreak(i) ? 'Braced heavy attack: ' : 'Heavy attack: ') : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
     this.status.textContent = c.rule.status?.(c) ?? c.advice();
   }
 

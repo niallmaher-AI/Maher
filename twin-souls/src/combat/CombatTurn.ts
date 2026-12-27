@@ -17,6 +17,8 @@ export interface Fighter {
   turnsTaken: number;
   /** What Kael has done to the heavy attack it is preparing: 'broken' costs it the turn, 'weakened' halves the blow. */
   interrupted?: 'broken' | 'weakened';
+  /** It has had a heavy attack broken, and will not be caught like that again (see `learns` in balance.ts). */
+  braced?: boolean;
 }
 
 export interface ActionView {

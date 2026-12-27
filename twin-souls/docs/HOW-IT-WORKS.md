@@ -117,7 +117,7 @@ Each chapter has its own save under its own name. Beginning Chapter Two copies t
 
 The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` runs the scenes after the roll. Each part sets a flag when it is won, so if the page is closed, the ending carries on from the last part that was won.
 
-**Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a player with ordinary timing should beat the First Rank or General Thrale about half the time, and one with good timing more than eight times in ten. A unit test fails if this stops being true.
+**Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a skilled player should beat each boss more than eight times in ten, one with good timing more than half the time, and one with ordinary timing now and then. On Story, everybody should get through. What enemies do on each difficulty is in `DIFFICULTY` in `data/balance.ts`. A unit test fails if this stops being true.
 
 ### Collision uses simple shapes
 
@@ -213,7 +213,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Which weather comes, how often, and how thick it is | `src/world/Weather.ts` |
 | Light in the tunnels and the Sanctuary | `DEEP` in `src/world/Atmosphere.ts` |
 
-**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.08` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
+**A first exercise.** Run `npm run dev`, open `src/data/balance.ts`, find `DIFFICULTY`, change `perfect: 0.06` on the `normal` line to `perfect: 0.3` and save. The game reloads. Fight a patrol and notice how easy a perfect hit has become. Then change it back.
 
 ## Looking inside while it runs
 
