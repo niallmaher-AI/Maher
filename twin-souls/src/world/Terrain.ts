@@ -4,6 +4,7 @@ import { ALL_BUILDINGS, HUNTERS_CAMP, ROADS, STANDING_STONES, VILLAGE_RADIUS } f
 import type { Atmosphere } from './Atmosphere';
 import type { Box, CollisionWorld } from './CollisionWorld';
 import { MAX_LIGHTS, type Materials } from './Materials';
+import { tuftMesh } from './Growth';
 import { MeshBatch } from './MeshBatch';
 import { GROUND_SIZE, GroundPlugin, WindPlugin } from './Shaders';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
@@ -122,25 +123,7 @@ const copies = (mesh: Mesh): Float32Array => lists.get(mesh)!;
 function setCopies(mesh: Mesh, list: number[]): void { const data = new Float32Array(list); lists.set(mesh, data); mesh.thinInstanceSetBuffer('matrix', data, 16, false); }
 
 function grass(scene: Scene, materials: Materials, parent: TransformNode): Mesh {
-  const m = materials.drawn('grass', 512, (c, s) => {
-    const r = randomFrom(5); c.clearRect(0, 0, s, s);
-    // Each blade is a thin curved leaf, dark at the root and dry at the tip.
-    for (let i = 0; i < 95; i++) {
-      const out = (r() + r() + r()) / 1.5 - 1, x = s * (0.5 + out * 0.3), lean = (out * 0.22 + (r() - 0.5) * 0.34) * s, h = s * (0.3 + r() * 0.66), w = s * (0.004 + r() * 0.007), t = 0.55 + r() * 0.5, g = c.createLinearGradient(0, s, 0, s - h), dry = r();
-      g.addColorStop(0, `rgb(${30 * t},${30 * t},${17 * t})`); g.addColorStop(0.5, `rgb(${(74 + dry * 34) * t},${(76 + dry * 12) * t},${40 * t})`); g.addColorStop(1, `rgb(${(122 + dry * 42) * t},${(112 + dry * 22) * t},${(64 + dry * 14) * t})`);
-      c.fillStyle = g; c.beginPath(); c.moveTo(x - w, s); c.quadraticCurveTo(x - w + lean * 0.12, s - h * 0.6, x + lean, s - h); c.quadraticCurveTo(x + w + lean * 0.2, s - h * 0.55, x + w, s); c.fill();
-    }
-  }, { cutout: true });
-  new WindPlugin(m, 0.16, false);
-  const tuft = new Mesh('grass', scene), positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
-  for (let k = 0; k < 3; k++) {
-    const a = k * Math.PI / 3, dx = Math.cos(a) * 0.42, dz = Math.sin(a) * 0.42, o = k * 4;
-    positions.push(-dx, 0, -dz, dx, 0, dz, dx, 0.6, dz, -dx, 0.6, -dz); uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-    for (let i = 0; i < 4; i++) normals.push(0, 1, 0); // Pointing up, so tufts take the same light as the ground.
-    indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  }
-  const v = new VertexData(); v.positions = positions; v.normals = normals; v.uvs = uvs; v.indices = indices; v.applyToMesh(tuft);
-  tuft.material = m; m.twoSidedLighting = false; m.roughness = 1; m.albedoColor = new Color3(0.72, 0.74, 0.66);
+  const tuft = tuftMesh(scene, materials, 'grass');
   const random = randomFrom(99), matrices: number[] = [];
   for (let i = 0; i < 34000; i++) {
     const a = random() * 6.283, r = Math.sqrt(random()) * 108, x = Math.cos(a) * r, z = Math.sin(a) * r - 3;

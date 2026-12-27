@@ -15,7 +15,8 @@ import type { Materials } from './Materials';
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, bed, bench, brazier, chest, crate, table, torch } from './Props';
-import { WeatherPlugin } from './Shaders';
+import { Meadow } from './Growth';
+import { GrainPlugin, WeatherPlugin } from './Shaders';
 import { hanging, shellWalls, type Skin } from './UnderCity';
 import type { Place } from './UnderShape';
 
@@ -38,6 +39,10 @@ export function buildArchive(scene: Scene, materials: Materials, collision: Coll
   openSea(scene, root, AX, SEA_Y, 0);
   shore(b); jetty(b); houses(b); oldLight(b);
   shells(b); longDesk(b); reading(b); sideRooms(b); redRoom(b);
+  // The pale grass of the shore grows on the turf. None grows indoors, in the garden or where people walk.
+  const roofed: [{ x: number; z: number }, number, number][] = [[BOATHOUSE, 4.4, 4.9], [KEEPER, 3.9, 4.9], [WAXHOUSE, 3.9, 4.9], [GATEHOUSE, 5.4, 4.4], [LIGHT, 2.4, 2.4], [{ x: KEEPER.x - 0.9, z: KEEPER.z + 8.2 }, 3.4, 2.3]], open = (x: number, z: number) => !roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d);
+  const turf = (x: number, z: number) => { const c = islandCover(x, z); return open(x, z) ? c.grass * (1 - c.way) ** 2 * (0.25 + c.big) : 0; }, land = { minX: ISLAND.minX - 2, maxX: ISLAND.maxX + 2, minZ: ISLAND.minZ, maxZ: ISLAND.maxZ + 1 };
+  new Meadow(scene, materials, root).grow({ kind: 'marram', area: land, dense: 3, size: [0.45, 1.1], seed: 661, height: islandHeight, where: turf }).grow({ kind: 'turf', area: land, dense: 4, size: [0.4, 0.95], seed: 662, height: islandHeight, where: turf });
   return { root, movables: doors(b, scene, materials, root), letters: letters(scene, materials, collision, atmosphere, root), wheels: wheels(scene, materials, collision, atmosphere, root) };
 }
 
@@ -47,6 +52,12 @@ export function archiveLight(x: number, z: number): number {
 }
 
 // --- The island --------------------------------------------------------------------
+
+/** Where the turf is, and the trodden way across it, each from 0 to 1. The paint and the grass both ask. */
+export function islandCover(x: number, z: number): { big: number; grass: number; way: number } {
+  const big = fbm(x * 0.08, z * 0.08, 3, 71), n = (big - 0.5) * 12, edge = Math.min(x - ISLAND.minX, ISLAND.maxX - x, z - ISLAND.minZ);
+  return { big, grass: step01(5, 13, edge + n) * step01(43, 38, z), way: Math.max(step01(3.4, 1.4, Math.abs(x - AX) + (noise(x * 0.5, z * 0.5, 73) - 0.5) * 2) * step01(37, 34, z), step01(2.6, 1, Math.abs(z - 11) + n * 0.15) * step01(20, 14, Math.abs(x - AX))) };
+}
 
 function ground(scene: Scene, materials: Materials, parent: TransformNode): void {
   const step = 2, w = AREA.maxX - AREA.minX, d = AREA.maxZ - AREA.minZ, nx = w / step, nz = d / step, positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
@@ -60,16 +71,15 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   // Painted: shingle by the water, thin grass in the middle, a trodden way from the landing stage to the gate, and grey rock behind.
   const W = 1024, H = 1024, pixels = new Uint8Array(W * H * 4);
   for (let j = 0, i = 0; j < H; j++) for (let k = 0; k < W; k++, i += 4) {
-    const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, big = fbm(x * 0.08, z * 0.08, 3, 71), fine = 0.8 + noise(x * 3.1, z * 3.1, 72) * 0.4, n = (big - 0.5) * 12;
-    const edge = Math.min(x - ISLAND.minX, ISLAND.maxX - x, z - ISLAND.minZ), grass = step01(5, 13, edge + n) * step01(43, 38, z), way = Math.max(step01(3.4, 1.4, Math.abs(x - AX) + (noise(x * 0.5, z * 0.5, 73) - 0.5) * 2) * step01(37, 34, z), step01(2.6, 1, Math.abs(z - 11) + n * 0.15) * step01(20, 14, Math.abs(x - AX)));
+    const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, fine = 0.8 + noise(x * 3.1, z * 3.1, 72) * 0.4, { big, grass, way } = islandCover(x, z);
     const rock = step01(0.4, 2.5, islandHeight(x, z)), pebble = 0.8 + noise(x * 7, z * 7, 74) * 0.4, shingle: Rgb = [0.36 * pebble, 0.355 * pebble, 0.34 * pebble], turf: Rgb = [lerp(0.23, 0.33, big), lerp(0.26, 0.32, big), lerp(0.15, 0.18, big)], stone: Rgb = [0.27, 0.275, 0.28];
     const wet = step01(0.1, -1, islandHeight(x, z)) * 0.5;
     for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(lerp(shingle[c], turf[c], grass), [0.33, 0.3, 0.25][c], way * 0.8), stone[c], rock) * fine * (1 - wet)) * 255;
-    pixels[i + 3] = 255;
+    pixels[i + 3] = grass * (1 - way) * (1 - rock) * 255; // For GrainPlugin: how much of this is turf.
   }
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
   const base = materials.get('dirt'), m = base.clone('island-paint') as PBRMaterial; m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.2; bump.vScale = d / 2.2; bump.anisotropicFilteringLevel = 8; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92; new WeatherPlugin(m, false);
+  m.bumpTexture = null; new GrainPlugin(m, painted, AREA, materials.textures('grass'), materials.textures('mud')); m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92; new WeatherPlugin(m, false);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
@@ -82,8 +92,7 @@ function shore(b: Builder): void {
   // The foot of the cliff.
   for (let x = ISLAND.minX; x < ISLAND.maxX; x += 2.1) if (Math.abs(x - AX) > 5) boulder(x, ISLAND.maxZ + b.between(1.5, 3), b.between(1.2, 2.6));
   b.finish('shore-ends', true);
-  // Tussocks, driftwood, and sea-stacks out in the grey.
-  for (let i = 0; i < 90; i++) { const x = AX + b.between(-32, 32), z = b.between(-22, 37); if (Math.abs(x - AX) < 3 || [BOATHOUSE, KEEPER, WAXHOUSE, GATEHOUSE].some((h) => Math.hypot(x - h.x, z - h.z) < 7.5)) continue; for (let k = 0; k < 11; k++) b.beam('moss', [x + b.between(-0.12, 0.12), 0, z + b.between(-0.12, 0.12)], [x + b.between(-0.34, 0.34), b.between(0.2, 0.52), z + b.between(-0.34, 0.34)], 0.022, { tint: [1.5, 1.6, 0.95] }); }
+  // Driftwood, and sea-stacks out in the grey.
   for (let i = 0; i < 9; i++) { const x = AX + b.between(-36, 36), z = b.between(-31, -26); if (Math.abs(x - AX) < 4) continue; b.beam('bark', [x, 0.08, z], [x + b.between(-1.4, 1.4), 0.12, z + b.between(-0.5, 0.5)], b.between(0.1, 0.2), { tint: 1.7 }); }
   for (const [x, z, h] of [[-70, -40, 11], [-82, 20, 16], [74, -58, 13], [96, 6, 18], [48, -92, 9], [-34, -110, 12]]) for (let k = 0; k < 4; k++) b.rock('rock', AX + x + b.between(-1.5, 1.5), h * (k + 0.4) / 4 - 2, z + b.between(-1.5, 1.5), 9 - k * 1.7, h / 2.6, 8 - k * 1.5, { ry: b.random() * 6, tint: b.between(1, 1.5), rough: 0.7, tile: 4 });
   b.finish('island-litter', false);

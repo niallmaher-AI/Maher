@@ -11,7 +11,8 @@ import type { Box, CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, bench, brazier, cart, chest, crate, fence, grave, table, torch } from './Props';
-import { WeatherPlugin } from './Shaders';
+import { Meadow } from './Growth';
+import { GrainPlugin, WeatherPlugin } from './Shaders';
 
 type Rgb = [number, number, number];
 /** The edges of the ground mesh. */
@@ -19,13 +20,28 @@ const AREA = { minX: KX - 110, maxX: KX + 110, minZ: -104, maxZ: 124 };
 
 /** One household's belongings: a bundle while it waits on the cart, and a tent once it has a pitch. */
 export interface Household { put(pitch: number): void; hold(): void }
-export interface CampParts { root: TransformNode; households: Household[]; /** Each stops people while there is a tent on that pitch. */ pitches: Box[]; /** The Marshal's torches, on the north road. */ torches: { node: TransformNode; light: { enabled: boolean } | null } }
+export interface CampParts { root: TransformNode; /** What grows there, which makes way for floors. */ meadow: Meadow; households: Household[]; /** Each stops people while there is a tent on that pitch. */ pitches: Box[]; /** The Marshal's torches, on the north road. */ torches: { node: TransformNode; light: { enabled: boolean } | null } }
 
 export function buildCamp(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere): CampParts {
   const root = new TransformNode('camp', scene), b = new Builder(scene, materials, collision, atmosphere, root); b.random = randomFrom(505);
   ground(scene, materials, root);
   sheepWall(b); field(b); hedges(b); trees(b); houses(b); middle(b); tents(b);
-  return { root, households: HOUSE_CLOTHS.map((cloth, i) => household(scene, materials, collision, atmosphere, root, cloth, i)), pitches: PITCHES.map((p) => collision.addBox(p.x, p.z, 2.2, 2.6, 0, 0, 1.8)), torches: torches(scene, materials, collision, atmosphere, root) };
+  // Grass wherever it has not been trodden away, and short stubble in the field. None indoors, in the fire or down the well.
+  const roofed: [{ x: number; z: number }, number, number][] = [[HEALER, 3.9, 4.9], [BARN, 4.4, 5.9], [INN, 4.4, 6.9], [TOLL, 3.4, 3.9], [WELL, 1.2, 1.2], [CART, 1, 1.6]];
+  const open = (x: number, z: number) => !roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d) && Math.abs(z - WALL_Z) > 0.6 && !(x > STONE.minX && x < STONE.maxX && z > STONE.minZ && z < STONE.maxZ);
+  const near = { minX: KX - 74, maxX: KX + 74, minZ: -66, maxZ: 90 }, meadow = new Meadow(scene, materials, root)
+    .grow({ kind: 'turf', area: near, dense: 4.5, size: [0.45, 1.05], seed: 551, height: campHeight, where: (x, z) => { const c = campCover(x, z); return open(x, z) ? (1 - c.bare) ** 2 * (1 - c.field * 0.8) * clamp(c.big * 2.8 - 0.5) : 0; } })
+    .grow({ kind: 'grass', area: near, dense: 0.35, size: [0.6, 1.1], seed: 553, height: campHeight, where: (x, z) => { const c = campCover(x, z); return open(x, z) ? (1 - c.bare) ** 3 * (1 - c.field * 0.9) * clamp(c.big * 4 - 1.7) : 0; } })
+    .grow({ kind: 'stubble', area: { minX: KX - 56, maxX: KX + 56, minZ: -56, maxZ: WALL_Z - 1 }, dense: 3.4, size: [0.6, 1.05], tall: 0.9, seed: 552, height: campHeight, where: (x, z) => { const c = campCover(x, z); return open(x, z) ? c.field * (1 - c.bare) * (Math.sin(x * 2.4 + noise(x * 0.1, z * 0.1, 98) * 5) > -0.2 ? 0.8 : 0.1) : 0; } });
+  return { root, meadow, households: HOUSE_CLOTHS.map((cloth, i) => household(scene, materials, collision, atmosphere, root, cloth, i)), pitches: PITCHES.map((p) => collision.addBox(p.x, p.z, 2.2, 2.6, 0, 0, 1.8)), torches: torches(scene, materials, collision, atmosphere, root) };
+}
+
+/** What the feet of four thousand people have left: bare earth and the old stubble field, each from 0 to 1. The paint and the grass both ask. */
+export function campCover(x: number, z: number): { big: number; bare: number; field: number } {
+  const big = fbm(x * 0.09, z * 0.09, 3, 95), n = (big - 0.5) * 9;
+  const road = step01(4.4, 2.2, Math.abs(x - KX) + (noise(x * 0.5, z * 0.5, 97) - 0.5) * 2), trodden = step01(34, 14, Math.hypot(x - KX, (z - 20) * 0.95) + n) * step01(WALL_Z - 2, WALL_Z + 3, z);
+  const paths = Math.max(...GAPS.map((g) => step01(4.5, 1, Math.abs(x - g.x) + n * 0.2) * step01(-30, -20, z) * step01(2, -8, z))), field = step01(WALL_Z + 1, WALL_Z - 1, z) * step01(CAMP.minZ - 14, CAMP.minZ, z) * step01(58, 50, Math.abs(x - KX));
+  return { big, bare: clamp(Math.max(road, trodden * 0.92, paths * 0.85)), field };
 }
 
 function ground(scene: Scene, materials: Materials, parent: TransformNode): void {
@@ -40,17 +56,14 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   // Painted: grass on the hills, stubble in the field, and mud wherever four thousand feet have been.
   const W = 1024, H = 1024, pixels = new Uint8Array(W * H * 4);
   for (let j = 0, i = 0; j < H; j++) for (let k = 0; k < W; k++, i += 4) {
-    const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, big = fbm(x * 0.09, z * 0.09, 3, 95), fine = 0.84 + noise(x * 2.3, z * 2.3, 96) * 0.32, n = (big - 0.5) * 9;
-    const road = step01(4.4, 2.2, Math.abs(x - KX) + (noise(x * 0.5, z * 0.5, 97) - 0.5) * 2), trodden = step01(34, 14, Math.hypot(x - KX, (z - 20) * 0.95) + n) * step01(WALL_Z - 2, WALL_Z + 3, z);
-    const paths = Math.max(...GAPS.map((g) => step01(4.5, 1, Math.abs(x - g.x) + n * 0.2) * step01(-30, -20, z) * step01(2, -8, z))), field = step01(WALL_Z + 1, WALL_Z - 1, z) * step01(CAMP.minZ - 14, CAMP.minZ, z) * step01(58, 50, Math.abs(x - KX));
+    const x = AREA.minX + (k + 0.5) / W * w, z = AREA.minZ + (j + 0.5) / H * d, fine = 0.84 + noise(x * 2.3, z * 2.3, 96) * 0.32, { big, bare, field } = campCover(x, z);
     const furrow = 0.86 + 0.14 * Math.sin(x * 2.4 + noise(x * 0.1, z * 0.1, 98) * 5), grass: Rgb = [lerp(0.19, 0.27, big), lerp(0.22, 0.28, big), lerp(0.11, 0.14, big)], stubble: Rgb = [0.40 * furrow, 0.34 * furrow, 0.20 * furrow], mud: Rgb = [0.25, 0.20, 0.155];
-    const bare = clamp(Math.max(road, trodden * 0.92, paths * 0.85));
     for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(grass[c], stubble[c], field * 0.8), mud[c], bare) * fine) * 255;
-    pixels[i + 3] = 255;
+    pixels[i + 3] = (1 - bare) * (1 - field * 0.55) * 255; // For GrainPlugin: how much of this is turf.
   }
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
   const base = materials.get('dirt'), m = base.clone('camp-paint') as PBRMaterial; m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.94; new WeatherPlugin(m, false);
+  m.bumpTexture = null; new GrainPlugin(m, painted, AREA, materials.textures('grass'), materials.textures('mud')); m.metallicTexture = null; m.metallic = 0; m.roughness = 0.94; new WeatherPlugin(m, false);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
