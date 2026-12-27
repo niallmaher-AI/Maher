@@ -18,8 +18,8 @@ export class TimingRing {
   constructor() { this.canvas.width = this.canvas.height = SIZE * 2; this.canvas.setAttribute('aria-hidden', 'true'); this.root.append(this.canvas, this.label); }
 
   /** Draws the ring at a point on the screen (0 to 1 in each direction). `d` is the time allowed, from timingWindow(). */
-  show(x: number, y: number, remaining: number, d: { perfect: number; good: number }, kind: 'strike' | 'guard', pressed: boolean): void {
-    if (this.remaining === null) this.label.textContent = `${controls.label('jump')}: ${kind === 'strike' ? 'strike' : 'block'}`;
+  show(x: number, y: number, remaining: number, d: { perfect: number; good: number }, kind: 'strike' | 'guard', pressed: boolean, word = kind === 'strike' ? 'strike' : 'block'): void {
+    if (this.remaining === null) this.label.textContent = `${controls.label('jump')}: ${word}`;
     this.remaining = remaining;
     this.root.className = `ring on ${kind}`; this.root.style.left = `${x * 100}%`; this.root.style.top = `${y * 100}%`;
     const c = this.canvas.getContext('2d')!, m = SIZE / 2, colour = kind === 'strike' ? '226, 181, 102' : '140, 190, 235';

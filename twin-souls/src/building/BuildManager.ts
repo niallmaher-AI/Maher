@@ -9,7 +9,7 @@ import { ITEMS } from '../data/items';
 import type { Game } from '../game/Game';
 import { rayBox, type Box, type Floor, type Ladder } from '../world/CollisionWorld';
 import { MeshBatch } from '../world/MeshBatch';
-import { areas, baseOn, BuildPlan, forwards, groundUnder, heightOf, toWorld, type Area, type Placed, type Site } from './BuildPlan';
+import { areas, baseOn, BuildPlan, forwards, groundUnder, heightOf, toWorld, type Area, type Placed, type SavedPiece, type Site } from './BuildPlan';
 import { drawFooting, drawGable, drawPiece, drawPost } from './BuildShapes';
 
 /** Pieces are joined into one set of meshes for each square of this many metres, so that a large house is still quick to draw. */
@@ -29,6 +29,8 @@ export class BuildManager {
   /** What the player is aiming at, and why it cannot be done, if it cannot. */
   target: Placed | null = null;
   problem: string | null = null;
+  /** With two players, the shared record decides (see src/coop/). A use is then only a request, and match() shows the answer. */
+  request: ((piece: SavedPiece, remove: boolean) => void) | null = null;
   /** Extra quarter turns chosen by the player. Pieces otherwise face the way the camera looks. */
   private spin = 0;
   private readonly solid = new Map<Placed, { boxes: Box[]; other: (Floor | Ladder)[] }>();
@@ -155,6 +157,7 @@ export class BuildManager {
     const { inventory, audio, hud } = this.game;
     if (!this.target || this.problem) { audio.play('block'); if (this.problem) hud.notice(this.problem); return; }
     const p = this.target, costs = Object.entries(PIECES[p.kind].cost);
+    if (this.request) { this.request([p.kind, p.x, p.z, p.level, p.turn, p.base], this.tool === 'remove'); return; }
     if (this.tool === 'remove') {
       this.erase(p); this.plan.remove(p); for (const [id, n] of costs) inventory.add(id, n);
       hud.notice(`Taken down. Materials returned`, 'item'); audio.play('hit');
@@ -178,6 +181,16 @@ export class BuildManager {
     this.clearGrass(); this.keepDry();
   }
 
+  /** Makes the world the same as a record kept elsewhere, changing only the pieces that differ. Returns how many came and went. */
+  match(wanted: readonly SavedPiece[]): { up: number; down: number } {
+    const name = (p: Placed) => [p.kind, p.x, p.z, p.level, p.turn, p.base].join(), want = new Map(wanted.map(([kind, x, z, level, turn, base = 0]): [string, Placed] => { const p = { kind, x, z, level, turn, base }; return [name(p), p]; }));
+    const gone = this.plan.pieces.filter((p) => !want.has(name(p))), have = new Set(this.plan.pieces.map(name)), come = [...want].filter(([k]) => !have.has(k)).map(([, p]) => p);
+    for (const p of gone) { this.erase(p); this.plan.remove(p); }
+    for (const p of come) { this.plan.add(p); this.raise(p); }
+    for (const key of this.chunksFor([...gone, ...come])) this.draw(key);
+    if (gone.length || come.length) { this.keepDry(); this.clearGrass(); }
+    return { up: come.length, down: gone.length };
+  }
   /** Something in the story has knocked these down. The material is lost. */
   breakDown(pieces: readonly Placed[]): void {
     for (const p of pieces) { this.erase(p); this.plan.remove(p); }

@@ -35,6 +35,8 @@ export interface Look {
   lampglass?: boolean; keys?: boolean;
   /** The sword that has left him. What he carries in her place is plain steel, whatever is fitted to it. */
   lone?: 'solara' | 'umbra';
+  /** Carries only this one of the two swords, in the right hand (weapon: 'sword'). For two players: see src/coop/. */
+  bearer?: 'solara' | 'umbra';
   /** A burning torch in the left hand. */
   torch?: boolean;
   /** A gold ring on the left hand. */

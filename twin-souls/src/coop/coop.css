@@ -1,0 +1,14 @@
+/* Only what the game for two adds to src/ui/style.css. */
+.fire .track i { background: linear-gradient(90deg, #a8401a, var(--gold)); }
+.bar.low .bar-name { color: #ff9a80; }
+.coop-bag, .coop-walls { font-size: .88em; text-shadow: 0 0 3px #000, 0 1px 5px #000; } .coop-walls { color: var(--gold); margin-top: .4em; white-space: pre-line; }
+.coop-hud ~ .notices { max-width: 34vw; }
+.friend-mark { position: absolute; bottom: -14px; width: 13px; height: 13px; border-radius: 50%; background: #ffd68a; transform: translateX(-50%); box-shadow: 0 0 6px #000; } .friend-mark.shade { background: var(--violet); }
+.duo .foes { width: min(calc(1240px * var(--text)), 96vw); } .duo .at-me { color: #ffb08a; } .duo .at-fire { color: var(--gold); } .duo .at-friend { color: #cdb2ff; } .duo .opening { color: #fff3c9; }
+.duo .deck { height: calc(276px * var(--text)); } .duo .status { bottom: calc(276px * var(--text) + 14px); }
+.friend-choice { min-height: 1.5em; font-size: .95em; color: #cdb2ff; } .act.chosen { background: rgba(110, 80, 40, .95); box-shadow: inset 0 0 0 1px var(--gold); } .act.blocked { opacity: .45; }
+.duo .hint { margin-top: .5em; font-size: .92em; color: var(--dim); }
+.coop-talk .mine { border-color: var(--gold); background: rgba(84, 62, 38, .92); } .choices em.theirs { color: #cdb2ff; } .coop-note { margin-top: .6em; font-size: .95em !important; color: var(--dim); min-height: 1.4em; }
+.menu.coop.cards { background: linear-gradient(90deg, rgba(8, 6, 5, .8), rgba(8, 6, 5, .55)); } .coop .cards button.sel { border-color: var(--gold); background: rgba(84, 62, 38, .92); } .coop .cards .who { color: var(--gold); }
+.coop-address { font: 600 1.7em var(--head); color: var(--gold); user-select: all; pointer-events: auto; } .coop-here { color: #cfe8c0; }
+.coop input[type=text] { background: #241b15; border: 1px solid var(--line); padding: .45em .8em; pointer-events: auto; user-select: text; } .coop button.first { border-color: var(--gold); } .coop small { display: block; color: var(--dim); font-size: .82em; }

@@ -123,7 +123,7 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
         const m = accent === 'solara' && !lone ? 'gold' : 'metal', k = accent === 'solara' ? 0.9 : 0.4; for (const z of [0.075, 0.30, 0.56]) b.beam(m, [0, 0, z], [0, 0, z + 0.03], 0.039, { tint: k }, 0.068); b.beam(m, [0, 0, 0.84], [0, 0, 0.92], 0.036, { tint: k }, 0.058); b.ball(m, 0, 0, 0.925, 0.03, 0.04, 0.04, { tint: k });
       });
     }
-  } else if (look.weapon === 'sword') sword(hand('R'), 0.86, 0.055);
+  } else if (look.weapon === 'sword') sword(hand('R'), look.bearer ? 0.95 : 0.86, look.bearer ? 0.05 : 0.055, look.bearer);
   else if (look.weapon === 'greatsword') sword(hand('R'), 1.35, 0.13);
   else if (look.weapon === 'hammer') part(hand('R'), (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.44], 0.028, { tint: 3 }, 0.036); b.box('metal', 0, -0.10, 0.42, 0.065, 0.19, 0.065, { tint: 0.6, rough: 0.003 }); b.box('metal', 0, -0.012, 0.415, 0.05, 0.024, 0.085, { tint: 0.35 }); });
   if (look.torch) { const t = hand('L'); part(t, (b) => { b.beam('wood', [0, 0, -0.12], [0, 0, 0.42], 0.026, { tint: 0.6 }, 0.034); b.beam('cloth', [0, 0, 0.38], [0, 0, 0.52], 0.06, { tint: [0.12, 0.07, 0.04] }); }); const fire = CreateLathe('torch-fire', { shape: [[0, 0], [0.05, 0.05], [0.055, 0.1], [0.035, 0.18], [0.012, 0.27], [0, 0.32]].map(([r, h]) => new Vector3(r, h, 0)), tessellation: 10, closed: true }, scene); fire.parent = t; fire.position.z = 0.42; fire.rotation.x = Math.PI / 2; fire.material = torchFire(scene); fire.isPickable = false; }

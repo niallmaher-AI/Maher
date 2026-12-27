@@ -10,7 +10,7 @@ import { ACTIONS, climb, crouched, gait, GUARD, POSE_JOINTS, standing, strideLen
 export type LookId = keyof typeof LOOKS;
 export function createCharacter(scene: Scene, materials: Materials, look: LookId): CharacterModel { return new PersonModel(scene, materials, LOOKS[look], look); }
 
-class PersonModel implements CharacterModel {
+export class PersonModel implements CharacterModel {
   readonly root: TransformNode;
   readonly height: number;
   speed = 0;

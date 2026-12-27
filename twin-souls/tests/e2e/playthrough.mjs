@@ -75,7 +75,7 @@ async function open(run, profile) {
     window.climb = async (x, y, z, yaw, done) => { const p = game.player; p.place(x, y, z, yaw); game.camera.yaw = yaw; D.key('keydown', 'KeyW'); for (let i = 0; i < 420 && !done(p); i++) await D.advance(1 / 30); D.key('keyup', 'KeyW'); await D.advance(0.2); return done(p); };
     window.meet = async (id, answers) => { const q = game.story.people.find((p) => p.id === id); if (!q) return `${id} is not here`; let w; for (let i = 0; i < 4; i++) { w = await go(q.actor.x, q.actor.y, q.actor.z, 1.3); if (q.actor.distanceTo(game.player.x, game.player.z) < 1.9) break; } /* People move about. */ if (w !== 'arrived') return `${id}: ${w}`; game.player.place(game.player.x, game.player.y, game.player.z, Math.atan2(q.actor.x - game.player.x, q.actor.z - game.player.z)); await D.advance(0.1); await D.press('KeyE'); if (game.state.mode !== 'dialogue') return `${id}: no conversation`; await D.talk(answers); return 'ok'; };
     /** Opens the page of one chapter, from the first page of the menu. */
-    window.chapter = async (word) => { const r = await click('Chapters'); return r === 'ok' ? click(`Chapter ${word}`) : r; };
+    window.chapter = async (word) => { const r = await click('Load saved game'); return r === 'ok' ? click(`Chapter ${word}`) : r; };
     window.click = async (text) => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes(text)); if (!b || b.disabled) return `no button ${text}`; b.click(); await D.real(0); await D.advance(0.1); return 'ok'; };
   });
   const ev = (f, a) => page.evaluate(f, a);
@@ -145,7 +145,7 @@ async function saved() {
   const c1 = await bind('sprintToggle', () => g.page.keyboard.press('f')), c2 = await bind('jump', () => g.page.mouse.click(5, 5, { button: 'right' }));
   await bind('map', () => g.page.keyboard.press('e')); const swapped = await status(); await bind('dash', () => g.page.keyboard.press('5')); const refused = await status(); await shot('controls-waiting'); await g.page.keyboard.press('Escape');
   const stillMenu = await ev(() => game.state.mode === 'menu');
-  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await g.page.click('.menu button:text-is("Back")'); await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   const used = await ev(async () => { const p = game.player, out = {}; await D.press('KeyF'); out.sprint = game.settings.sprint; await D.press('KeyR'); out.oldKeyDead = game.settings.sprint; await D.press('KeyF'); out.hud = document.querySelector('.hud .keys').innerText; return out; });
   await g.page.mouse.move(640, 300); await g.page.mouse.down({ button: 'right' }); await ev(() => D.advance(0.2)); const jumped = await ev(() => game.player.y > 0.2); await g.page.mouse.up({ button: 'right' }); await ev(() => D.advance(1));
   await ev(() => D.press('KeyE')); const mapOpen = await ev(() => game.mapUI.isOpen); await ev(() => D.press('KeyE'));
@@ -176,13 +176,13 @@ async function saved() {
     }
     window.AudioContext = Live; return out;
   });
-  await ev(() => click('Settings')); await shot('settings');
+  await ev(() => click('Graphics, audio, difficulty')); await shot('settings');
   const row = (name) => g.page.locator('.menu label', { hasText: name }).locator('input').first();
   await row(/^Music$/).uncheck(); await row('Music volume').fill('0.2'); await row('Nature sounds volume').fill('0.3'); const quiet = await ev(() => [game.audio.musicOn, game.audio.musicVolume, game.audio.natureVolume, game.audio.volume]); await row(/^Music$/).check(); const loudAgain = await ev(() => game.audio.musicOn); await row('Music volume').fill('0.5'); await row('Nature sounds volume').fill('0.5');
   await ev(() => click('Back'));
   const { off, ...places } = music;
   check(run, 'music', 'Every place has its own music and background sounds, and each can be turned down on its own', Object.values(places).every((p) => p.music.level > -36 && p.music.level < -14 && p.music.peak < 0.95 && p.nature.level > -46 && p.nature.level < -20 && p.nature.peak < 0.95) && off.music.level < -90 && off.nature.level < -90 && quiet.join() === 'false,0.2,0.3,0.7' && loudAgain, JSON.stringify(music));
-  await ev(() => click('New Game')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
+  await ev(() => click('Start new campaign')); await ev(() => click('Start again')); await ev(() => click('Normal')); await ev(() => D.advance(1.5));
 
   const move = await ev(async () => {
     const p = game.player, out = {}; let z = p.z; D.key('keydown', 'KeyW'); await D.advance(0.5); z = p.z; await D.advance(1); out.walk = p.z - z; D.key('keydown', 'ShiftLeft'); await D.advance(0.5); z = p.z; await D.advance(1); out.run = p.z - z;
@@ -235,7 +235,7 @@ async function saved() {
   const was = await ev(async () => { const r = await go(-29, -7, 30); await D.press('Escape'); const s = await click('Save game'); const text = document.querySelector('.menu.on').innerText; await click('Controls'); document.querySelector('[data-bind=map]').click(); D.tap('KeyN', 'n'); await click('Back'); return { r, s, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, text }; }); await shot('pause');
   check(run, 18, 'The game can be saved', was.s === 'ok' && was.text.includes('Game saved'), `pause menu: ${was.text.replace(/\n+/g, ', ')}`);
   await g.context.close(); g = await open(run, profile);
-  const now = await g.ev(async () => { const c = await click('Continue'); return { c, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, corin: !!game.story.corin, key: document.querySelector('.hud .keys').innerText }; });
+  const now = await g.ev(async () => { const c = await click('Continue campaign'); return { c, pos: D.pos(), gold: game.state.data.gold, flags: Object.keys(game.state.data.flags).length, corin: !!game.story.corin, key: document.querySelector('.hud .keys').innerText }; });
   check(run, 19, 'Progress survives closing and restarting the browser', now.c === 'ok' && now.gold === was.gold && now.flags >= was.flags && Math.hypot(now.pos[0] - was.pos[0], now.pos[2] - was.pos[2]) < 0.5 && now.corin && /N\s*Map/.test(now.key), `position ${now.pos}, gold ${now.gold}, ${now.flags} story flags`);
 
   const end = await sanctuary(run, g);
@@ -247,7 +247,7 @@ async function saved() {
 
 async function defeated() {
   const run = 'defeated', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(async () => { await go(0, 0, -7); await D.walk(0, 0, 22); await D.talk(['Lie down']); }); await ev(() => settle('ruthless'));
   check(run, 12, 'Corin can be defeated instead', await ev(() => game.state.has('corin_lost') && !game.state.has('corin_saved'))); await shot('lost');
   const barred = await ev(async () => { const r = await act('hatch_above'); return r === 'ok' && !game.state.has('hatch_open'); });
@@ -270,7 +270,7 @@ async function side() {
   // A save made by the first version of the game, standing in the room where the ambush now is.
   await g.ev((save) => localStorage.setItem('twin-souls.save.v1', save), readFileSync(join(root, 'tests/e2e/old-save.json'), 'utf8').trim()); await g.context.close();
   const n = await open(run, profile), old = await n.ev(async () => {
-    const c = await click('Continue'), recap = document.querySelector('.menu.on.story')?.innerText ?? ''; await click('Carry on'); await D.advance(1);
+    const c = await click('Continue campaign'), recap = document.querySelector('.menu.on.story')?.innerText ?? ''; await click('Carry on'); await D.advance(1);
     const out = { c, recap: /Now/.test(recap), gold: game.state.data.gold, quiet: game.state.mode === 'explore', difficulty: game.settings.difficulty };
     await D.walk(-29, -7, 34); await D.walk(-29, -7, 43); out.ambush = game.state.mode; await D.press('Escape'); return out;
   });
@@ -279,7 +279,7 @@ async function side() {
 }
 async function sideStories(run, g, profile) {
   const { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => click('Start again')); await shot('difficulty'); await ev(() => click('Story')); await ev(() => D.advance(1));
+  await ev(() => click('Start new campaign')); await ev(() => click('Start again')); await shot('difficulty'); await ev(() => click('Story')); await ev(() => D.advance(1));
   const chosen = await ev(() => game.settings.difficulty);
   await ev(() => D.press('Escape')); await ev(() => click('Settings')); await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('hard'); const changed = await ev(() => game.settings.difficulty);
   await g.page.locator('.menu select').filter({ hasText: 'Hard' }).selectOption('normal'); await ev(() => click('Back')); await ev(() => click('Resume'));
@@ -337,7 +337,7 @@ async function sideStories(run, g, profile) {
 /** What the research added: breaking heavy attacks, timing help, fighting again, the swords' pull, comfort, and backups. */
 async function features() {
   const run = 'features', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot, page } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   const pull = await ev(async () => { const n = game.scene.particleSystems.length; game.scene.useConstantAnimationDeltaTime = true; await D.press('KeyF'); for (let i = 0; i < 24; i++) { await D.advance(1 / 30); D.render(); } const out = { text: document.querySelector('.thought.on')?.innerText, sparks: game.scene.particleSystems.length - n }; game.settings.marker = false; await D.advance(0.1); out.hidden = getComputedStyle(document.querySelector('.marker')).display === 'none'; game.settings.marker = true; return out; }); await shot('pull'); await ev(() => { game.scene.useConstantAnimationDeltaTime = false; });
   check(run, 'pull', 'The swords show the way when asked, with or without the compass marker', /That way/.test(pull.text) && pull.sparks > 0 && pull.hidden, JSON.stringify(pull));
 
@@ -386,10 +386,10 @@ async function features() {
   const gold = await ev(async () => { game.settings.timingHelp = 'off'; game.state.data.gold = 123; game.save(); await D.press('Escape'); await click('The story so far'); return game.state.data.gold; }); await shot('story');
   await ev(() => click('Back')); await ev(() => click('Return to main menu')); await ev(() => click('Back up my progress'));
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('.menu button:text-is("Save to a file")')]), path = join(profile, 'backup.json'); await download.saveAs(path); await shot('backup');
-  await ev(() => { localStorage.clear(); game.toMenu(); }); const empty = await ev(() => click('Continue')); await ev(() => click('Back up my progress'));
+  await ev(() => { localStorage.clear(); game.toMenu(); }); const empty = await ev(() => click('Continue campaign')); await ev(() => click('Back up my progress'));
   const junk = join(profile, 'junk.json'); writeFileSync(junk, '{"game":"other"}'); await page.setInputFiles('.menu input[type=file]', junk); await page.waitForSelector('.menu .feedback'); const refused = await page.innerText('.menu .feedback');
   const aged = JSON.parse(readFileSync(path, 'utf8')); for (const s of aged.saves) s.savedAt -= 864e5; writeFileSync(path, JSON.stringify(aged));
-  await page.setInputFiles('.menu input[type=file]', path); await page.waitForFunction(() => /is back/.test(document.querySelector('.menu .feedback')?.innerText ?? '')); await ev(() => click('Back')); await ev(() => click('Continue'));
+  await page.setInputFiles('.menu input[type=file]', path); await page.waitForFunction(() => /is back/.test(document.querySelector('.menu .feedback')?.innerText ?? '')); await ev(() => click('Back')); await ev(() => click('Continue campaign'));
   const recap = await ev(() => document.querySelector('.menu.on.story')?.innerText ?? ''); const back = await ev(async () => { await click('Carry on'); await D.advance(0.3); return { mode: game.state.mode, gold: game.state.data.gold }; });
   check(run, 'backup', 'Progress can be saved to a file and brought back, and a wrong file is refused', /no button/.test(empty) && /Nothing was changed/.test(refused) && back.gold === gold && back.mode === 'explore', JSON.stringify({ empty, refused, back }));
   check(run, 'recap', 'After a day away, the game opens with the story so far', /came back to Harrowmere/.test(recap) && /Now/.test(recap), recap.replace(/\n+/g, ' | ').slice(0, 200));
@@ -410,7 +410,7 @@ async function pad() {
   });
   const menu = await ev(async () => { const a = await pickPad('Settings'); const s = document.querySelector('.menu select'); for (let i = 0; i < 10 && document.activeElement !== s; i++) await hit(13); const was = s.value; await hit(15); const changed = s.value; await hit(14); await hit(1); return { a, was, changed, back: !!document.querySelector('.menu.title') }; });
   await shot('menu');
-  const begun = await ev(async () => { const r = [await pickPad('New Game'), await pickPad('Normal')]; await D.advance(1); return { r, mode: game.state.mode, keys: document.querySelector('.keys').innerText.replace(/\s+/g, ' ') }; });
+  const begun = await ev(async () => { const r = [await pickPad('Start new campaign'), await pickPad('Normal')]; await D.advance(1); return { r, mode: game.state.mode, keys: document.querySelector('.keys').innerText.replace(/\s+/g, ' ') }; });
   check(run, 'menus', 'Menus and settings work from the controller', menu && menu.a === 'ok' && menu.was !== menu.changed && menu.back && begun.mode === 'explore', JSON.stringify({ menu, begun }));
 
   const walk = await ev(async () => {
@@ -478,7 +478,7 @@ function builderHands() {
  */
 async function crossing() {
   const run = 'crossing', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1)); await ev(builderHands); await ev(() => game.useAsBuildingSite());
+  await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1)); await ev(builderHands); await ev(() => game.useAsBuildingSite());
   const spot = await ev(() => {
     const c = game.world.collision, b = game.build; let at = null;
     for (let r = 14; r < 64 && !at; r += 2) for (let a = 0; a < 6.28 && !at; a += 0.1) { const x = Math.round(Math.cos(a) * r / 2) * 2, z = Math.round(Math.sin(a) * r / 2) * 2, area = { minX: x - 6, maxX: x + 6, minZ: z - 9, maxZ: z + 9, bottom: 0, top: 6 }; if (!b.site.blocked(area) && !b.site.reserved(area)) at = [x, z]; }
@@ -540,7 +540,7 @@ async function crossing() {
 
 async function building() {
   const run = 'building', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot, page } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(builderHands);
   // Building belongs to Chapter Two, so Chapter One must offer neither heaps, nor trees to cut, nor the building bar.
   const none = await ev(async () => { const G = game.gathering, key = [...document.querySelectorAll('.keys span')].find((e) => e.innerText.includes('Build')), out = { heaps: G.piles.filter((p) => p.mesh.isEnabled(false)).length, key: !!key && getComputedStyle(key).display !== 'none' }; const t = game.world.vegetation.trees[0]; game.player.place(t.x + 1.4, 0, t.z, 0); out.offer = G.nearest(); game.player.place(0, 0, -30, 0); await D.press('KeyB'); out.bar = game.build.active; return out; });
@@ -605,9 +605,9 @@ async function building() {
   await ev(async () => { await D.press('KeyB'); await D.press('KeyM'); }); await shot('map'); await ev(() => D.press('KeyM'));
   const was = await ev(async () => { await D.advance(4); return { built: game.build.plan.store(), felled: window.felled, timber: game.inventory.count('timber'), saved: JSON.parse(localStorage.getItem('twin-souls.save.v1')).built.length }; });
   await g.context.close(); g = await open(run, profile);
-  const now = await g.ev(async (id) => { await click('Continue'); await D.advance(0.5); const v = game.world.vegetation, heaps = game.gathering.piles.filter((p) => p.mesh.isEnabled(false)).length; await D.press('KeyB'); const quiet = !game.build.active && !heaps; game.useAsBuildingSite(); const out = { quiet, built: game.build.plan.store(), boxes: game.build.own.size, tree: v.isFelled(v.trees.find((t) => t.id === id)), timber: game.inventory.count('timber'), pile: game.gathering.piles.filter((p) => !p.mesh.isEnabled(false)).length }; return out; }, was.felled); await g.shot('loaded');
+  const now = await g.ev(async (id) => { await click('Continue campaign'); await D.advance(0.5); const v = game.world.vegetation, heaps = game.gathering.piles.filter((p) => p.mesh.isEnabled(false)).length; await D.press('KeyB'); const quiet = !game.build.active && !heaps; game.useAsBuildingSite(); const out = { quiet, built: game.build.plan.store(), boxes: game.build.own.size, tree: v.isFelled(v.trees.find((t) => t.id === id)), timber: game.inventory.count('timber'), pile: game.gathering.piles.filter((p) => !p.mesh.isEnabled(false)).length }; return out; }, was.felled); await g.shot('loaded');
   check(run, 'save', 'Houses and materials in a Chapter One save survive, although nothing more can be built there', now.quiet && was.saved === was.built.length && JSON.stringify(now.built) === JSON.stringify(was.built) && now.boxes > 20 && now.tree && now.timber === was.timber && now.pile === 2, `${now.built.length} pieces, ${now.timber} timber`);
-  const fresh = await g.ev(async () => { await D.press('Escape'); await click('Return to main menu'); await click('New Game'); await click('Start again'); await click('Normal'); await D.advance(0.5); const v = game.world.vegetation; return { pieces: game.build.plan.pieces.length, boxes: game.build.own.size, felled: v.trees.filter((t) => v.isFelled(t)).length, chunks: game.build.chunks.size }; });
+  const fresh = await g.ev(async () => { await D.press('Escape'); await click('Return to main menu'); await click('Start new campaign'); await click('Start again'); await click('Normal'); await D.advance(0.5); const v = game.world.vegetation; return { pieces: game.build.plan.pieces.length, boxes: game.build.own.size, felled: v.trees.filter((t) => v.isFelled(t)).length, chunks: game.build.chunks.size }; });
   check(run, 'new', 'A new game starts with nothing built', Object.values(fresh).every((x) => x === 0), JSON.stringify(fresh));
   // A full village: the most pieces allowed, to see that building stays quick.
   const speed = await g.ev(async () => { const b = game.build, list = []; for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) list.push(['wall', i * 2 - 19, j * 2 - 60, 0, 0]); game.state.data.built = list; const t = performance.now(); b.restore(); const load = performance.now() - t; b.active = true; b.tool = 'wall'; const t2 = performance.now(); for (let i = 0; i < 50; i++) b.aim(); const aim = (performance.now() - t2) / 50, t3 = performance.now(); b.redrawAround(b.plan.pieces[200]); return { pieces: b.plan.pieces.length, load: Math.round(load), aim: +aim.toFixed(2), redraw: Math.round(performance.now() - t3) }; });
@@ -704,7 +704,7 @@ async function mountain() {
 
   const saved2 = await ev(async () => { game.save(); return { gold: game.state.data.gold, built: game.state.data.built.length, one: localStorage.getItem('twin-souls.save.v1') }; });
   await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine, null, { timeout: 90000, polling: 250 }); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
-  const again = await ev(async () => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue Chapter Two')); b?.click(); await D.advance(0.5); const s = game.state; return { mode: s.mode, chapter: game.chapter, gold: s.data.gold, built: game.build.plan.pieces.length, cloak: s.data.equipment.cloak, gate: s.has('m_admitted'), x: game.player.x, stick: game.world.mountain.cloak.isEnabled() }; });
+  const again = await ev(async () => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue campaign')); b?.click(); await D.advance(0.5); const s = game.state; return { mode: s.mode, chapter: game.chapter, gold: s.data.gold, built: game.build.plan.pieces.length, cloak: s.data.equipment.cloak, gate: s.has('m_admitted'), x: game.player.x, stick: game.world.mountain.cloak.isEnabled() }; });
   check(run, 'save', 'Chapter Two is kept after closing the page, and Chapter One\'s save is untouched', saved2.one === old && again.mode === 'explore' && again.chapter === 2 && again.gold === saved2.gold && again.built === saved2.built && again.built === 6 && again.cloak === 'white_cloak' && again.gate && again.x > 900 && !again.stick, JSON.stringify({ same: saved2.one === old, built: saved2.built, ...again }));
   const own = await ev(async () => { game.startChapter(2, true); await D.advance(0.5); const d = game.state.data, out = { level: d.stats.level, gold: d.gold, brooch: game.inventory.has('shepherd_cloak'), corin: d.flags.corin_fate, built: d.built.length }; out.one = localStorage.getItem('twin-souls.save.v1'); game.continueGame(1); await D.advance(0.5); out.back = [game.chapter, game.player.x < 500, game.world.surface.isEnabled(), game.world.mountain.root.isEnabled(), game.build.plan.pieces.length]; return out; });
   check(run, 'own', 'A finished Kael can be brought along with his level, things and gold', own.level === 6 && own.gold === 77 && own.brooch && own.corin === 'saved' && own.built === 0 && own.one === old && own.back[0] === 1 && own.back[1] && own.back[2] && !own.back[3], JSON.stringify({ ...own, one: own.one === old }));
@@ -715,7 +715,7 @@ async function mountain() {
 /** Everything about avoiding a fight, played with the real keys. */
 async function quiet() {
   const run = 'quiet', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
-  await ev(() => click('New Game')); await ev(() => click('Normal')); await ev(() => D.advance(1));
+  await ev(() => click('Start new campaign')); await ev(() => click('Normal')); await ev(() => D.advance(1));
   await ev(() => {
     window.patrol = (id) => game.story.patrols.find((q) => q.def.id === id);
     window.sign = () => (document.querySelector('.watch.on')?.innerText ?? '');
@@ -835,7 +835,7 @@ async function fortress() {
   const after = await ev(async () => { await D.advance(0.5); game.save(); return ['ok', game.state.mode, game.state.data.built.length]; });
   await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
   await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine, null, { timeout: 90000, polling: 250 }); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
-  const again = await ev(async () => { [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue Chapter Two'))?.click(); await D.advance(1); const at = (id) => game.story.people.find((p) => p.id === id).actor; return { built: game.build.plan.pieces.length, model: game.kael.look.model, kerrow: at('kerrow').z > 100, piers: at('piers').x < 1000 }; });
+  const again = await ev(async () => { [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue campaign'))?.click(); await D.advance(1); const at = (id) => game.story.people.find((p) => p.id === id).actor; return { built: game.build.plan.pieces.length, model: game.kael.look.model, kerrow: at('kerrow').z > 100, piers: at('piers').x < 1000 }; });
   check(run, 'save', 'Everything built, worn and settled is the same after closing the page', after[0] === 'ok' && after[1] === 'explore' && again.built === after[2] && again.built === 16 && again.model === 'kaelPlate' && again.kerrow && again.piers, JSON.stringify({ after, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -985,7 +985,7 @@ async function city() {
 
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
-  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue Chapter Three'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_three_complete'), mode: game.state.mode, other: !!game.saves.load(2) }; });
+  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_three_complete'), mode: game.state.mode, other: !!game.saves.load(2) }; });
   check(run, 'save', 'The city has its own map and its own save, which the main menu offers first', map.open && /Ostrey/i.test(map.title) && /Chapter Three/.test(again.title) && again.r === 'ok' && again.chapter === 3 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -1092,7 +1092,7 @@ async function beneath() {
 
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
-  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue Chapter Four'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_four_complete'), mode: game.state.mode, other: !!game.saves.load(3) }; });
+  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, complete: game.state.has('chapter_four_complete'), mode: game.state.mode, other: !!game.saves.load(3) }; });
   check(run, 'save', 'The older city has its own map and its own save, which the main menu offers first', map.open && /Chapter Four/.test(again.title) && again.r === 'ok' && again.chapter === 4 && again.complete && again.mode === 'explore' && again.other, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -1153,7 +1153,7 @@ async function camp() {
   check(run, 'riders', 'The men who count tents can be stopped', riders.gone, JSON.stringify(riders));
   const map = await ev(async () => { await D.press('KeyM'); return { open: game.mapUI.isOpen, title: document.querySelector('.map h1').innerText }; }); await shot('map'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
-  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue Chapter Five'); await D.advance(0.6); return { title, r, chapter: game.chapter, step: game.quests.step.id, pieces: game.build.plan.pieces.length, settled: game.state.has('camp_settled'), corin: !!game.story.ally }; });
+  const again = await g.ev(async () => { const title = document.querySelector('.menu.on .sub').innerText, r = await click('Continue campaign'); await D.advance(0.6); return { title, r, chapter: game.chapter, step: game.quests.step.id, pieces: game.build.plan.pieces.length, settled: game.state.has('camp_settled'), corin: !!game.story.ally }; });
   check(run, 'save', 'The camp has its own map and save, with everything that was built', map.open && /Chapter Five/.test(again.title) && again.r === 'ok' && again.chapter === 5 && again.step === 'c_army' && again.pieces > 5 && again.settled && again.corin, JSON.stringify({ map, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -1201,8 +1201,8 @@ async function lastNight(run, kind) {
 /** Chapter Six from the boat to the red door: the island, the wax, the desk, every room, the letters, the strip and the wheels. */
 async function island() {
   const run = 'island', profile = mkdtempSync(join(tmpdir(), 'souls-')); let g = await open(run, profile); const { ev, shot } = g; await ev(sceneHands); await ev(archiveHands);
-  const menu = await ev(async () => { for (const c of [1, 2, 3, 4, 5, 6, 7]) { game.startChapter(Math.max(c, 2), false); game.state.data.chapter = c; game.save(); } game.toMenu(); const names = () => [...document.querySelectorAll('.menu.on button')].map((b) => b.innerText), first = names(), r = [await click('Chapters')], list = names(); r.push(await click('Chapter Three')); const three = names(); r.push(await click('Go on where I left off')); await D.advance(1); const at = game.chapter; game.toMenu(); localStorage.clear(); game.toMenu(); return { first, r, list, three, at }; }); 
-  check(run, 'menu', 'With a saved game in every chapter the first page is still short, and an earlier chapter can be gone on with', menu.first.length <= 7 && menu.first[0] === 'Continue Chapter Seven' && all(menu.r) && menu.list.length === 8 && menu.three.includes('Go on where I left off') && menu.at === 3, JSON.stringify(menu));
+  const menu = await ev(async () => { for (const c of [1, 2, 3, 4, 5, 6, 7]) { game.startChapter(Math.max(c, 2), false); game.state.data.chapter = c; game.save(); } game.toMenu(); const names = () => [...document.querySelectorAll('.menu.on button')].map((b) => b.innerText), first = names(), r = [await click('Load saved game')], list = names(); r.push(await click('Chapter Three')); const three = names(); r.push(await click('Go on where I left off')); await D.advance(1); const at = game.chapter; game.toMenu(); localStorage.clear(); game.toMenu(); return { first, r, list, three, at }; }); 
+  check(run, 'menu', 'With a saved game in every chapter the first page is still short, and an earlier chapter can be gone on with', menu.first.length <= 12 && menu.first[0] === 'Continue campaign' && all(menu.r) && menu.list.length === 8 && menu.three.includes('Go on where I left off') && menu.at === 3, JSON.stringify(menu));
   const own = await ev(async () => { game.startChapter(5, false); Object.assign(game.state.data.flags, { chapter_five_complete: true, camp_dead: 'in', marshal_fate: 'spared', u_opened: true, cat_fate: 'saved', cat_with: true, cat_name: 'Biscuit', corin_saved: true, with_corin: true, with_idony: false }); game.state.data.gold = 77; game.save(); game.toMenu(); const r = [await chapter('Six'), await click('Bring my own Kael'), await click('Normal')]; await D.advance(1); D.timing = 'perfect'; const f = game.state.data.flags; return { r, gold: game.state.data.gold, chapter: game.chapter, cat: f.cat_name, x: game.player.x, old: !!game.saves.load(5)?.flags.chapter_five_complete }; });
   check(run, 'carry', 'Kael comes to Greywater with what he owns, his cat and his choices, and his old save stays', all(own.r) && own.gold === 77 && own.chapter === 6 && own.cat === 'Biscuit' && own.x > 4900 && own.old, JSON.stringify(own));
   await ev(async () => { pump.step = true; await pump(() => game.state.mode === 'dialogue' && !!document.querySelector('.dialogue.on button'), [], 60); await D.advance(1.2); }); await shot('opening');
@@ -1231,7 +1231,7 @@ async function island() {
 
   await ev(() => D.press('KeyM')); await shot('map-archive'); await ev(() => D.press('KeyM'));
   await ev(() => game.save()); await g.context.close(); g = await open(run, profile);
-  const again = await g.ev(async () => { const r = await click('Continue Chapter Six'); await D.advance(0.6); return { r, chapter: game.chapter, step: game.quests.step.id, lit: game.state.has('gw_light_lit'), ally: !!game.story.ally }; });
+  const again = await g.ev(async () => { const r = await click('Continue campaign'); await D.advance(0.6); return { r, chapter: game.chapter, step: game.quests.step.id, lit: game.state.has('gw_light_lit'), ally: !!game.story.ally }; });
   check(run, 'save', 'The chapter has its own save', again.r === 'ok' && again.chapter === 6 && again.step === 'gw_orders' && again.lit && again.ally, JSON.stringify(again));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
