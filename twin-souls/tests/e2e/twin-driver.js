@@ -102,7 +102,7 @@
   window.click = async (text) => {
     if (text === 'Start this puzzle again') { g.propose('again'); await D.settled(); return 'ok'; } if (text === 'Resume') return 'ok';
     if (!desk.title) { await D.friend((t) => { D.page = t; }, text); const r = await click(text); for (let i = 0; i < 100 && document.querySelector('.menu.on:not(.coop)'); i++) await D.real(20); return r; }
-    if (text === 'Continue campaign') { const last = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((c) => g.saves.load(c)).find(Boolean); begin(last); await desk.commit(); return 'ok'; }
+    if (text === 'Continue campaign') { const last = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((c) => g.saves.load(c)).filter(Boolean).sort((x, y) => y.savedAt - x.savedAt)[0]; begin(last); await desk.commit(); return 'ok'; }
     if (text === 'Start new campaign') { desk.wanted = 1; desk.own = false; } if (text === 'Bring my own Kael') desk.own = true; if (text === 'Start with a ready-made Kael') desk.own = false;
     if (['Story', 'Normal', 'Hard'].includes(text)) { out({ t: 'difficulty', difficulty: text.toLowerCase() }); if (desk.wanted === 1) g.startNew(); else g.startChapter(desk.wanted, !!desk.own); await desk.commit(); } return 'ok';
   };
