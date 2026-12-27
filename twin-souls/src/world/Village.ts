@@ -1,5 +1,5 @@
 /** Builds Harrowmere: the houses from data/village.ts, plus the special buildings and landmarks. */
-import { Color3, CreatePlane, Mesh, TransformNode, Vector3, type Scene } from '@babylonjs/core';
+import { Color3, CreatePlane, Mesh, type PBRMaterial, TransformNode, Vector3, type Scene } from '@babylonjs/core';
 import { CHAPEL, CHAPEL_STAIR, HOUSES, HUNTERS_CAMP, SMITHY, STANDING_STONES, TAVERN, TAVERN_HATCH } from '../data/village';
 import type { Atmosphere } from './Atmosphere';
 import { Builder } from './Builder';
@@ -11,7 +11,9 @@ import { barrel, bench, brazier, cart, crate, fence, grave, rubble, table, torch
 import { randomFrom } from './Noise';
 import { terrainHeight } from './Terrain';
 
-export interface VillageParts { movables: Movable[]; glyphs: Record<Glyph, Mesh> }
+/** Colour of the shafts of light in the chapel, in full sunshine. */
+export const SHAFT_LIGHT = new Color3(0.30, 0.225, 0.14);
+export interface VillageParts { movables: Movable[]; glyphs: Record<Glyph, Mesh>; /** The shafts of light in the chapel. */ shaft: PBRMaterial }
 
 export function buildVillage(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere, root: TransformNode): VillageParts {
   const make = (parent = root) => new Builder(scene, materials, collision, atmosphere, parent);
@@ -19,10 +21,10 @@ export function buildVillage(scene: Scene, materials: Materials, collision: Coll
   for (const house of HOUSES) { const b = make(); ruin(b, house); extras(b, house.id); b.finish(house.id, true); }
   tavern(make(), make, scene, root, collision, movables);
   smithy(make());
-  const glyphs = chapel(make(), make, scene, materials, root, collision, movables);
+  const { glyphs, shaft } = chapel(make(), make, scene, materials, root, collision, movables);
   square(make());
   outskirts(make());
-  return { movables, glyphs };
+  return { movables, glyphs, shaft };
 }
 
 /** Details that belong to one particular house. */
@@ -101,7 +103,7 @@ function smithy(b: Builder): void {
   b.finish('smithy', true);
 }
 
-function chapel(b: Builder, make: Make, scene: Scene, materials: Materials, root: TransformNode, collision: CollisionWorld, movables: Movable[]): Record<Glyph, Mesh> {
+function chapel(b: Builder, make: Make, scene: Scene, materials: Materials, root: TransformNode, collision: CollisionWorld, movables: Movable[]): Omit<VillageParts, 'movables'> {
   ruin(b, { ...CHAPEL, noFloor: true, tallWindows: true });
   b.setFrame(0, 0, 0); b.random = randomFrom(50);
   // Buttresses along both sides, and the broken bell tower beside the door.
@@ -154,12 +156,12 @@ function chapel(b: Builder, make: Make, scene: Scene, materials: Materials, root
     const g = c.createLinearGradient(0, 0, n, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g; c.fillRect(0, 0, n, n); c.globalCompositeOperation = 'destination-in';
     const v = c.createLinearGradient(0, 0, 0, n); v.addColorStop(0, 'rgba(0,0,0,.9)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = v; c.fillRect(0, 0, n, n);
-  }, { emissive: new Color3(0.30, 0.225, 0.14), additive: true });
+  }, { emissive: SHAFT_LIGHT.clone(), additive: true });
   for (const [x, z, w] of [[-1.2, 44, 1.6], [1.4, 47.6, 2.2], [-0.6, 51, 1.4], [2.2, 54.4, 1.7]]) {
     const p = CreatePlane('shaft', { width: w, height: 9 }, scene);
     p.material = shaft; p.position.set(x - 1.5, 3.7, z - 1); p.rotation.set(0.32, 0.55, -0.5); p.parent = root; p.isPickable = false;
   }
-  return glyphs;
+  return { glyphs, shaft };
 }
 
 function square(b: Builder): void {

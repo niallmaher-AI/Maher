@@ -14,6 +14,7 @@ import type { Materials } from './Materials';
 import { GATE, halfWidth, LEDGE, mountainHeight, PASS, RAVINE, roadHeight, roadX, snowAt } from './MountainShape';
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
+import { WeatherPlugin } from './Shaders';
 import { buildVault } from './Vault';
 import { barrel, brazier, cart, crate, rubble, table, torch } from './Props';
 
@@ -68,7 +69,7 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
   const base = materials.get('dirt'), m = base.clone('mountain-paint') as PBRMaterial;
   m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.6; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92;
+  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.6; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92; new WeatherPlugin(m, false);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
