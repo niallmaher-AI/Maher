@@ -12,7 +12,7 @@ import { Builder } from './Builder';
 import { waterSurface } from './City';
 import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
-import { ACROSS, BALANCE, BOTHY, CAIRN, CLEFT, DOWN, FIRST_CUT, FOLD, GATE_Z, HOOTER, LODGE, MOOR, moorHeight, MOSS, MX, PEAT, QUARRY, RING, SISTERS, SMITHY, TUSSOCK, tussockAt, WAYHOUSE, WEIGHT_SPOTS } from './MoorShape';
+import { ACROSS, BALANCE, BOTHY, CAIRN, CLEFT, DOWN, FIRST_CUT, FOLD, GATE_Z, HOOTER, LODGE, MOOR, moorHeight, MOSS, MX, onTrail, PEAT, QUARRY, RING, SISTERS, SMITHY, trailX, TUSSOCK, tussockAt, WAYHOUSE, WEIGHT_SPOTS } from './MoorShape';
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, bed, bench, cart, chest, crate, rubble, table, torch } from './Props';
@@ -42,7 +42,7 @@ export function buildMoor(scene: Scene, materials: Materials, collision: Collisi
   ground(scene, materials, root); waterSurface(scene, root, { minX: MOSS.minX - 26, maxX: MOSS.maxX + 26, minZ: MOSS.minZ - 0.6, maxZ: MOSS.maxZ + 0.6 }, 'moss-water').position.y = -0.24;
   edges(b); plants(b); road(b); south(b); moss(b); north(b); cleft(b); quarry(b); houses(b); dress(b, 'moor-things', MOOR_THINGS);
   // Bent grass and heather over the whole moor and the hills round it, and none on the road, in the water or indoors.
-  const roofed: [{ x: number; z: number }, number, number][] = [[BOTHY, 4.4, 4.9], [PEAT, 3.9, 4.9], [WAYHOUSE, 4.4, 4.9], [CAIRN, 2, 2.6]], open = (x: number, z: number) => !roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d) && !(z > MOSS.minZ - 0.8 && z < MOSS.maxZ + 0.8) && z < 45;
+  const roofed: [{ x: number; z: number }, number, number][] = [[BOTHY, 4.4, 4.9], [PEAT, 3.9, 4.9], [WAYHOUSE, 4.4, 4.9], [CAIRN, 2, 2.6]], open = (x: number, z: number) => !roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d) && !(z > MOSS.minZ - 0.8 && z < MOSS.maxZ + 0.8) && z < 45 && !onTrail(x, z) && !WEIGHT_SPOTS.some((w) => Math.hypot(x - w.x, z - w.z) < 1.2);
   const near = { minX: MX - 66, maxX: MX + 66, minZ: -78, maxZ: 46 };
   new Meadow(scene, materials, root)
     .grow({ kind: 'turf', area: near, dense: 3.6, size: [0.5, 1.15], seed: 771, height: moorHeight, where: (x, z) => { const c = moorCover(x, z); return open(x, z) ? (1 - c.way) ** 2 * (1 - c.rock) * (1 - c.ling * 0.8) * (0.3 + c.big) : 0; } })
@@ -166,7 +166,7 @@ function moss(b: Builder): void {
 function trail(d: Builder, who: 'solara' | 'umbra'): void {
   const side = who === 'solara' ? -1 : 1;
   for (let z = -46; z < 43; z += 0.62) {
-    if (z > MOSS.minZ - 0.6 && z < MOSS.maxZ + 0.6) continue; const x = MX + side * (4.6 + Math.sin(z * 0.11) * 1.3 - step01(18, 30, z) * 1.4 + step01(30, 42, z) * 0.6), y = moorHeight(x, z);
+    if (z > MOSS.minZ - 0.6 && z < MOSS.maxZ + 0.6) continue; const x = trailX(side, z), y = moorHeight(x, z);
     if (who === 'solara') { for (let k = 0; k < 6; k++) d.ball('cloth', x + d.between(-0.42, 0.42), y + d.between(0.06, 0.26), z + d.between(-0.32, 0.32), 0.09, 0.13, 0.09, { tint: [0.85, 0.36, 0.8] }); if (d.random() < 0.3) d.ball('plaster', x + d.between(-0.4, 0.4), y + 0.32, z, 0.1, 0.1, 0.1, { tint: GORSE }); }
     else { d.ball('plaster', x + d.between(-0.2, 0.2), y + 0.005, z, 0.95, 0.045, 0.8, { ry: d.random() * 3, tint: [1.7, 1.85, 2.1] }); const foot = Math.round(z / 0.62) % 2 ? 0.11 : -0.11; d.ball('dirt', x + foot, y + 0.028, z, 0.1, 0.02, 0.24, { tint: 0.4 }); }
   }

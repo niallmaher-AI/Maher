@@ -7,7 +7,7 @@
  * gate in a cleft, and beyond the gate the quarry, which is a hole with straight sides.
  */
 import type { Rect } from './CityShape';
-import { clamp, noise } from './Noise';
+import { clamp, noise, step01 } from './Noise';
 
 /** Everything further east than this belongs to the moor, and this is its middle. */
 export const MOOR_EDGE = 5500, MX = 6000;
@@ -23,6 +23,10 @@ export const MOSS: Rect = { minX: MX - 44, maxX: MX + 44, minZ: -8, maxZ: 6.4 };
 export const TUSSOCK = 2.4, ACROSS = 5, DOWN = 6;
 export const TUSSOCKS: Rect = { minX: MX - ACROSS * TUSSOCK / 2, maxX: MX + ACROSS * TUSSOCK / 2, minZ: MOSS.minZ, maxZ: MOSS.minZ + DOWN * TUSSOCK };
 export const tussockAt = (col: number, row: number): { x: number; z: number } => ({ x: TUSSOCKS.minX + (col + 0.5) * TUSSOCK, z: TUSSOCKS.minZ + (row + 0.5) * TUSSOCK });
+
+/** The line of flowers or of frost that one of the twins has left beside the road: -1 is Solara's side, 1 is Umbra's. Nothing grows over it, because it shows the way. */
+export const trailX = (side: -1 | 1, z: number): number => MX + side * (4.6 + Math.sin(z * 0.11) * 1.3 - step01(18, 30, z) * 1.4 + step01(30, 42, z) * 0.6);
+export const onTrail = (x: number, z: number): boolean => z < 44 && Math.min(Math.abs(x - trailX(-1, z)), Math.abs(x - trailX(1, z))) < 0.85;
 
 export const BOTHY = { x: MX - 20, z: -30 }, FOLD = { x: MX - 21, z: -17 }, PEAT = { x: MX + 22, z: -21 }, CAIRN = { x: MX + 3.6, z: -46.5 };
 /** Two standing stones, close together. Every map calls them the Sisters, and nobody knows why. */
