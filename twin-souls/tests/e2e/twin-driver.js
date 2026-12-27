@@ -115,7 +115,7 @@
     const seen = new WeakMap(), wait = (b, ms) => { const t = performance.now(); if (!seen.has(b)) seen.set(b, t); return t - seen.get(b) < ms; }; let far = 0;
     for (;;) {
       await D.real(20); if (D.alone || !wire.playing) continue; const paper = document.querySelector('.paper-wrap.on button'); if (paper) { if (!wait(paper, 140)) paper.click(); continue; }
-      const page = [...document.querySelectorAll('.menu.on:not(.coop) button')]; if (page.length) { if (!wait(page[0], 60)) { (page.find((b) => D.page && b.innerText.includes(D.page)) ?? page[0]).click(); } continue; }
+      const page = [...document.querySelectorAll('.menu.on:not(.coop) button')]; if (page.length) { const said = page.find((b) => D.page && b.innerText.includes(D.page)); if (!wait(page[0], said ? 60 : 3000)) (said ?? page[0]).click(); continue; }
       if (document.querySelector('.dialogue.on .name-box')) continue; // The first page gives the name.
       const talk = [...document.querySelectorAll('.dialogue.on .choices button')]; if (talk.length) { if (wait(talk[0], 140)) continue; if (talk.length === 1) { if (!wait(talk[0], 200)) { talk[0].click(); seen.set(talk[0], performance.now() + 1500); } } else { const b = talk.find((x) => x.classList.contains('theirs') && !x.classList.contains('mine')); b?.click(); } continue; }
       if (g.state.mode === 'combat') { D.chooseIn(); continue; }
