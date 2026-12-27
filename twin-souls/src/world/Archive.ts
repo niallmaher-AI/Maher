@@ -15,6 +15,8 @@ import type { Materials } from './Materials';
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, bed, bench, brazier, chest, crate, table, torch } from './Props';
+import { ARCHIVE_THINGS, ISLAND_THINGS } from '../data/dressing';
+import { dress } from './Things';
 import { Meadow } from './Growth';
 import { GrainPlugin, WeatherPlugin } from './Shaders';
 import { hanging, shellWalls, type Skin } from './UnderCity';
@@ -38,7 +40,7 @@ export function buildArchive(scene: Scene, materials: Materials, collision: Coll
   ground(scene, materials, root);
   openSea(scene, root, AX, SEA_Y, 0);
   shore(b); jetty(b); houses(b); oldLight(b);
-  shells(b); longDesk(b); reading(b); sideRooms(b); redRoom(b);
+  shells(b); longDesk(b); reading(b); sideRooms(b); redRoom(b); dress(b, 'island-things', ISLAND_THINGS); dress(b, 'archive-things', ARCHIVE_THINGS, ARCHIVE_Y);
   // The pale grass of the shore grows on the turf. None grows indoors, in the garden or where people walk.
   const roofed: [{ x: number; z: number }, number, number][] = [[BOATHOUSE, 4.4, 4.9], [KEEPER, 3.9, 4.9], [WAXHOUSE, 3.9, 4.9], [GATEHOUSE, 5.4, 4.4], [LIGHT, 2.4, 2.4], [{ x: KEEPER.x - 0.9, z: KEEPER.z + 8.2 }, 3.4, 2.3]], open = (x: number, z: number) => !roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d);
   const turf = (x: number, z: number) => { const c = islandCover(x, z); return open(x, z) ? c.grass * (1 - c.way) ** 2 * (0.25 + c.big) : 0; }, land = { minX: ISLAND.minX - 2, maxX: ISLAND.maxX + 2, minZ: ISLAND.minZ, maxZ: ISLAND.maxZ + 1 };
@@ -48,7 +50,7 @@ export function buildArchive(scene: Scene, materials: Materials, collision: Coll
 
 /** How much lamplight there is inside the rock, besides the flames nearest to Kael. */
 export function archiveLight(x: number, z: number): number {
-  const p = ROOMS.find((o) => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ); return p ? { street: 0.4, house: 0.62, chapel: 0.56, hall: 0.6, way: 0.5, door: 0.5 }[p.style] : 0;
+  const p = ROOMS.find((o) => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ); return p ? { street: 0.4, house: 0.62, chapel: 0.56, hall: 0.85, way: 0.5, door: 0.5 }[p.style] : 0;
 }
 
 // --- The island --------------------------------------------------------------------

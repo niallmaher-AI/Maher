@@ -10,7 +10,7 @@ import type { Materials } from './Materials';
 import { randomFrom } from './Noise';
 import { WindPlugin } from './Shaders';
 
-export type Plant = 'grass' | 'turf' | 'stubble' | 'heather' | 'marram';
+export type Plant = 'grass' | 'turf' | 'stubble' | 'heather' | 'marram' | 'leaves';
 type Rgb = [number, number, number];
 interface Look {
   /** Blades in the picture, how tall they are at least and at most (1 is the whole picture), and how far they lean. */
@@ -19,6 +19,8 @@ interface Look {
   root: Rgb; middle: [Rgb, Rgb]; tip: [Rgb, Rgb];
   /** Small flowers along the upper half. */
   flower?: Rgb;
+  /** Leaves all along each blade, from the greenest to the reddest. */
+  leaf?: [Rgb, Rgb];
   tint: Rgb; /** How far the wind moves the tips, in metres. */ wind: number;
 }
 const LOOKS: Record<Plant, Look> = {
@@ -28,6 +30,8 @@ const LOOKS: Record<Plant, Look> = {
   // What is left standing after the corn has been cut: short, straight and pale.
   stubble: { blades: 42, low: 0.28, high: 0.62, lean: 0.16, thick: 0.006, root: [110, 92, 54], middle: [[164, 142, 90], [184, 158, 102]], tip: [[204, 180, 124], [220, 196, 138]], tint: [0.86, 0.84, 0.74], wind: 0.03 },
   heather: { blades: 120, low: 0.25, high: 0.9, lean: 0.5, thick: 0.004, root: [32, 24, 18], middle: [[66, 52, 38], [84, 60, 48]], tip: [[96, 74, 66], [122, 88, 84]], flower: [146, 92, 128], tint: [0.8, 0.74, 0.76], wind: 0.05 },
+  // A spray of leaves on a twig, turning. Trees carry these (see Meadow.hang).
+  leaves: { blades: 9, low: 0.6, high: 0.95, lean: 0.9, thick: 0.002, root: [58, 42, 26], middle: [[70, 50, 30], [78, 54, 30]], tip: [[80, 56, 32], [86, 58, 34]], leaf: [[120, 104, 44], [176, 92, 36]], tint: [0.86, 0.84, 0.76], wind: 0.07 },
   marram: { blades: 80, low: 0.4, high: 0.98, lean: 0.6, thick: 0.0032, root: [44, 44, 28], middle: [[108, 112, 76], [128, 122, 82]], tip: [[158, 156, 112], [184, 172, 124]], tint: [0.8, 0.84, 0.74], wind: 0.22 },
 };
 
@@ -41,6 +45,7 @@ function picture(materials: Materials, kind: Plant): PBRMaterial {
       const out = (r() + r() + r()) / 1.5 - 1, x = s * (0.5 + out * 0.3), lean = (out * 0.22 + (r() - 0.5) * l.lean) * s, h = s * (l.low + r() * (l.high - l.low)), w = s * (l.thick + r() * 0.007), t = 0.55 + r() * 0.5, g = c.createLinearGradient(0, s, 0, s - h), dry = r();
       g.addColorStop(0, mix([l.root, l.root], 0, t)); g.addColorStop(0.5, mix(l.middle, dry, t)); g.addColorStop(1, mix(l.tip, dry, t));
       c.fillStyle = g; c.beginPath(); c.moveTo(x - w, s); c.quadraticCurveTo(x - w + lean * 0.12, s - h * 0.6, x + lean, s - h); c.quadraticCurveTo(x + w + lean * 0.2, s - h * 0.55, x + w, s); c.fill();
+      if (l.leaf) for (let k = 0; k < 15; k++) { const u = 0.22 + k * 0.055, side = k % 2 ? 1 : -1; c.fillStyle = mix(l.leaf, r(), 0.65 + r() * 0.55); c.beginPath(); c.ellipse(x + lean * u * u + side * s * 0.028, s - h * u, s * (0.026 + r() * 0.014), s * 0.014, side * (0.3 + r() * 0.7), 0, 6.3); c.fill(); }
       if (l.flower && r() < 0.6) for (let k = 0; k < 7; k++) { const u = 0.55 + k * 0.075; c.fillStyle = mix([l.flower, l.flower], 0, 0.7 + r() * 0.5); c.beginPath(); c.arc(x + lean * u * u + (r() - 0.5) * s * 0.02, s - h * u, s * 0.0085, 0, 6.3); c.fill(); }
     }
   }, { cutout: true });
@@ -69,8 +74,8 @@ export interface Growing {
   /** Smallest and largest, where 1 is 60 cm tall, and how much taller than wide. */ size: [number, number]; tall?: number;
   seed: number;
 }
-/** The side of a square that is drawn or left out as a whole, in metres. */
-const SQUARE = 28;
+/** The side of a square that is drawn or left out as a whole, in metres, and how far off a square of short plants is still drawn. Beyond that the painted ground looks the same. */
+const SQUARE = 38, SEEN = 95;
 
 /** Plants that can make way for a floor and grow back when it has gone. */
 export class Meadow {
@@ -87,9 +92,15 @@ export class Meadow {
     const first = tuftMesh(this.scene, this.materials, g.kind); first.setEnabled(false); first.parent = this.parent;
     for (const list of squares.values()) {
       const mesh = first.clone(g.kind, this.parent), now = new Float32Array(list); mesh.makeGeometryUnique(); mesh.setEnabled(true); mesh.thinInstanceSetBuffer('matrix', now, 16, false); mesh.thinInstanceRefreshBoundingInfo(true);
-      mesh.receiveShadows = true; mesh.isPickable = false; this.patches.push({ mesh, now, full: now.slice() });
+      mesh.receiveShadows = true; mesh.isPickable = false; mesh.addLODLevel(SEEN, null); this.patches.push({ mesh, now, full: now.slice() });
     }
     first.dispose(); return this;
+  }
+  /** Hangs sprays of leaves on a tree, all round each of these points. */
+  hang(points: readonly { x: number; y: number; z: number; size: number }[], seed: number): Mesh {
+    const mesh = tuftMesh(this.scene, this.materials, 'leaves'), random = randomFrom(seed), list: number[] = [];
+    for (const p of points) for (let i = 0; i < 5; i++) { const s = p.size * (0.8 + random() * 0.5); Matrix.Compose(new Vector3(s, s, s), Quaternion.RotationYawPitchRoll(random() * 6.283, (random() - 0.5) * 2.6, (random() - 0.5) * 2.6), new Vector3(p.x + (random() - 0.5) * 0.5, p.y + (random() - 0.6) * 0.4, p.z + (random() - 0.5) * 0.5)).toArray(list, list.length); }
+    mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true); mesh.thinInstanceRefreshBoundingInfo(true); mesh.receiveShadows = true; mesh.isPickable = false; mesh.parent = this.parent; return mesh;
   }
   /** Hides whatever grows inside these rectangles, so that it does not come up through floors. */
   clear(areas: Rect[]): void {
