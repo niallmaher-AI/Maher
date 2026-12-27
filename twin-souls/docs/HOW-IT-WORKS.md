@@ -248,6 +248,16 @@ A detailed building is expensive to test for contact. The game uses invisible bo
 
 Asking the graphics card to draw is slow each time, whatever the size of the object. `MeshBatch.ts` joins everything in a building that shares a material into one object, so that a wall of a hundred stones is a single request.
 
+### Detail on the ground
+
+Three things make Chapters Five to Seven look lived in (Two and Eight have the first of them, and Eight has the second), and each is a list or a rule and not a drawing by hand.
+
+- **The ground** is one large painted picture, which is a blur when you stand on it. `GrainPlugin` in `world/Shaders.ts` lays the fine grain of two real scanned surfaces over the paint, turf in one part and earth in another, and keeps the painted colours.
+- **What grows** comes from `world/Growth.ts`. `Meadow.grow()` is given a kind of plant and a rule that answers one question: how likely is a plant to grow at this point? The rule uses the same figures as the paint (`campCover`, `islandCover`, `moorCover`), so grass stops exactly where the trodden mud begins. There are about 35,000 tufts in a chapter, but they are copies of one shape, so they cost very little.
+- **What people have left about** is in `data/dressing.ts`. One line is one thing: what it is, where, and which way it faces. The drawings are in `world/Things.ts`. To add a washing line to the camp, add one line. `tests/unit/dressing.test.ts` then checks that it is not in the way of a person, a path, a patrol or a puzzle.
+
+Interactions with `_look_` in their id are only for looking at. They give nothing and ask for nothing, so a player who walks past has missed no part of the story.
+
 ### How the picture is made
 
 A 3D picture is triangles (the shape), materials (what the surface is like) and light. Most of the realism comes from the last two.
@@ -348,6 +358,8 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
 | How strong each group tactic is, and how often it is used | `TACTICS` in `src/combat/Tactics.ts` |
 | Which enemies know which tactic | `DRILL` in `src/data/enemies.ts` |
+| Where the small objects stand in Chapters Five to Seven | `src/data/dressing.ts` |
+| What grows, how thickly, and its colours | `LOOKS` in `src/world/Growth.ts`, and the `grow()` calls in `Camp.ts`, `Archive.ts`, `Moor.ts` |
 | How close the camera stands in a fight | `LENS` and the first line of `chooseGround` in `src/combat/Staging.ts` |
 | How strongly each expression shows, and which words bring it out | `MOODS` and the lists of words in `src/player/Expression.ts` |
 | How people strike and gesture | `STYLES` and `ACTIONS` in `src/player/Poses.ts` |

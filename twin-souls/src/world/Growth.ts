@@ -10,7 +10,7 @@ import type { Materials } from './Materials';
 import { randomFrom } from './Noise';
 import { WindPlugin } from './Shaders';
 
-export type Plant = 'grass' | 'turf' | 'stubble' | 'heather' | 'marram' | 'leaves';
+export type Plant = 'grass' | 'turf' | 'stubble' | 'heather' | 'marram' | 'leaves' | 'pale';
 type Rgb = [number, number, number];
 interface Look {
   /** Blades in the picture, how tall they are at least and at most (1 is the whole picture), and how far they lean. */
@@ -32,6 +32,8 @@ const LOOKS: Record<Plant, Look> = {
   heather: { blades: 120, low: 0.25, high: 0.9, lean: 0.5, thick: 0.004, root: [32, 24, 18], middle: [[66, 52, 38], [84, 60, 48]], tip: [[96, 74, 66], [122, 88, 84]], flower: [146, 92, 128], tint: [0.8, 0.74, 0.76], wind: 0.05 },
   // A spray of leaves on a twig, turning. Trees carry these (see Meadow.hang).
   leaves: { blades: 9, low: 0.6, high: 0.95, lean: 0.9, thick: 0.002, root: [58, 42, 26], middle: [[70, 50, 30], [78, 54, 30]], tip: [[80, 56, 32], [86, 58, 34]], leaf: [[120, 104, 44], [176, 92, 36]], tint: [0.86, 0.84, 0.76], wind: 0.07 },
+  // The grass of the quiet country. Every blade is as high as every other, and there is no wind.
+  pale: { blades: 170, low: 0.36, high: 0.42, lean: 0.62, thick: 0.0042, root: [150, 158, 146], middle: [[176, 184, 170], [186, 190, 178]], tip: [[204, 210, 196], [214, 216, 204]], tint: [0.8, 0.81, 0.76], wind: 0 },
   marram: { blades: 80, low: 0.4, high: 0.98, lean: 0.6, thick: 0.0032, root: [44, 44, 28], middle: [[108, 112, 76], [128, 122, 82]], tip: [[158, 156, 112], [184, 172, 124]], tint: [0.8, 0.84, 0.74], wind: 0.22 },
 };
 
@@ -49,7 +51,7 @@ function picture(materials: Materials, kind: Plant): PBRMaterial {
       if (l.flower && r() < 0.6) for (let k = 0; k < 7; k++) { const u = 0.55 + k * 0.075; c.fillStyle = mix([l.flower, l.flower], 0, 0.7 + r() * 0.5); c.beginPath(); c.arc(x + lean * u * u + (r() - 0.5) * s * 0.02, s - h * u, s * 0.0085, 0, 6.3); c.fill(); }
     }
   }, { cutout: true });
-  if (!known) { new WindPlugin(m, l.wind, false); m.twoSidedLighting = false; m.roughness = 1; m.albedoColor = new Color3(...l.tint); }
+  if (!known) { if (l.wind) new WindPlugin(m, l.wind, false); m.twoSidedLighting = false; m.roughness = 1; m.albedoColor = new Color3(...l.tint); }
   return m;
 }
 const made = new WeakMap<Materials, Set<Plant>>();

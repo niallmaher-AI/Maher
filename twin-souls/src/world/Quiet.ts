@@ -17,7 +17,8 @@ import type { Materials } from './Materials';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
 import { barrel, bed, bench, chest, crate, table } from './Props';
 import { ANNIS, DOORSTEP, EDDA, FERRY, FIELD, GATE, GATEWAY, LODGE, MUSTER, QUIET_EDGE, quietHeight, QX, RIVER, SPACE, STEP, VILLAGE, VOSS } from './QuietShape';
-import { WeatherPlugin } from './Shaders';
+import { Meadow } from './Growth';
+import { GrainPlugin, WeatherPlugin } from './Shaders';
 
 type Rgb = [number, number, number];
 const AREA = { minX: QX - 100, maxX: QX + 100, minZ: -120, maxZ: 140 };
@@ -33,8 +34,17 @@ export function buildQuiet(scene: Scene, materials: Materials, collision: Collis
   const root = new TransformNode('quiet', scene), b = new Builder(scene, materials, collision, atmosphere, root); b.random = randomFrom(808);
   ground(scene, materials, root); waterSurface(scene, root, { minX: QX - 90, maxX: QX + 90, minZ: RIVER.south - 0.4, maxZ: RIVER.north + 0.4 }, 'quiet-water').position.y = -0.3;
   edges(b); doorstep(b); village(b); river(b); field(b); gate(b);
+  // Grass that is all of one height, and stops in a clean line at the road and the walls.
+  const roofed: [{ x: number; z: number }, number, number][] = [[EDDA, 4.4, 4.9], [VOSS, 4.4, 4.9], [ANNIS, 4.4, 4.9], [FERRY, 3.9, 4.4], [MUSTER, 4.4, 5.9], [LODGE, 4.4, 4.4]];
+  new Meadow(scene, materials, root).grow({ kind: 'pale', area: { minX: QX - 52, maxX: QX + 52, minZ: -66, maxZ: 60 }, dense: 5, size: [0.78, 0.86], seed: 881, height: quietHeight, where: (x, z) => { const c = quietCover(x, z); return Math.max(c.road, c.stone, c.silt) > 0.35 || c.trodden > 0.5 || roofed.some(([h, w, d]) => Math.abs(x - h.x) < w && Math.abs(z - h.z) < d) ? 0 : 0.8; } });
   const apart = (name: string, draw: (d: Builder) => void): TransformNode => { const node = new TransformNode(name, scene); node.parent = root; const d = new Builder(scene, materials, collision, atmosphere, node); draw(d); d.build(name, scene, materials, node, false); return node; };
   return { root, boat: apart('boat', boat), barley: apart('barley', (d) => { for (const [x, z, y] of [[-0.24, 0, 0], [0.26, 0.05, 0], [0.02, 0.02, 0.34]]) d.ball('cloth', x, y + 0.2, z, 0.48, 0.42, 0.62, { tint: [0.95, 0.8, 0.5] }); }) };
+}
+
+/** The white road, where the dead stand in line, the paving before the gate and the silt of the river, each from 0 to 1. */
+function quietCover(x: number, z: number): { road: number; trodden: number; stone: number; silt: number } {
+  const road = step01(2.5, 1.3, Math.abs(x - QX) + (noise(x * 0.4, z * 0.4, 184) - 0.5)) * (z > STEP.minZ && z < GATE.z ? 1 : 0), trodden = step01(3, 0.5, Math.max(Math.abs(x - QX) - 11, Math.abs(z - 33) - 6)), stone = step01(48, 51, z) * step01(20, 17, Math.abs(x - QX)), silt = step01(2.4, 0.2, Math.max(RIVER.south - z, z - RIVER.north));
+  return { road, trodden, stone, silt };
 }
 
 /** The ground is grass that has been bleached, with a white road up the middle of it. */
@@ -50,14 +60,14 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
   const S = 1024, pixels = new Uint8Array(S * S * 4);
   for (let j = 0, i = 0; j < S; j++) for (let k = 0; k < S; k++, i += 4) {
     const x = AREA.minX + (k + 0.5) / S * w, z = AREA.minZ + (j + 0.5) / S * d, big = fbm(x * 0.05, z * 0.05, 3, 181), fine = 0.86 + noise(x * 3.1, z * 3.1, 183) * 0.28;
-    const road = step01(2.5, 1.3, Math.abs(x - QX) + (noise(x * 0.4, z * 0.4, 184) - 0.5)) * (z > STEP.minZ && z < GATE.z ? 1 : 0), trodden = step01(3, 0.5, Math.max(Math.abs(x - QX) - 11, Math.abs(z - 33) - 6)), stone = step01(48, 51, z) * step01(20, 17, Math.abs(x - QX)), silt = step01(2.4, 0.2, Math.max(RIVER.south - z, z - RIVER.north));
+    const { road, trodden, stone, silt } = quietCover(x, z);
     const grass: Rgb = [lerp(0.33, 0.42, big), lerp(0.36, 0.44, big), lerp(0.32, 0.38, big)];
     for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(lerp(grass[c], [0.55, 0.55, 0.53][c], Math.max(road * 0.85, trodden * 0.6)), [0.47, 0.48, 0.51][c], stone * 0.8), [0.3, 0.31, 0.32][c], silt * 0.8) * fine) * 255;
-    pixels[i + 3] = 255;
+    pixels[i + 3] = (1 - Math.max(road, trodden * 0.6, stone, silt)) * 255; // For GrainPlugin: how much of this is turf.
   }
   const painted = RawTexture.CreateRGBATexture(pixels, S, S, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
   const base = materials.get('dirt'), m = base.clone('quiet-paint') as PBRMaterial; m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.level = 0.5; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.97; new WeatherPlugin(m, false);
+  m.bumpTexture = null; new GrainPlugin(m, painted, AREA, materials.textures('grass'), materials.textures('mud'), 0.6); m.metallicTexture = null; m.metallic = 0; m.roughness = 0.97; new WeatherPlugin(m, false);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
