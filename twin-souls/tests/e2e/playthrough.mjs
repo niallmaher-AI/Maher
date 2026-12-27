@@ -350,7 +350,7 @@ async function features() {
 
   // Automatic quality is the default and gives something up when the game is slow. A choice in Settings is left alone.
   const quality = await ev(() => {
-    const slow = () => { for (let i = 0; i < 400; i++) game.watchSpeed(1 / 20); return game.graphics; }, base = () => game.world.atmosphere.picture.base, set = (q) => { game.settings.quality = q; game.applySettings(); };
+    const slow = () => { for (let i = 0; i < 400; i++) game.watchSpeed(game.graphics.includes('step 1 ') || game.settings.quality !== 'auto' ? 1 / 20 : 1 / 58); return game.graphics; }, base = () => game.world.atmosphere.picture.base, set = (q) => { game.settings.quality = q; game.applySettings(); };
     const first = game.graphics, later = slow(), given = game.world.atmosphere.picture.sharp; set('medium'); const chosen = `${slow()} ${base()}`; game.settings.autoStep = 0; set('auto'); return { first, later, given, chosen, back: game.graphics };
   });
   check(run, 'quality', 'Graphics quality looks after itself, and leaves a choice alone', quality.first.includes('step 1') && !quality.later.includes('step 1 ') && quality.given < 1 && quality.chosen === 'medium medium' && quality.back.includes('step 1'), JSON.stringify(quality));
