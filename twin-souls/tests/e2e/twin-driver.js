@@ -98,6 +98,8 @@
   for (const [owner, path, names] of [[g.inventory, 'inventory', ['add', 'remove', 'equip', 'unequip']], [g.stats, 'stats', ['spendPoint']], [g.state, 'state', ['set']]]) for (const name of names) {
     const own = owner[name]; owner[name] = function (...x) { if (!desk.on && !/\/assets\/|\/src\//.test(new Error().stack.split('\n')[2] ?? '')) void D.friend((where, what, y) => { game[where][what](...y); }, path, name, x); return own.apply(this, x); };
   }
+  // The friend may set something off on the way. A person would hear it out, and then do what they were going to do.
+  { const once = window.act; window.act = async (id, answers) => { for (let n = 0; ; n++) { const r = await once(id, answers); if (n > 1 || !/: (dialogue|combat|prompt was "")/.test(r)) return r; await window.pump?.(() => g.state.mode === 'explore', answers, 200); await D.settled(0); } }; }
   const click = window.click; window.chapter = async (word) => { desk.wanted = WORDS.indexOf(word) + 1; return 'ok'; };
   window.click = async (text) => {
     if (text === 'Start this puzzle again') { g.propose('again'); await D.settled(); return 'ok'; } if (text === 'Resume') return 'ok';
