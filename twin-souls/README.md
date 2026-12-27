@@ -214,7 +214,7 @@ This part contains spoilers.
 | Item | State |
 |---|---|
 | **Characters** | About twenty realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
-| **Animals, hidden finds and small props** | Simple placeholder shapes built in code |
+| **Animals other than the cat, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |

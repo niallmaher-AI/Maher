@@ -15,6 +15,8 @@ export const GUARD: Pose = { hips: [0, 0.35, 0], chest: [0.12, -0.1, 0], armR: [
 
 /** `hold` keeps the last pose until the action is cleared. `lying` actions set the height of the hips themselves. */
 export interface Action { frames: [time: number, pose: Pose][]; hold?: boolean; lying?: boolean; /** How quickly the body follows. Normally 26; a small number is slow and heavy. */ pace?: number }
+/** Kneeling, with the right arm out. `arm` is how far it is raised and `across` how far it reaches to the side. */
+const STROKE = (arm: number, across: number): Pose => ({ hips: [0.24, 0, 0], chest: [0.58, across * 0.5, 0], head: [0.3, 0, 0], armL: [-0.55, 0, 0.1], elbowL: [-0.75, 0, 0], armR: [arm, across, -0.12], elbowR: [-0.25, 0, 0], handR: [0.35, 0, 0], legL: [-1.55, 0, 0], kneeL: [1.6, 0, 0], legR: [-0.1, 0, 0], kneeR: [1.65, 0, 0], drop: 0.43 });
 /** Blows land at a fixed moment, which CombatStage.ts relies on: 0.36 s into `attack` and 0.72 s into `heavy`. */
 export const ACTIONS: Record<ActionName, Action> = {
   attack: { frames: [[0.22, { chest: [-0.15, 0.7, 0], armR: [-2.5, 0, 0.5], elbowR: [-1.1, 0, 0], armL: [0.3, 0, -0.4] }], [0.36, { chest: [0.4, -0.7, 0], armR: [-0.75, -0.5, -0.3], elbowR: [-0.15, 0, 0], armL: [0.6, 0, -0.5], legR: [-0.5, 0, 0], kneeR: [0.5, 0, 0], legL: [0.45, 0, 0] }], [0.55, { chest: [-0.1, -0.7, 0], armL: [-2.4, 0, -0.4], elbowL: [-0.9, 0, 0], armR: [0.2, 0, 0.4] }], [0.7, { chest: [0.4, 0.6, 0], armL: [-0.7, 0.5, 0.3], elbowL: [-0.1, 0, 0], armR: [0.5, 0, 0.5] }], [1.0, {}]] },
@@ -33,6 +35,8 @@ export const ACTIONS: Record<ActionName, Action> = {
   /** Still on one knee, but looking up. */
   gaze: { hold: true, lying: true, pace: 2.6, frames: [[0.6, { hips: [0, 0, 0], chest: [-0.02, 0, 0], head: [-0.22, 0, 0], armL: [-0.25, 0, -0.12], elbowL: [-0.45, 0, 0], armR: [-0.25, 0, 0.12], elbowR: [-0.45, 0, 0], legL: [-1.45, 0, 0], kneeL: [1.6, 0, 0], legR: [-0.05, 0, 0], kneeR: [1.65, 0, 0], drop: 0.43 }]] },
   kneel: { hold: true, lying: true, frames: [[0.6, { hips: [0.1, 0, 0], chest: [0.35, 0, 0], head: [0.45, 0, 0], armL: [-0.5, 0, 0.1], elbowL: [-0.7, 0, 0], armR: [-0.5, 0, -0.1], elbowR: [-0.7, 0, 0], legL: [-1.45, 0, 0], kneeL: [1.6, 0, 0], legR: [-0.05, 0, 0], kneeR: [1.65, 0, 0], drop: 0.43 }]] },
+  /** Down on one knee, stroking something small from its head along its back, three times. */
+  stroke: { lying: true, pace: 7, frames: [[0.45, STROKE(-1.2, -0.12)], ...[0, 1, 2].flatMap((n): [number, Pose][] => [[0.85 + n * 0.8, STROKE(-1.08, 0.22)], [1.25 + n * 0.8, STROKE(-1.28, -0.2)]]), [3.3, {}]] },
 };
 
 

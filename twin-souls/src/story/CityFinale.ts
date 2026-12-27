@@ -44,7 +44,7 @@ export class CityFinale {
       await g.dialogue.run('cat_meet');
       if (s.data.flags.cat_fate === 'saved') {
         g.audio.play('stone'); g.audio.play('crumble');
-        await g.fade(async () => { this.arrive(CX + 21.6, 0, -21.6, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; c.turn(-0.4, 1); c.resting = true; g.camera.frame(new Vector3(c.x + 0.75, 0.62, c.z + 1.25), new Vector3(c.x - 0.12, 0.3, c.z)); });
+        await g.fade(async () => { this.arrive(CX + 21.6, 0, -21.6, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; c.turn(-0.4, 1); c.resting = true; c.wash(6); g.camera.frame(new Vector3(c.x + 0.75, 0.62, c.z + 1.25), new Vector3(c.x - 0.12, 0.3, c.z)); });
         g.cityLife.purr(); await g.dialogue.run('cat_keep');
         if (s.has('cat_with')) await g.cityLife.nameCat(); else await g.fade(async () => { g.cityLife.reset(); });
       } else if (s.data.flags.cat_fate === 'lost') { await g.fade(async () => { this.arrive(last ? CX + 6.8 : CX + 27, 0, last ? -16 : CISTERN.minZ - 2, last ? 0 : Math.PI); }); }

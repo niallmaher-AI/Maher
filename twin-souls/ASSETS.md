@@ -13,7 +13,7 @@ The files were taken from two npm packages that carry them: `aframe-enviropacks`
 
 ## Made for this project
 
-Clothes, armour, cloaks, beards, weapons, movements, buildings, trees, grass, flames, mist, and the plaster, stonework, thatch, cloth, leather, mail and ash surfaces. These were made by the programs in `tools/art` and the code in `src`, some of them using the scans above as raw material.
+The cat: body, coat, eyes and movements. Clothes, armour, cloaks, beards, weapons, movements, buildings, trees, grass, flames, mist, and the plaster, stonework, thatch, cloth, leather, mail and ash surfaces. These were made by the programs in `tools/art` and the code in `src`, some of them using the scans above as raw material.
 
 ## Making it again
 
@@ -24,5 +24,6 @@ The programs need Python 3 with `numpy`, `scipy` and `pillow`. `sky` also needs 
 | `tools/art/materials.py` | `public/assets/materials` |
 | `tools/art/sky.py`, `bake-sky.mjs` | `public/assets/sky` |
 | `tools/art/people.py`, `wardrobe.py` | `public/assets/people` |
+| `tools/art/cat.py`, then `squeeze.mjs animals` | `public/assets/animals` (also needs `xatlas` and `fast_simplification`) |
 
 Each file begins with a note on how to run it.
