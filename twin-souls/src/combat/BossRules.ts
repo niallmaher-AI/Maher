@@ -157,6 +157,7 @@ export function guardRule(told = false): EncounterRule {
 /** A NIGHT AT THE WALL. Whoever has had to climb over Kael's barricades is tired before the fight begins. */
 export function waveRule(tired: number): EncounterRule {
   return {
+    tactics: true,
     begin: (c) => { if (tired) for (const e of c.enemies) e.health = Math.max(1, Math.round(e.health * (1 - tired))); },
     status: (c) => c.advice() || (tired && c.round === 1 ? 'They have come over your barricades, and it has cost them.' : ''),
   };

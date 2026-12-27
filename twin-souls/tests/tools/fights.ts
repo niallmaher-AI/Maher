@@ -69,7 +69,7 @@ export const KAELS = {
   lastEnd: { level: 23, might: 23, vigour: 22, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'sea_shell', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'candle_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
-function make(k: Kael): CombatPlayer {
+export function make(k: Kael): CombatPlayer {
   const state = new GameState(); state.data = newGame(); const d = state.data, inventory = new Inventory(state); state.set('swords_stirred'); k.flags?.forEach((f) => state.set(f));
   d.stats.level = k.level; d.stats.attributes = { might: k.might, vigour: k.vigour, spirit: k.spirit, guard: k.guard }; d.stats.energy = 60; d.inventory = { potion: k.potions }; for (const id of Object.values(k.gear)) d.inventory[id] = 2;
   d.equipment = { ...k.gear } as typeof d.equipment; if (k.powers) d.skills = [...BASIC_ABILITIES]; if (k.left) state.set('sword_left', k.left); if (k.eclipse) d.skills.push('eclipse');
@@ -132,15 +132,25 @@ const answered: Plan = (c, can) => { const speak = can('tell') ? 'tell' : 'vouch
 /** Before the First King: says a name when a great blow is coming that he cannot break, or when a crowd has gathered. */
 const naming: Plan = (c, can) => { const id = sensible(c, can), great = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can('name') && (great && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 7) ? 'name' : great ? id : eclipsing(c, can); };
 
+/** Whom to hit because of what the enemies are doing together: somebody who can be stopped, or somebody who is not covered. */
+const answerTo = (c: CombatManager, id: string): number | undefined => {
+  const doing = c.enemies.findIndex((e) => e.health > 0 && e.tactic && !e.tactic.spoiled), t = c.enemies[doing]?.tactic; if (!t) return undefined;
+  // Nobody lets go of an enemy who is almost beaten in order to turn another back.
+  if (t.kind === 'flank' && c.enemies.some((e, i) => i !== doing && e.health > 0 && e.health < e.maxHealth * 0.5)) return undefined;
+  if (t.kind === 'flank' || t.kind === 'withdraw' && id !== 'attack') return doing;
+  if (t.kind === 'guard' && id === 'attack') { const open = c.enemies.findIndex((e, i) => e.health > 0 && i !== doing && i !== t.partner); return open < 0 ? undefined : open; }
+  return undefined;
+};
+
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
-export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; first?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean } = {}): Result {
+export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; first?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean; /** Pays no attention to what the enemies do together. */ heedless?: boolean } = {}): Result {
   const [perfect, good] = PLAYERS[player], times = o.times ?? 1500; let won = 0, cost = 0, rounds = 0, seed = 7;
   const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   for (let n = 0; n < times; n++) {
     const p = make(kael), c = new CombatManager(enemies, p, o.rule?.() ?? {}, random, o.ally, () => difficulty); let hurt = 0, last = -1;
     while (c.outcome === 'ongoing' && c.round < 60) {
-      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => (o.even ? b.h - a.h : (o.turns ? Number(a.i === last) - Number(b.i === last) : 0) || a.h - b.h))[0].i; const target = heavy >= 0 ? heavy : o.first && c.enemies[0].health > 0 ? 0 : weakest; if (id === 'attack' || id === 'umbra_strike') last = target;
+      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => (o.even ? b.h - a.h : (o.turns ? Number(a.i === last) - Number(b.i === last) : 0) || a.h - b.h))[0].i; const target = heavy >= 0 ? heavy : o.first && c.enemies[0].health > 0 ? 0 : (o.heedless ? undefined : answerTo(c, id)) ?? weakest; if (id === 'attack' || id === 'umbra_strike') last = target;
       const before = c.player.stats.health; let healed = 0;
       for (const e of c.act(id, target, () => { const r = random(); return (r < perfect ? 'perfect' : r < perfect + good ? 'good' : 'ordinary') as Grade; })) if (e.t === 'playerHeal') healed += e.amount;
       hurt += before + healed - c.player.stats.health;

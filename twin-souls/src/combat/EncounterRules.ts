@@ -12,6 +12,8 @@ export interface EncounterRule {
   breakable?: false;
   /** False if the rest should not fight harder when one falls, because the fight has its own answer to that. */
   fury?: false;
+  /** True if the group may flank, guard and so on as well. Without it, only fights that have no rule of their own do. */
+  tactics?: boolean;
   /** Once, before anybody has moved. */
   begin?(c: CombatManager): void;
   /** One line of guidance shown above the actions. */

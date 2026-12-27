@@ -82,6 +82,15 @@ The first fight begins with three practice rings. **Story**, **Normal** and **Ha
 
 **Read what is coming.** Above each enemy is what it will do next. A heavy attack can be broken by striking that enemy with a sword's power, which costs it the turn. A perfect ordinary strike halves the blow. Story bosses follow their own rules, and say so.
 
+**Groups work together.** From the second round on, a group may do one of four things. The sign over the enemy says so, the enemy moves to where you can see it, and each has an answer. The villagers and soldiers of Chapter One's Forsaken do not know how, and most story bosses keep to their own rules.
+
+| Sign | What it does | The answer |
+|---|---|---|
+| **To your side** | Goes round to where Defend stops only 40% of its blow | Hit it, and it is turned back |
+| **On guard** | Covers a companion instead of attacking. Plain steel does half to both | A sword's power goes through and ends it, or fight somebody else |
+| **Falling back** | Steps back, instead of attacking, to recover some health. Once in a fight | A sword's power, or a perfect strike |
+| **As a pair** | Two strike together, and the second hits harder | Block the first blow well, and the second loses its force |
+
 **On Normal and Hard, enemies fight back harder.**
 
 - They learn. Each enemy's heavy attack can be broken only once. After that it is braced, and a sword's power only halves the blow.
