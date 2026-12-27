@@ -11,8 +11,9 @@
  * Seven play Chapter Eight: the village, the river and the field, with a cat and without, and then each way of meeting the debt.
  * Five play Chapter Ten: the way down, with everything still to put right and with nothing, and then each way that it can end.
  * Others try the fighting, comfort and backup features, a pretend game controller, and time and weather.
+ * One watches, skips and leaves the filmed conversations.
  * Another sneaks past patrols, talks to them, and hears what people say about it.
- * Name a run (saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, island, archive, ink, wax, dark, bright, sunny, moth, lamp, lace, served, duel, stood, guest, relief, home, stranger, judged, spared, daughter, late, early, freed, held, crowned or weather) to do only that one.
+ * Name a run (saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, island, archive, ink, wax, dark, bright, sunny, moth, lamp, lace, served, duel, stood, guest, relief, home, stranger, judged, spared, daughter, late, early, freed, held, crowned, weather or scenes) to do only that one.
  *
  *   npm run build && npm run test:e2e
  *
@@ -98,6 +99,7 @@ async function sanctuary(run, { ev, shot }) {
     game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (!film.seen) { film.seen = 1; film.hud = getComputedStyle(document.querySelector('.hud')).visibility; } t = now.time; film.time = t; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== last) { last = c; film.captions++; } if (skip && t > 2) D.tap('KeyX'); }; }, run === 'defeated');
   const f3 = await ev(() => settle('unity')); console.log(`      Trial of Unity: ${JSON.stringify(f3)}`);
   const three = await ev(() => game.state.has('trial_unity')); await shot('after-trial');
+  await ev(() => D.advance(1.5)); // The camera glides back behind Kael, and its lens with it.
   const film = await ev(() => ({ ...window.film, playing: game.cinema.playing, bars: getComputedStyle(document.querySelector('.cinema')).visibility, lens: game.camera.camera.fov, guardian: game.story.people.some((p) => p.id === 'guardian'), sword: !!game.scene.getTransformNodeByName('standing-sword'), rubble: game.scene.meshes.filter((m) => m.name === 'remains' && m.isEnabled()).length, mode: game.state.mode, lamps: game.world.atmosphere.sources.length }));
   check(run, 'film', run === 'defeated' ? 'The Guardian\'s death scene can be skipped' : 'The Guardian\'s death scene plays to the end', film.seen && (run === 'defeated' ? film.time < 3 : film.time > 18 && film.captions === 2) && !film.playing && film.bars === 'hidden' && film.lens === 0.95 && !film.guardian && film.sword && film.rubble === 1 && film.mode === 'explore', JSON.stringify(film));
   check(run, 15, 'All three trial stages can be completed', one && two && three, `Light ${one}, Shadow ${two}, Unity ${three}`);
@@ -637,7 +639,7 @@ async function weather() {
   const cost = await ev(async () => { const w = game.world.atmosphere, count = (sky) => { Object.assign(w.weather.sky, { weather: sky, left: 999 }); w.weather.settle(); game.world.update(0.01, game.player.x, 0, game.player.z); D.render(); return game.scene.getActiveMeshes().length; }; return { clear: count('clear'), rain: count('rain') }; });
   check(run, 'cost', 'Rain adds one drawn object', cost.rain - cost.clear <= 1, JSON.stringify(cost));
   // The same look at the King's city, whose streets are narrower and have hardly a lamp left burning.
-  await ev(async () => { game.startChapter(3, false); await D.advance(1); });
+  await ev(async () => { game.startChapter(3, false); game.director.clear(); await D.advance(1); });
   const city = await night([['c_gate', [2000, -78], [2000, -62]], ['c_lantern', [1987, -48], [1971, -48]], ['c_square', [1993, 10], [2007, 18]]]);
   check(run, 'city', 'The same is true in the streets of Ostrey, and the ground there stays readable', Object.values(city).every((s) => s.pixels > 500 && s.contrast >= 18 && s.turned > 400 && s.ground >= 22), JSON.stringify(city));
   await g.context.close(); rmSync(profile, { recursive: true, force: true });
@@ -874,7 +876,7 @@ async function finale() {
     const march = await ev(async ({ words }) => { const r = await pump(() => !!document.querySelector('.dialogue.on button') && game.story.people.filter((p) => p.id === 'extra').length > 15, words); await D.advance(1.5); return r; }, { words }); await shot(`${choice}-march-1`);
     await ev(async () => { for (let i = 0; i < 9 && !D.text().includes('Pell'); i++) { document.querySelector('.dialogue.on button')?.click(); await D.advance(1); await D.real(130); } await D.advance(1.2); }); await shot(`${choice}-march-2`);
     const end = await ev(async () => { pump.step = false; const r = await pump(() => !!document.querySelector('.menu.on.ending')); return { r, text: document.querySelector('.menu.on.ending')?.innerText.replace(/\n+/g, ' | ') }; }); await shot(`${choice}-end`);
-    const after = await ev(async () => { await click('Keep exploring'); await D.advance(0.5); const s = game.state.data; return { mode: game.state.mode, left: ['kerrow', 'ansel', 'pell', 'lowrie'].map((id) => game.story.people.some((p) => p.id === id)), step: game.quests.step.id, xp: s.stats.level * 10000 + s.stats.xp, thrale: game.story.people.some((p) => p.id === 'thrale'), extra: game.story.people.filter((p) => p.id === 'extra').length }; });
+    const after = await ev(async () => { await click('Keep exploring'); await D.advance(0.5); const s = game.state.data; return { mode: game.state.mode, said: game.state.mode === 'explore' ? '' : D.text(), left: ['kerrow', 'ansel', 'pell', 'lowrie'].map((id) => game.story.people.some((p) => p.id === id)), step: game.quests.step.id, xp: s.stats.level * 10000 + s.stats.xp, thrale: game.story.people.some((p) => p.id === 'thrale'), extra: game.story.people.filter((p) => p.id === 'extra').length }; });
     check(run, choice, names, asked[1] === 'dialogue' && begun.r.ok && begun.foes.includes(fight) && over.ok && march.ok && /End of Chapter Two/.test(end.text) && after.mode === 'explore' && after.left.join() === 'false,false,true,true' && after.step === 'm_free' && !after.thrale && !after.extra, JSON.stringify({ asked, begun, over, march, end, after })); return after;
   };
   const refused = await ending('refuse', ['No. I will not'], 'thrale', 'Refusing leads to the duel in the yard, the General\'s death and the march under Sergeant Kerrow');
@@ -1662,13 +1664,37 @@ function archiveHands() {
   /** Listens to the swords, and says what they said. */
   window.listen = async (times) => { const said = [], think = game.hud.think.bind(game.hud); game.hud.think = (t, ...a) => { said.push(t); return think(t, ...a); }; for (let i = 0; i < times; i++) { await D.press('KeyF'); await D.advance(2.7); } game.hud.think = think; return said; };
 }
+/** The great conversations are filmed. Whether they are watched or skipped, everything must be handed back as it was found. */
+async function scenes() {
+  const run = 'scenes', profile = mkdtempSync(join(tmpdir(), 'souls-')), g = await open(run, profile), { ev, shot } = g;
+  const first = await ev(async () => { game.startNew(); await D.advance(1); const d = game.director, el = document.querySelector('.directed'), up = { shown: !!d.filming, words: el.innerText, mode: game.state.mode }, from = D.pos();
+    D.key('keydown', 'KeyW'); await D.advance(1.5); D.key('keyup', 'KeyW'); const to = D.pos(); return { ...up, after: d.filming, on: el.classList.contains('on'), walked: Math.hypot(to[0] - from[0], to[2] - from[2]) }; });
+  check(run, 'opening', 'A chapter opens on a picture with its name, and the first step that Kael takes ends it', first.shown && /chapter one/i.test(first.words) && first.mode === 'explore' && !first.after && !first.on && first.walked > 1, JSON.stringify(first));
+
+  // The same scene three times: watched to the end, skipped at the first line, and left for the main menu in the middle.
+  const film = (how) => ev(async (how) => {
+    game.startChapter(1, false); game.director.clear(); Object.assign(game.state.data.flags, { corin_fate: 'saved', corin_saved: true }); const seen = new Set(), before = JSON.stringify(game.state.data.flags);
+    let over = false; game.playScene(() => game.dialogue.run('prophecy')).then(() => { over = true; });
+    for (let i = 0; i < 400 && !over; i++) {
+      await D.advance(0.4); await D.real(0); const c = game.camera.camera; const q = game.player; if (game.director.filming) seen.add((c.position.x - q.x) * Math.sin(q.yaw) + (c.position.z - q.z) * Math.cos(q.yaw) > 0 ? 'his face' : 'his back');
+      if (i === 3 && how === 'left') { game.toMenu(); break; } if (i === 3 && how === 'skipped') D.tap('KeyX'); else if (i > 3) [...document.querySelectorAll('.dialogue.on .choices button')].at(-1)?.click();
+    }
+    await D.advance(1.5); const p = game.player, c = game.camera.camera.position;
+    return { how, over, places: [...seen], filming: game.director.filming, bars: document.querySelector('.directed').classList.contains('on'), mood: game.world.atmosphere.mood, mode: game.state.mode, near: Math.hypot(c.x - p.x, c.z - p.z) < 8 && Math.abs(game.camera.camera.fov - 0.95) < 0.001, lens: game.camera.camera.fov, flags: JSON.stringify(game.state.data.flags), before };
+  }, how);
+  const watched = await film('watched'); await shot('after-a-scene'); const skipped = await film('skipped'), left = await film('left');
+  check(run, 'watched', 'A great conversation shows Kael\'s back and then his face, and afterwards the camera is behind Kael again', watched.over && watched.places.length === 2 && !watched.filming && !watched.bars && watched.mood === null && watched.mode === 'explore' && watched.near, JSON.stringify(watched));
+  check(run, 'skipped', 'Skipping it leaves the same story, and hands back the camera, the light and the player', skipped.over && !skipped.filming && !skipped.bars && skipped.mood === null && skipped.mode === 'explore' && skipped.near && skipped.flags === watched.flags, JSON.stringify(skipped));
+  const again = await ev(async () => { const now = { filming: game.director.filming, mood: game.world.atmosphere.mood }; game.startChapter(4, false); await D.advance(0.5); return { ...now, mode: game.state.mode, chapter: game.chapter }; });
+  check(run, 'left', 'Leaving for the main menu in the middle of a scene drops it, and another chapter can begin', !left.bars && !again.filming && again.mood === null && again.chapter === 4, JSON.stringify({ left, again }));
+}
 /** Notes each closing scene: how long it ran, and whether every caption was shown. */
 function filmWatch() {
   window.films = []; let request = null, said = null; const play = game.cinema.update.bind(game.cinema);
   game.cinema.update = (dt) => { play(dt); const now = game.cinema.showing; if (!now || now.ending) return; if (now.request !== request) { request = now.request; films.push({ time: 0, seconds: request.film.seconds, captions: 0, all: request.film.captions.length }); } const f = films.at(-1); f.time = now.time; const c = document.querySelector('.cinema.speaking .film-words')?.innerText; if (c && c !== said) f.captions++; said = c; };
 }
 
-const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, island, archive, ink, wax, dark, bright, sunny, moth, lamp, lace, served, duel, stood, guest, relief, home, stranger, judged, spared, daughter, late, early, freed, held, crowned, weather };
+const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, island, archive, ink, wax, dark, bright, sunny, moth, lamp, lace, served, duel, stood, guest, relief, home, stranger, judged, spared, daughter, late, early, freed, held, crowned, weather, scenes };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
 if (twins) { console.log(`Put right: ${await twins.ev(() => JSON.stringify(game.mended))}`); errors.push(...twins.errors.filter((e) => !/Put right/.test(e))); await twins.finish(); }

@@ -174,7 +174,7 @@ export class TwinGame extends Game {
     pact.restart(m.epoch); (this.stage as TwinStage).drop(); this.deed = this.working = null; this.performed = false; this.asked.clear(); this.early.clear(); this.begun = true; this.waitFor(false);
     (this.saves as TwinSaves).fill(m.saves); const data = m.data ? parseSave(JSON.stringify(m.data)) as TwinSave | null : null;
     if (data) { this.restoring = true; this.begin(data); this.restoring = false; } else if (m.plan.kind === 'chapter') super.startChapter(m.plan.chapter, true); else { this.begin(newGame()); this.save(); }
-    this.state.mode = 'explore'; if (m.why) this.hud.notice(m.why, 'story'); this.changed();
+    this.state.mode = 'explore'; if (!data && (m.plan.kind !== 'chapter' || m.plan.chapter === 1)) this.director.arrive(1); if (m.why) this.hud.notice(m.why, 'story'); this.changed();
   }
 
   // --- Deeds ------------------------------------------------------------------------
@@ -285,6 +285,10 @@ export class TwinGame extends Game {
     super.focusOn(a); if (!this.sceneOn) return; const [k, u] = this.walkers, { from } = this.camera; if (!from) return;
     this.bringUmbra(((from.x - k.x) * Math.cos(k.yaw) - (from.z - k.z) * Math.sin(k.yaw)) > 0 ? -1 : 1); u.place(u.x, u.y, u.z, Math.atan2(a.x - u.x, a.z - u.z)); this.figures[1].watch(a.model);
   }
+  /** Umbra as somebody whom the camera can look at. When she speaks, it is her face that one sees, and not Kael listening to a sword. */
+  private readonly herself = ((g: TwinGame) => ({ get x() { return g.walkers[1].x; }, get y() { return g.walkers[1].y; }, get z() { return g.walkers[1].z; }, get yaw() { return g.walkers[1].yaw; }, get model() { return g.figures[1]; } }))(this) as unknown as Actor;
+  override get company(): Actor[] { return this.ready && this.sceneOn ? [this.herself] : []; }
+  override voice(who: string | undefined, about?: Actor | null): Actor | 'kael' | null { return who === 'Umbra' && this.ready && this.sceneOn ? this.herself : super.voice(who, about); }
   protected override lookAway(): void { super.lookAway(); if (this.ready) this.figures[1].watch(null); }
   override revive(fraction: number): void {
     if (!this.ready || this.resting) { super.revive(fraction); return; }

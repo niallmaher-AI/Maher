@@ -107,7 +107,7 @@ export class Gamepad {
   private press(button: number, place: Place): string | null {
     const g = this.game;
     if (button === START) return this.tap('Escape');
-    if (g.cinema.playing) return button === Y ? this.act('talkSkip') : null;
+    if (g.cinema.playing || g.director.opens) return button === Y ? this.act('talkSkip') : null;
     if (place === 'world') return g.build.active ? this.pressBuilding(button) : this.pressWorld(button);
     if (place === 'fight') {
       if (g.combatUI.onPress) return button === A ? this.act('jump') : null; // A blow is about to land.

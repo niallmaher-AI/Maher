@@ -12,6 +12,7 @@ import {
 import { asset } from '../game/Assets';
 import { lookAt, mix, moonAt, sunAt, type Climate, type Look, type Rgb } from './DayNight';
 import { Detail } from './Detail';
+import { MOODS, PLAIN, type Mood, type Tone } from './Mood';
 import { clamp, lerp } from './Noise';
 import { Precipitation } from './Precipitation';
 import { flameMaterial, installMist, outside, PHOTO_SUN, skyMaterial, tellMist, towards, WindPlugin } from './Shaders';
@@ -277,7 +278,7 @@ export class Atmosphere {
     image.vignetteEnabled = true; image.vignetteWeight = 1.5; image.vignetteStretch = 0.4; image.vignetteColor = new Color4(0.02, 0.01, 0.01, 0);
     image.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     p.grainEnabled = q === 'high'; p.grain.intensity = 5; p.grain.animated = true;
-    this.pipeline = p;
+    this.pipeline = p; this.grade();
   }
 
   // --- Every frame ---------------------------------------------------------
@@ -290,6 +291,19 @@ export class Atmosphere {
   private lamps = 0;
   /** How far the whole picture is darkened for a moment, from 0 to 1. Umbra and the Eclipse use it (see combat/Effects.ts). */
   dimmed = 0;
+
+  /** The feeling of a story scene, or null for the ordinary picture. It comes and goes slowly. */
+  mood: Mood | null = null;
+  private readonly tone: Tone = { ...PLAIN };
+  private feel(dt: number): void {
+    const to = this.mood ? MOODS[this.mood] : PLAIN, t = this.tone, k = Math.min(1, dt * 1.8); let moved = false;
+    for (const q of ['light', 'contrast', 'colour', 'corners'] as const) { const by = to[q] - t[q]; if (by) { t[q] = Math.abs(by) < 0.002 ? to[q] : t[q] + by * k; moved = true; } }
+    if (moved) this.grade();
+  }
+  private grade(): void {
+    const image = this.pipeline?.imageProcessing; if (!image) return; const t = this.tone;
+    image.contrast = 1.22 * t.contrast; image.vignetteWeight = 1.5 * t.corners; if (image.colorCurves) image.colorCurves.globalSaturation = 4 + t.colour;
+  }
 
   /** Works out all the light for this moment, from the hour, the weather and how deep Kael is. */
   private shine(): void {
@@ -308,7 +322,7 @@ export class Atmosphere {
     this.scene.environmentIntensity = l.around; this.scene.fogDensity = l.fog; set(this.scene.fogColor, l.fogColour); tellMist(this.scene, sun.bearing, Math.max(sun.height, 0), l.glow * (1 - this.depth));
     const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1); 
     // Every change of exposure makes Babylon look at every mesh again, so the slow drift of the day is taken in steps too small to see.
-    const e = l.exposure * (1 - this.dimmed), film = this.pipeline?.imageProcessing; if (film && Math.abs(film.exposure - e) > 0.002) film.exposure = e;
+    const e = l.exposure * (1 - this.dimmed) * this.tone.light, film = this.pipeline?.imageProcessing; if (film && Math.abs(film.exposure - e) > 0.002) film.exposure = e;
 
     // The photographed light comes from one sunset. Turning it follows the sun, and tinting it suits it to the hour.
     const around = this.scene.environmentTexture as CubeTexture; around.rotationY = (PHOTO_SUN - sun.bearing) * Math.PI / 180 + 0.0001;
@@ -328,7 +342,7 @@ export class Atmosphere {
   running = false;
 
   update(dt: number, x: number, y: number, z: number): void {
-    this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time); this.weather.update(dt, this.running);
+    this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time); this.weather.update(dt, this.running); this.feel(dt);
     // 0 is the surface, 1 the tunnels and 2 the Sanctuary. The first staircase blends one pair, and the second the next.
     const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9); this.depth = Math.abs(target - this.depth) > 0.001 ? this.depth + (target - this.depth) * Math.min(1, dt * 4) : target;
     this.lamps += (this.lamplight - this.lamps) * Math.min(1, dt * 1.5); this.shine();

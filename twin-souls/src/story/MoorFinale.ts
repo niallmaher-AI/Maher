@@ -20,6 +20,8 @@ import type { StoryManager } from './StoryManager';
 type Place = readonly [number, number, number, number];
 interface Wanted { id: string; name: string; look: LookId; talk: string; at: Place }
 /** Everybody whom settle() looks after. */
+/** What the sisters are called when they stand in front of him, so that the camera finds whichever of them is speaking. */
+const SPIRIT = { solara: 'Solara', umbra: 'Umbra' };
 const RESIDENT = ['mq_hesper', 'mq_gran', 'mq_smith', 'idony', 'corin'];
 /** Where the three stone figures come from, and where they stand to fight. */
 const HALF_MADE = [{ id: 'half_hewn', look: 'halfHewn', from: [-9.6, 97.8], to: [-2.6, 89.6] }, { id: 'unfinished', look: 'unfinished', from: [0, 98.6], to: [0, 90.4] }, { id: 'half_hewn', look: 'halfHewn', from: [9.8, 97.8], to: [2.6, 89.6] }] as const;
@@ -54,7 +56,7 @@ export class MoorFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(MX, -48.5, 0); g.camera.frame(new Vector3(MX - 4.6, 3.4, -57), new Vector3(MX + 1.6, 1.9, -26)); });
+      await g.fade(async () => { this.arrive(MX, -48.5, 0); g.camera.frame(new Vector3(MX - 4.6, 3.4, -57), new Vector3(MX + 1.6, 1.9, -26)); g.director.title('mq_opening'); });
       await g.dialogue.run('mq_opening');
     });
     g.save();
@@ -71,13 +73,13 @@ export class MoorFinale {
     await g.playScene(async () => {
       g.moorLife.words(); let her!: Actor; const place = () => { her.place(RING.x, 0, RING.z + 2.3, Math.PI); this.standAside(); };
       await g.fade(async () => { g.hud.hush(); this.arrive(RING.x, RING.z - 2.4, 0); this.standAside(); g.camera.frame(new Vector3(MX + 2.2, 1.8, 80.6), new Vector3(MX - 0.4, 1.3, 95)); }); g.save();
-      her = this.add('mq_sister', look, [gap, 0, FIRST_CUT.z - 1.2, Math.PI]); g.audio.play(who === 'solara' ? 'light' : 'shadow'); g.world.atmosphere.burst(gap, 1.1, FIRST_CUT.z - 0.8, colour, 60, true);
+      her = this.add('mq_sister', look, [gap, 0, FIRST_CUT.z - 1.2, Math.PI], SPIRIT[who]); g.audio.play(who === 'solara' ? 'light' : 'shadow'); g.world.atmosphere.burst(gap, 1.1, FIRST_CUT.z - 0.8, colour, 60, true);
       const from = FIRST_CUT.z - 1.2, to = RING.z + 2.3; void g.clock.tween(8, (k) => { if (this.find('mq_sister') !== her) return; her.model.speed = k < 1 ? 1.4 : 0; her.place(gap + (RING.x - gap) * k, 0, from + (to - from) * k, Math.PI); });
       await g.dialogue.run('mq_meet'); g.stats.restore(); g.energy.fill(); g.hud.notice('Your health and Spirit Energy are full', 'story');
       const reasons = REASONS.filter((f) => s.has(f)).length; if (reasons) g.hud.notice(`You have ${reasons} ${reasons === 1 ? 'thing' : 'things'} to say to her, besides that you heard her`, 'story');
       await this.story.untilWon([`lost_${who}`], [her], () => sisterRule(who, reasons), place, RING, null); g.rewards([`lost_${who}`]);
       await g.fade(async () => {
-        this.dismiss('mq_sister'); her = this.add('mq_sister', who === 'solara' ? 'solaraShade' : 'umbraShade', [RING.x, 0, RING.z + 1.4, Math.PI]); her.model.play('kneel'); this.arrive(RING.x, RING.z - 1, 0); this.standAside(); g.stats.restore(); g.camera.frame(new Vector3(MX + 1.7, 1.65, 82.2), new Vector3(MX - 0.1, 0.85, 86.4));
+        this.dismiss('mq_sister'); her = this.add('mq_sister', who === 'solara' ? 'solaraShade' : 'umbraShade', [RING.x, 0, RING.z + 1.4, Math.PI], SPIRIT[who]); her.model.play('kneel'); this.arrive(RING.x, RING.z - 1, 0); this.standAside(); g.stats.restore(); g.camera.frame(new Vector3(MX + 1.7, 1.65, 82.2), new Vector3(MX - 0.1, 0.85, 86.4));
       });
       await g.dialogue.run('mq_yields'); await playBossDeath(g, `sisters_${who}`, her, [this.find('mq_twin')].filter((a): a is Actor => !!a));
       await g.fade(async () => { this.dismiss('mq_sister', 'mq_twin'); this.comeHome(who); g.world.sync(false); this.arrive(RING.x, RING.z - 1.4, 0); g.stats.restore(); g.energy.fill(); g.camera.frame(new Vector3(MX - 1.3, 1.75, 87.6), new Vector3(MX + 0.2, 1.35, 83)); });
@@ -88,7 +90,7 @@ export class MoorFinale {
   }
   /** The other of them, out of the sword that Kael has laid down. */
   twin(): void {
-    const g = this.game, other = g.state.data.flags.sword_left === 'solara' ? 'umbraShade' : 'solaraShade', a = this.add('mq_twin', other, [RING.x - 1.05, 0, RING.z + 1.2, 2.4]);
+    const g = this.game, other = g.state.data.flags.sword_left === 'solara' ? 'umbraShade' : 'solaraShade', a = this.add('mq_twin', other, [RING.x - 1.05, 0, RING.z + 1.2, 2.4], other === 'solaraShade' ? SPIRIT.solara : SPIRIT.umbra);
     g.audio.play(other === 'solaraShade' ? 'light' : 'shadow'); g.world.atmosphere.burst(a.x, 1, a.z, other === 'solaraShade' ? SOLARA_COLOUR : UMBRA_COLOUR, 70, true); g.camera.frame(new Vector3(MX + 1.3, 1.5, 82.9), new Vector3(MX - 0.5, 0.95, 86.3));
   }
   /** Two swords on his back again, all six powers, and one more that neither of them could have managed alone. */

@@ -39,6 +39,7 @@ export async function begin(chapter) {
   if (chapter > 1) { await button(a, 'Choose a chapter'); await a.locator('.menu.on .cards button').nth(chapter - 1).click(); if (await a.locator('.menu.on button', { hasText: 'Begin again' }).count()) await button(a, 'Begin again'); await until(a, 'plan', (c) => wire.room.plan.chapter === c && !!document.querySelector('[data-hero]'), chapter); }
   await a.locator('.menu.on button.first').click(); await until(b, 'the other is ready', () => wire.friend.ready); await b.locator('.menu.on button.first').click();
   for (const p of [a, b]) await until(p, 'the game', () => pact.epoch > 0 && ['explore', 'dialogue'].includes(game.state.mode) && wire.playing);
+  for (const p of [a, b]) await p.evaluate(() => game.director.clear()); // The first picture of the chapter.
   void b.evaluate(() => { void D.playAlong(); }); void a.evaluate(() => { D.alone = true; void D.playAlong(); });
 }
 /** Kael's page has been closed and opened again, and finds its place by itself. */

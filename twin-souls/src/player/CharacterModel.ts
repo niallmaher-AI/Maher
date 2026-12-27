@@ -16,6 +16,8 @@ export interface CharacterModel {
   readonly root: TransformNode;
   /** Height in metres, used to place cameras and floating numbers. */
   readonly height: number;
+  /** Where the eyes are now, in the world. They come down when somebody kneels. */
+  readonly head: { x: number; y: number; z: number };
   /** Ground speed in metres per second. Chooses between standing, walking and running. */
   speed: number;
   /** Holding a ladder. `speed` is then how fast the character climbs. */

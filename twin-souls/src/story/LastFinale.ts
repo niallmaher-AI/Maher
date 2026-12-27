@@ -71,7 +71,7 @@ export class LastFinale {
   async opening(): Promise<void> {
     const g = this.game;
     await g.playScene(async () => {
-      await g.fade(async () => { this.arrive(NX, 9.4, 0, U); this.frame([NX - 1.6, U + 2.1, 5.2], [NX + 0.5, U + 1.2, 15]); });
+      await g.fade(async () => { this.arrive(NX, 9.4, 0, U); this.frame([NX - 1.6, U + 2.1, 5.2], [NX + 0.5, U + 1.2, 15]); g.director.title('ln_open'); });
       await g.dialogue.run('ln_open'); await g.fade(async () => { this.dismiss(...['wren', 'baker', 'maren', 'brannoc', 'hesper'].map((x) => `ln_down_${x}`)); this.story.refresh(); this.settle(); this.arrive(NX, 11.6, 0, U); });
     });
     g.save();
