@@ -5,6 +5,7 @@ import type { ActionName } from '../player/CharacterModel';
 import type { Actor } from '../world/Actor';
 import type { LightSource } from '../world/Atmosphere';
 import { Breaking, type BreakKind } from './Breaking';
+import { share } from '../world/Materials';
 import { smooth, toWorld, type Spot } from './Film';
 
 interface Soul { colour: Color3; ball: Mesh; at: Vector3; trail: ParticleSystem; light: LightSource; path: Vector3[]; time: number; seconds: number; arrive: () => void }
@@ -126,10 +127,6 @@ export class FilmSet {
   strike(): void { this.lamps.forEach((l) => this.game.world.atmosphere.removeLight(l)); [...this.souls].forEach((s) => this.endSoul(s)); this.breaking.forEach((b) => b.settle()); this.glow.forEach((g) => { if (g.material.name === 'remains') g.material.emissiveColor = Color3.Black(); }); this.glow = []; if (this.gone.has(this.boss)) this.spare.forEach((m) => m.dispose()); }
 }
 
-/** A copy of a surface that uses the same pictures. A plain clone() would load every picture again. */
-function share(from: PBRMaterial, name: string): PBRMaterial {
-  const m = from.clone(name, true); m.albedoTexture = from.albedoTexture; m.bumpTexture = from.bumpTexture; m.metallicTexture = from.metallicTexture; m.emissiveTexture = from.emissiveTexture; return m;
-}
 /** Thin branching lines, white on black, drawn once and laid over the stone. */
 function cracks(c: CanvasRenderingContext2D, s: number): void {
   c.fillStyle = '#000'; c.fillRect(0, 0, s, s); c.lineCap = 'round'; let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

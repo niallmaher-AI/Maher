@@ -1,7 +1,7 @@
 /** Weapons, scabbards, shields and cloaks: the equipment that is attached to a person's joints. */
 import { Color3, CreateLathe, CreateSphere, Mesh, PBRMaterial, Quaternion, TransformNode, Vector3, VertexBuffer, VertexData, type Scene } from '@babylonjs/core';
 import { MeshBatch } from '../world/MeshBatch';
-import type { Materials } from '../world/Materials';
+import { share, type Materials } from '../world/Materials';
 import type { Look } from './Appearance';
 
 export interface Equipment { inHand: TransformNode[]; onBack: TransformNode[] }
@@ -197,9 +197,13 @@ export class Cloak {
     this.mesh = new Mesh('cloak', scene);
     this.mesh.setVerticesData(VertexBuffer.PositionKind, this.positions, true); this.mesh.setVerticesData(VertexBuffer.NormalKind, this.normals, true);
     this.mesh.setVerticesData(VertexBuffer.UVKind, uvs); this.mesh.setVerticesData(VertexBuffer.ColorKind, colours); this.mesh.setIndices(this.indices);
-    const base = materials.get('cloth'), m = base.clone('cloak-cloth'); m.albedoTexture = base.albedoTexture; m.bumpTexture = base.bumpTexture; m.metallicTexture = base.metallicTexture; m.backFaceCulling = false; m.twoSidedLighting = true;
-    this.mesh.material = m; this.mesh.parent = parent; this.mesh.receiveShadows = true; this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true;
+    this.mesh.material = Cloak.cloth(materials); this.mesh.parent = parent; this.mesh.receiveShadows = true; this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true;
   }
+  /** Every cloak is cut from the same cloth: its colour is in the corners of its own mesh. One cloth for each person would never leave the memory. */
+  private static cloth(materials: Materials): PBRMaterial {
+    let m = Cloak.cloths.get(materials); if (!m) { m = share(materials.get('cloth'), 'cloak-cloth'); m.backFaceCulling = false; m.twoSidedLighting = true; Cloak.cloths.set(materials, m); } return m;
+  }
+  private static readonly cloths = new WeakMap<Materials, PBRMaterial>();
   /** Where across the cloak its folds lie. Uneven spacing looks like cloth; even spacing looks like corrugated iron. */
   private static fold(u: number): number { return u * 11 + Math.sin(u * 4.3 + 1) * 1.3; }
 

@@ -144,3 +144,13 @@ export function drawRunes(c: CanvasRenderingContext2D, s: number, seed: number):
     c.stroke();
   }
 }
+
+/**
+ * A copy of a surface that uses the same pictures. A plain clone() makes a new copy of every picture as well, and those stay in
+ * memory for as long as the page is open, so they are thrown away here.
+ */
+export function share(from: PBRMaterial, name: string): PBRMaterial {
+  const m = from.clone(name), own = [from.albedoTexture, from.bumpTexture, from.metallicTexture, from.emissiveTexture], copies = [m.albedoTexture, m.bumpTexture, m.metallicTexture, m.emissiveTexture];
+  [m.albedoTexture, m.bumpTexture, m.metallicTexture, m.emissiveTexture] = own; for (const t of copies) if (t && !own.includes(t)) t.dispose();
+  return m;
+}
