@@ -81,8 +81,33 @@ export const PLAYER = {
   armourLetsThrough: 0.5,
 };
 
+/** SNEAKING. Distances are in metres and times in seconds. The rules that use them are in story/Watch.ts. */
+export const SNEAK = {
+  /** On foot, Kael is noticed at once within this distance, from any side. */
+  walking: 9,
+  /** Once they have seen him, they follow until he is this far away. */
+  chase: 17,
+  /** Sneaking, he can be noticed only in front of them, within this distance and this angle to either side. */
+  view: 7,
+  viewHalfAngle: 0.95,
+  /** Closer than this, from any side, he is felt rather than seen. */
+  touching: 1.6,
+  /** How long it takes them to be sure: right in front of them, and at the edge of their sight. */
+  quickest: 0.5,
+  slowest: 2.4,
+  /** How much of their suspicion fades each second. */
+  forget: 0.35,
+  /** Above this they stop and look, which is the player's warning. */
+  halt: 0.25,
+  /** He is past them when he leaves on a side at least this far round from where he came, in radians. */
+  pastAngle: 1.6,
+  /** Further away than this, the attempt is forgotten. */
+  lost: 24,
+};
+
 export const MOVEMENT = {
   walkSpeed: 3.4,
+  sneakSpeed: 1.9,
   climbSpeed: 2.2,
   sprintSpeed: 7,
   acceleration: 22,

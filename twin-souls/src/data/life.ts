@@ -34,6 +34,10 @@ export const BARKS: Bark[] = [
   { who: 'hesper', if: [{ flag: 'hesper_met' }, { flag: 'corin_resolved' }], text: '"There\'s one fewer humming today. I don\'t know if that\'s good news."' },
   { who: 'brannoc', if: [{ flag: 'brannoc_met' }, { notFlag: 'brannoc_helped' }], text: '"Still not dead. I\'ll let you know."' },
   { who: 'brannoc', if: [{ flag: 'letter_given' }], text: '"Bees. He\'s written four pages about bees."' },
+  // New lines go at the end. A line that has been said is remembered by its place in this list.
+  { who: 'tam', if: [{ flag: 'tam_safe' }, { known: 'mercy' }], text: '"Sir Kael the hen let a worm go this morning. I think it\'s catching."' },
+  { who: 'tam', if: [{ flag: 'tam_safe' }, { known: 'fear' }], text: '"Are you cross? You look cross. I\'m going to stand behind this hen."' },
+  { who: 'tam', if: [{ flag: 'tam_safe' }, { known: 'deceit' }], text: '"Is that true, or is it true the way you say things to soldiers?"' },
 ];
 
 /** Things that happen around Kael on the surface. `once` events also give him something to think about. */

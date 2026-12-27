@@ -7,6 +7,8 @@ import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interaction
 import { ITEMS } from '../data/items';
 import { KERROW_FIRE, RESIDENTS } from '../data/cairnhold';
 import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_TRIGGERS } from '../data/mountain';
+import { AT_REST, PARLEY } from '../data/parley';
+import { SNEAK } from '../data/balance';
 import { CORIN_ROUTE } from '../data/village';
 import { playBossDeath } from '../cinema/bossDeaths';
 import type { Game } from '../game/Game';
@@ -20,8 +22,9 @@ import { Finale, MARCHERS } from './Finale';
 import { WARD } from '../world/CairnholdShape';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
 import { SOLARA_COLOUR, UMBRA_COLOUR } from '../world/Materials';
+import { notice, slip, suspect, type Slip } from './Watch';
 
-interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean }
+interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
 const OBELISK_SECONDS = 22;
 /** Where Tam stays once he is safe: x, y, z and the way he faces. */
 const TAM_SAFE = [43.2, 0, 14.6, Math.PI] as const;
@@ -87,15 +90,17 @@ export class StoryManager {
   }
   private placePatrols(list: PatrolDef[]): void {
     const s = this.game.state;
-    for (const def of list) if (!s.has(`beat_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
-      this.patrols.push({ def, next: 1, alert: false, calm: 0, actors: def.members.map((m, i) => this.person(ENEMIES[m].appearance, def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
+    // Fights won before experience was counted this way.
+    for (const def of list) if (s.has(`beat_${def.id}`)) s.set(`paid_${def.id}`);
+    for (const def of list) if (!s.has(`beat_${def.id}`) && !s.has(`talked_${def.id}`) && !(def.skipIf && s.has(def.skipIf))) {
+      this.patrols.push({ def, next: 1, alert: false, calm: 0, suspicion: 0, slip: null, actors: def.members.map((m, i) => this.person(ENEMIES[m].appearance, def.route[0][0] + i * 1.1, def.y, def.route[0][1] + i * 0.7, 0)) });
       if (def.ambush) this.hide(this.patrols[this.patrols.length - 1]);
     }
   }
   /** Adds or removes people after a choice, without disturbing anyone else. */
   refresh(): void {
     const s = this.game.state;
-    for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
+    for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { if (this.game.chapter === 1) this.earn(p.def, 'You were spared a fight'); /* Brannoc called them off. On the mountain they only move on. */ p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
     if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
@@ -164,16 +169,53 @@ export class StoryManager {
       const lead = patrol.actors[0]; patrol.calm -= dt;
       if (patrol.def.ambush) { if (this.springs(patrol)) { g.hud.think(patrol.def.bark); void this.fightPatrol(patrol); return; } continue; }
       const far = Math.abs(p.y - patrol.def.y) > 3, d = lead.distanceTo(p.x, p.z);
-      if (far || d > 80) { patrol.alert = false; continue; }
-      const sees = patrol.calm <= 0 && d < (patrol.alert ? 17 : 9) && g.world.collision.ray(lead.x, lead.y + 1.4, lead.z, p.x, p.y + 1.4, p.z) === 1;
+      if (far || d > 80) { patrol.alert = false; patrol.suspicion = 0; patrol.slip = null; continue; }
+      // Told once, the first time there is somebody to avoid.
+      if (!patrol.alert && d < 20 && d > SNEAK.walking + 2 && !g.state.has('taught_sneak')) { g.state.set('taught_sneak'); g.hud.think('Somebody ahead, and they have not seen me. I could go round them quietly ({sneak}). Or find something to say.'); }
+      const sees = patrol.calm <= 0 && this.notices(patrol, d, dt);
+      if (patrol.alert) patrol.slip = null; else { const go = slip(patrol.slip, d, Math.atan2(p.x - lead.x, p.z - lead.z), p.sneaking); patrol.slip = go.slip; if (go.past) { this.earn(patrol.def, 'You slipped past them'); g.saveSoon(); } }
       if (sees && !patrol.alert) { patrol.alert = true; g.hud.think(patrol.def.bark); }
       if (!sees && d > 14) patrol.alert = false;
       patrol.actors.forEach((a, i) => {
         if (patrol.alert) a.walk(p.x + (i ? 1.2 : 0), p.z, patrol.def.members[0] === 'kingsman' ? 3.9 : 2.9, dt, g.world.collision);
+        else if (patrol.suspicion > SNEAK.halt) a.stand(); // They stop and listen.
         else { const [x, z] = patrol.def.route[patrol.next]; const left = a.walk(x + i * 1.1, z + i * 0.7, patrol.def.speed, dt, g.world.collision); if (i === 0 && left < 0.6) patrol.next = (patrol.next + 1) % patrol.def.route.length; }
       });
       if (patrol.alert && d < 2.8) { void this.fightPatrol(patrol); return; }
     }
+  }
+
+  /** Kael is low while he sneaks, so a wall that would not hide him standing up can hide him now. */
+  private notices(patrol: Patrol, distance: number, dt: number): boolean {
+    const g = this.game, p = g.player, reach = patrol.alert ? SNEAK.chase : SNEAK.walking; let rate = 0;
+    if (distance < reach + 2) for (const a of patrol.actors) {
+      const clear = g.world.collision.ray(a.x, a.y + 1.4, a.z, p.x, p.y + (p.sneaking ? 0.8 : 1.4), p.z) === 1;
+      rate = Math.max(rate, notice({ distance: a.distanceTo(p.x, p.z), bearing: Math.atan2(p.x - a.x, p.z - a.z), facing: a.yaw, clear, sneaking: p.sneaking, alert: patrol.alert }));
+    }
+    patrol.suspicion = suspect(patrol.suspicion, rate, dt);
+    return patrol.suspicion >= 1;
+  }
+  /** What the sign on screen shows: has anybody close by noticed Kael? */
+  get watch(): { near: boolean; suspicion: number; seen: boolean } {
+    const p = this.game.player, near = this.patrols.filter((q) => !q.def.ambush && Math.abs(p.y - q.def.y) < 3 && q.actors[0].distanceTo(p.x, p.z) < SNEAK.lost);
+    return { near: near.length > 0, suspicion: Math.max(0, ...near.map((q) => (q.calm > 0 ? 0 : q.suspicion))), seen: near.some((q) => q.alert) };
+  }
+  /** Experience for dealing with a patrol, however it was done. Each patrol gives it once, so passing one and then fighting it does not pay twice. */
+  private earn(def: PatrolDef, how: string): void {
+    const g = this.game; if (g.state.has(`paid_${def.id}`)) return;
+    g.state.set(`paid_${def.id}`); g.hud.notice(how); g.consequences.apply([{ xp: def.members.reduce((n, e) => n + ENEMIES[e].xp, 0) }]);
+  }
+  /** Words first, if this patrol will listen. Returns true when there is nothing left to fight about. */
+  private async parley(patrol: Patrol): Promise<boolean> {
+    const g = this.game, { def, actors } = patrol, id = `parley_${def.id}`; if (!PARLEY[id]) return false;
+    g.hud.hush(); actors.forEach((a) => a.stand()); g.focusOn(actors[0]); actors.slice(1).forEach((a) => a.face(g.player.x, g.player.z, 1));
+    await g.dialogue.run(id);
+    if (!g.state.has(`talked_${def.id}`)) return false;
+    this.patrols.splice(this.patrols.indexOf(patrol), 1);
+    if (AT_REST[def.id] && g.state.has(AT_REST[def.id])) { actors.forEach((a) => { a.model.play('fall'); this.fadeAway(a); }); await g.clock.wait(1.2); }
+    else await g.fade(async () => { actors.forEach((a) => this.remove(a)); });
+    this.earn(def, 'Settled without a fight'); g.save();
+    return true;
   }
 
   /** Puts an ambush back in its hiding places. It is wary until Kael has been seen outside, so it never springs on someone already in the room. */
@@ -191,6 +233,7 @@ export class StoryManager {
   private async fightPatrol(patrol: Patrol): Promise<void> {
     const g = this.game, { def } = patrol;
     await g.playScene(async () => {
+      if (await this.parley(patrol)) return;
       const { x, y, z, yaw } = g.player, { health, energy } = g.state.data.stats, potions = g.inventory.count('potion'), places = patrol.actors.map((a) => [a.x, a.y, a.z, a.yaw] as const);
       const { ambush } = def, ground = ambush && { entrance: 'leap' as const, ideal: { x: (ambush.area.minX + ambush.area.maxX) / 2, z: (ambush.area.minZ + ambush.area.maxZ) / 2 } };
       while (await g.fight({ enemies: def.members, actors: patrol.actors, ...ground }) === 'defeat') {
@@ -199,11 +242,11 @@ export class StoryManager {
         g.state.data.stats.health = Math.min(health, g.stats.maxHealth); g.state.data.stats.energy = energy; g.revive(0.6); g.player.place(x, y, z, yaw);
         patrol.actors.forEach((a, i) => { a.model.clear(); a.model.guard = false; a.place(...places[i]); });
         if (next === 'again') continue;
-        patrol.alert = false; patrol.calm = 9; patrol.next = 1;
+        patrol.alert = false; patrol.suspicion = 0; patrol.calm = 9; patrol.next = 1;
         patrol.actors.forEach((a, i) => a.place(def.route[0][0] + i, def.y, def.route[0][1])); if (ambush) this.hide(patrol);
         return;
       }
-      g.rewards(def.members); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);
+      const paid = g.state.has(`paid_${def.id}`); g.state.set(`paid_${def.id}`); g.rewards(def.members, !paid); for (const [item, n] of def.loot ?? []) g.consequences.apply([{ give: item, count: n }]);
       g.state.set(`beat_${def.id}`);
       patrol.actors.forEach((a) => this.fadeAway(a)); this.patrols.splice(this.patrols.indexOf(patrol), 1);
       g.save();
@@ -224,6 +267,7 @@ export class StoryManager {
     };
     for (const i of this.interactions) if (this.available(i)) offer(...i.at, i.radius ?? 2, i.prompt, () => { void this.use(i); });
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
+    for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
     for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;

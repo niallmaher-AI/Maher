@@ -6,12 +6,15 @@ import { CollisionWorld } from './CollisionWorld';
 import { buildFinds } from './Finds';
 import { buildMountain, type MountainParts } from './Mountain';
 import { keepInPass, MOUNTAIN_EDGE, mountainHeight } from './MountainShape';
-import { VILLAGE_RADIUS } from '../data/village';
+import { ALL_BUILDINGS, VILLAGE_RADIUS } from '../data/village';
+import { CAIRNHOLD_ROOFS } from './CairnholdShape';
+import type { Roof } from './Precipitation';
+import { GROUND_SIZE } from './Shaders';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
 import { buildTerrain, type Vegetation } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
 import { isBelow } from './VaultShape';
-import { buildVillage, type VillageParts } from './Village';
+import { buildVillage, SHAFT_LIGHT, type VillageParts } from './Village';
 import type { Camera, PBRMaterial } from '@babylonjs/core';
 
 /** Mirror angles 0 to 3 are 0, 45, 90 and 135 degrees. These are the ones that carry the light to the seal. */
@@ -60,7 +63,15 @@ export class World {
   enter(chapter: number): void {
     this.chapter = chapter;
     if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
-    this.mountain?.root.setEnabled(chapter === 2); this.atmosphere.setClimate(chapter === 2 ? 'mountain' : 'village');
+    const climate = chapter === 2 ? 'mountain' : 'village';
+    this.mountain?.root.setEnabled(chapter === 2); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
+  }
+
+  /** Tells the rain and snow where the roofs are: those of the village that still have a roof, and those Kael has built. */
+  shelter(built: Roof[]): void {
+    const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
+    const old = mountain ? CAIRNHOLD_ROOFS : ALL_BUILDINGS.filter((h) => h.damage < 0.6).map((h): Roof => ({ x: h.x, z: h.z, w: h.width / 2 + 0.2, d: h.depth / 2 + 0.2, turn: h.faces * Math.PI / 180, top: (h.wall ?? 2.9) + 1.2 }));
+    this.atmosphere.falling.setRoofs([...old, ...built], { minX: (mountain ? 1000 : 0) - half, minZ: (mountain ? 20 : 0) - half, size: GROUND_SIZE }, mountain ? 30 : 0);
   }
 
   /** Makes doors, barriers and glowing symbols match the story flags. */
@@ -123,7 +134,7 @@ export class World {
 
   /** Returns true while a pitch vent is burning at this position. */
   update(dt: number, x: number, y: number, z: number): { burning: boolean } {
-    this.time += dt;
+    this.time += dt; this.atmosphere.running = this.state.mode !== 'menu';
     const village = this.chapter === 1;
     this.surface.setEnabled(village && y > -5.2);
     this.below.setEnabled(village && (y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11))));
@@ -140,7 +151,7 @@ export class World {
       if (v.on && Math.hypot(x - v.x, z - v.z) < 1.0 && Math.abs(y - v.y) < 1.5) burning = true;
     }
     this.vegetation.update(dt);
-    this.atmosphere.update(dt, x, y, z);
+    this.atmosphere.update(dt, x, y, z); this.village.shaft.emissiveColor.copyFrom(SHAFT_LIGHT).scaleInPlace(this.atmosphere.sunshine);
     return { burning };
   }
 }

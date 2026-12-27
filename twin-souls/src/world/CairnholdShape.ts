@@ -4,6 +4,8 @@
  * Ladders need upright faces on even whole numbers, and bridges and ramps lie on two-metre squares between even numbers. That
  * is why every edge below that Kael may build against is even.
  */
+import type { Roof } from './Precipitation';
+
 export interface Block { minX: number; maxX: number; minZ: number; maxZ: number; top: number }
 const block = (minX: number, maxX: number, minZ: number, maxZ: number, top: number): Block => ({ minX, maxX, minZ, maxZ, top });
 
@@ -34,6 +36,9 @@ export const CAIRNHOLD = {
 
 /** The stone stair up to the west wall. It rises towards the north. */
 export const STAIR = { minX: 980, maxX: 983, from: 90, to: 100, landing: 103 };
+
+/** What keeps the snow off: the stores, the bunks, the armourer's awning and the way through the south wall. */
+export const CAIRNHOLD_ROOFS: Roof[] = [[1013, 88.4, 5, 2.7, 56.9], [1020.2, 98.3, 1.9, 3.8, 56.4], [977.3, 111, 0.85, 2.3, 61.4], [1001, 84, 2, 2, 58]].map(([x, z, w, d, top]) => ({ x, z, w, d, turn: 0, top }));
 
 /** Can Kael walk from one twin tower to the other? `floor` gives the height of the ground, or of what is built, at a point. */
 export function twinsJoined(floor: (x: number, z: number, y: number) => number): boolean {

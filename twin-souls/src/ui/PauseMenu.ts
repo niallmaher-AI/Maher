@@ -179,7 +179,7 @@ export class PauseMenu {
       list.append(el('dt', { text: a.name }), el('dd', {}, button));
     }
     for (const [k, t] of [['Mouse', 'Look (click the game first, or drag)'], ['Esc', 'Pause'], ['1 to 9', 'Choose in conversations and fights, or a piece to build'], ['Click', 'Building: place or take down (or use the Interact key)'], ['Wheel', 'Building: turn the piece']]) list.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));
-    const pad = el('dl', { class: 'controls' }), onPad: [string, string][] = [['Left stick', 'Walk, and move about in menus'], ['Right stick', 'Look, and scroll long pages'], ['Press left stick', 'Sprint on or off'],
+    const pad = el('dl', { class: 'controls' }), onPad: [string, string][] = [['Left stick', 'Walk, and move about in menus'], ['Right stick', 'Look, and scroll long pages'], ['Press left stick', 'Sprint on or off'], ['Press right stick', 'Sneak, or stand up again'],
       [controls.padLabel('jump'), 'Jump, choose, and time a hit or block'], [controls.padLabel('interact'), 'Interact, continue, place a piece'], [controls.padLabel('dash'), 'Dash, go back, finish building'], [controls.padLabel('listen'), 'Listen to the swords, skip in a conversation, take down'],
       [controls.padLabel('target'), 'Change target, or the next piece to build'], [controls.padLabel('buildTurn'), 'Building: turn the piece'], [controls.padLabel('buildPage'), 'Building: show other pieces'], ['Pad up', 'Inventory'], ['Pad down', 'Start or finish building'], [controls.padLabel('map'), 'Map'], [controls.padLabel('start'), 'Pause']];
     for (const [k, t] of onPad) pad.append(el('dt', { text: t }), el('dd', {}, el('kbd', { text: k })));

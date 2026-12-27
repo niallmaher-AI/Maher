@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 173 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 202 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress` or `-- finale` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -38,6 +38,7 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | Space | Jump. In a fight, time a hit or a block. Clicking works too |
 | E | Interact, continue a conversation |
 | Q | Dash, once Umbra allows it |
+| C | Sneak, or stand up again |
 | F | Listen to the swords: sparks drift towards the objective |
 | N | Write a note about a bug, an idea or something confusing |
 | B | Start or finish building |
@@ -55,6 +56,17 @@ Every key above can be changed in **Controls**, on the main menu or the pause me
 ## Notes for testers
 
 Press **N** at any time, even in a fight or a conversation. Choose bug, idea or confusing, write what happened and keep the note. It also records the chapter, the place, the objective and what Kael was doing. **My notes**, in the pause menu, puts them all in one file to send. The end of each chapter offers the same.
+
+## Avoiding a fight
+
+Most patrols can be avoided, for the same experience as fighting them. Their gold and belongings come only from a fight.
+
+- **Sneak.** Press C, or press the right stick on a controller. Kael is noticed only by those who face him, and a sign under the compass says *Hidden*, *They have noticed something* or *Seen*. Come out on the far side of them and you have slipped past. Walls hide him. Night and weather make no difference.
+- **Talk.** Let them reach you, or creep close and press E. Mercy, fear and a lie can each work, and some answers need something you have found or somebody you have met. The wrong words start the fight.
+
+The nameless dead on the mountain cannot be talked to, only sneaked past. Ambushes, Corin and the great fights cannot be avoided.
+
+**People hear about it.** After two deeds of one kind, and more than of any other, Kael is known for mercy, fear or deceit. It changes what Maren, Hesper, Tam, Brannoc, Pell and Lowrie say, what Maren and Pell charge, and who will help. What happened to Corin never counts.
 
 ## Fights: watch the ring
 
@@ -183,6 +195,12 @@ This part contains spoilers.
 | **Touch screens** | Not supported |
 
 The people, surfaces and sky are made from CC0 (public domain) sources. [ASSETS.md](ASSETS.md) lists each source and its licence. There are no third-party sound assets. The two typefaces, Cinzel and EB Garamond, are free under the SIL Open Font License.
+
+## Day, night and weather
+
+![Dawn, day, sunset, night, rain and snow](docs/images/day-night-weather.jpg)
+
+A day in the game lasts about 25 minutes: dawn, day, sunset and a moonlit night. Harrowmere has clear, cloudy, misty and rainy spells, and the mountain has snow. They change how the world looks and sounds, and nothing else. The hour and the weather are saved with the game. Older saves start in the late afternoon.
 
 ## Known limitations
 

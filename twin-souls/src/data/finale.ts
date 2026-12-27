@@ -51,7 +51,7 @@ export const FINALE_INTERACTIONS: InteractionDef[] = [
   { id: 'vault_door', at: [...VAULT_DOOR], radius: 2.4, prompt: 'Go down to the vault', repeat: true, if: [{ flag: 'm_roll_called' }], do: [{ run: 'go_down' }] },
   { id: 'vault_stair', at: [1100, V, 3.2], radius: 2.4, prompt: 'Climb back up to the ward', repeat: true, do: [{ run: 'go_up' }] },
   { id: 'vault_rise', at: [1104, V, 89.6], radius: 2.2, prompt: 'Take the old stair up to the ward', repeat: true, if: [{ flag: 'm_rank_stilled' }], do: [{ run: 'go_up' }] },
-  { id: 'west_watch', at: [1109.8, V, 48.9], radius: 2.2, prompt: 'Look at the two men in the niche', repeat: true, if: [{ flag: 'beat_vault_niches' }, { notFlag: 'watch_called' }], do: [{ run: 'west_watch' }] },
+  { id: 'west_watch', at: [1109.8, V, 48.9], radius: 2.2, prompt: 'Look at the two men in the niche', repeat: true, if: [{ flag: 'paid_vault_niches' }, { notFlag: 'watch_called' }], do: [{ run: 'west_watch' }] },
   { id: 'nightiron', at: [1090.7, GALLERY.top, 49], radius: 2, prompt: 'Take the black iron from the lectern', secret: true, do: [{ give: 'nightiron_guard' }, { set: 'nightiron_found' }, { xp: 40 }],
     read: { title: 'The counting place', body: 'Whoever kept the count stood here, with the whole hall below them.\n\nThe last line cut into the lectern is a tally, and after it, in a hurry, one word.\n\nALL.\n\nA cross-guard of black iron lies beneath it. Umbra has gone very quiet, as you do when you see somebody that you used to know.\n\n(Open your inventory ({inventory}) to fit it.)' } },
   { id: 'second_inscription', at: [1100, V, 89.9], radius: 2.2, prompt: 'Read the inscription', repeat: true, if: [{ flag: 'm_rank_stilled' }], talk: 'second_inscription' },

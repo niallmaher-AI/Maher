@@ -14,22 +14,22 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; letter-spaci
 p { margin: 0; }
 .hidden { visibility: hidden; }
 
-.bar { margin: .3em 0; } .bar-head { display: flex; justify-content: space-between; font-size: .84em; line-height: 1.25; text-shadow: 0 1px 3px #000; } .num { font-variant-numeric: tabular-nums; }
+.bar { margin: .3em 0; } .bar-head { display: flex; justify-content: space-between; font-size: .84em; line-height: 1.25; text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 14px rgba(0, 0, 0, .75); } .num { font-variant-numeric: tabular-nums; }
 .track { position: relative; height: 9px; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 255, 255, .16); } .track i, .track b { position: absolute; left: 0; top: 0; bottom: 0; } .track i { background: var(--red); transition: width .18s; } .track b { background: #f0d9b0; transition: width .9s .25s; }
 .energy .track i { background: linear-gradient(90deg, var(--gold), var(--violet)); } .meter .track i { background: #d4622a; }
 
-.vitals { position: absolute; left: 28px; bottom: 26px; width: calc(270px * var(--text)); } .vitals-name { display: flex; justify-content: space-between; font-family: var(--head); text-shadow: 0 1px 4px #000; } .level { font-size: .78em; color: var(--gold); align-self: end; }
+.vitals { position: absolute; left: 28px; bottom: 26px; width: calc(270px * var(--text)); } .vitals-name { display: flex; justify-content: space-between; font-family: var(--head); text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 14px rgba(0, 0, 0, .75); } .level { font-size: .78em; color: var(--gold); align-self: end; }
 .xp { height: 3px; background: rgba(0, 0, 0, .5); } .xp i { display: block; height: 100%; background: var(--gold); }
 .objective { position: absolute; right: 28px; top: 26px; width: calc(300px * var(--text)); text-align: right; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, .7); } .objective h2 { font-size: .8em; color: var(--gold); } .objective.fresh { animation: arrive 1.2s; }
 .compass { position: absolute; top: 24px; left: 50%; width: min(400px, 34vw); height: 28px; transform: translateX(-50%); border-bottom: 1px solid var(--line); } .strip span, .marker { position: absolute; transform: translateX(-50%); } .strip span { font: 600 17px var(--head); text-shadow: 0 1px 4px #000; } .strip .minor { font-size: 12px; top: 4px; color: var(--dim); } .marker { bottom: -17px; width: 26px; height: 26px; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px rgba(0, 0, 0, .8)); }
 /* The yellow star: where the story goes next. At the end of the compass it means "turn this way". */
 .marker::before { content: ''; position: absolute; inset: 0; background: #ffd92e; clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 80% 92%, 50% 71%, 20% 92%, 31% 57%, 2% 35%, 38% 35%); }
-.keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 1.1em; font-size: .85em; text-shadow: 0 1px 4px #000; }
+.keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 1.1em; font-size: .85em; text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 14px rgba(0, 0, 0, .75); }
 .keys { align-items: center; }
 .sprint { padding: .25em .7em; }
 .sprint.on { border-color: var(--gold); color: var(--gold); background: rgba(84, 62, 38, .92); }
 .prompt { position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: .4em 1em; opacity: 0; white-space: nowrap; } .prompt.on { opacity: 1; }
-.thought { position: absolute; left: 50%; bottom: 11%; width: min(640px, 60vw); transform: translateX(-50%); text-align: center; font-size: 1.18em; font-style: italic; text-shadow: 0 1px 4px #000, 0 0 18px #000; opacity: 0; transition: opacity .6s; } .thought.on { opacity: 1; }
+.thought { position: absolute; left: 50%; bottom: 11%; width: min(640px, 60vw); transform: translateX(-50%); text-align: center; font-size: 1.18em; font-style: italic; text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 14px rgba(0, 0, 0, .75); opacity: 0; transition: opacity .6s; } .thought.on { opacity: 1; }
 .notices { position: absolute; left: 28px; top: 26px; display: grid; gap: 6px; justify-items: start; } .notice { background: var(--panel); border: 1px solid var(--line); padding: .25em .8em; animation: arrive .35s; transition: opacity .5s; font-size: .95em; } .notice.level { color: var(--gold); font-family: var(--head); } .notice.gone { opacity: 0; }
 .timer { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); font: 600 44px var(--head); color: var(--violet); text-shadow: 0 0 16px #000; font-variant-numeric: tabular-nums; }
 .flash { position: absolute; inset: 0; opacity: 0; } .flash.red { background: radial-gradient(transparent 45%, rgba(150, 20, 10, .75)); animation: flash .6s; } .flash.gold { background: radial-gradient(transparent 30%, rgba(255, 200, 110, .5)); animation: flash .9s; } .flash.violet { background: radial-gradient(transparent 30%, rgba(80, 20, 160, .6)); animation: flash .9s; }
@@ -88,6 +88,9 @@ p { margin: 0; }
 /* While a controller is in use: no mouse pointer, no number keys, and a clear outline round the chosen button. */
 .pad, .pad * { cursor: none !important; } .pad .keys-only { display: none; } .pad-only { display: none !important; } .pad .pad-only { display: inline !important; }
 .pad button:focus, .pad select:focus, .pad input:focus { outline: 2px solid var(--gold); outline-offset: 2px; background: rgba(84, 62, 38, .92); }
+/* Sneaking: hidden, almost noticed, or seen. The words carry the meaning, so it does not depend on colour. */
+.watch { position: absolute; top: 78px; left: 50%; min-width: 190px; padding: .2em .9em .35em; transform: translateX(-50%); text-align: center; font-size: .95em; text-shadow: 0 1px 4px #000; background: var(--panel); border: 1px solid var(--line); opacity: 0; transition: opacity .2s; } .watch.on { opacity: 1; }
+.watch i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); } .watch.unsure { color: var(--gold); } .watch.seen { color: #ff9a86; border-color: #c4543f; } .watch.seen i { background: #c4543f; }
 
 /* Films: black bars, captions and a way to skip. */
 .cinema { position: absolute; inset: 0; visibility: hidden; } .cinema.on { visibility: visible; }

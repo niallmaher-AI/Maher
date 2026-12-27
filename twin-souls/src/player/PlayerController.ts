@@ -2,6 +2,7 @@
 import { MOVEMENT as M } from '../data/balance';
 import type { InputManager } from '../game/InputManager';
 import type { CollisionWorld } from '../world/CollisionWorld';
+import { angleBetween } from './angles';
 import type { CharacterModel } from './CharacterModel';
 
 /** How far from the wall behind a ladder Kael hangs, in metres. */
@@ -28,6 +29,8 @@ export class PlayerController {
 
   /** Set by the sprint switch. Holding the sprint key works whether this is on or off. */
   sprintOn = false;
+  /** Crouched and quiet. Running, jumping, dashing and climbing all end it. */
+  sneaking = false;
 
   constructor(private readonly input: InputManager, private readonly world: CollisionWorld, private readonly model: CharacterModel) {}
 
@@ -35,10 +38,10 @@ export class PlayerController {
   get dashing(): boolean { return this.dashLeft > 0; }
 
   place(x: number, y: number, z: number, yaw = this.yaw): void {
-    this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.vx = this.vy = this.vz = 0; this.grounded = true; this.dashLeft = 0; this.climbing = this.model.climbing = false;
+    this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.vx = this.vy = this.vz = 0; this.grounded = true; this.dashLeft = 0; this.climbing = this.model.climbing = this.sneaking = this.model.sneaking = false;
     this.show();
   }
-  stop(): void { this.vx = this.vz = 0; this.model.speed = 0; }
+  stop(): void { this.vx = this.vz = 0; this.model.speed = 0; this.sneaking = this.model.sneaking = false; }
 
   update(dt: number, cameraYaw: number, canDash: boolean): void {
     // 1. What does the player want? Directions are relative to the camera.
@@ -48,7 +51,9 @@ export class PlayerController {
     const length = Math.hypot(ahead, side);
     if (length > 1) { ahead /= length; side /= length; } // Diagonals must not be faster.
     const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
-    const top = this.sprintOn || i.isHeld('sprint') ? M.sprintSpeed : M.walkSpeed;
+    if (i.isHeld('sprint') || i.wasPressed('jump') || i.wasPressed('dash') || this.climbing) this.sneaking = false;
+    this.model.sneaking = this.sneaking;
+    const top = this.sneaking ? M.sneakSpeed : this.sprintOn || i.isHeld('sprint') ? M.sprintSpeed : M.walkSpeed;
     const wantX = (sin * ahead + cos * side) * top, wantZ = (cos * ahead - sin * side) * top;
 
     // 2. Ease the current speed towards the wanted speed.
@@ -97,7 +102,7 @@ export class PlayerController {
     // 6. Turn to face the direction of travel, and animate.
     if (length && this.dashLeft <= 0) this.yaw += angleBetween(this.yaw, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 11);
     this.model.speed = this.grounded ? this.speed : 0;
-    if (this.grounded && this.speed > 0.6) { this.stepTimer -= dt * this.speed; if (this.stepTimer <= 0) { this.stepTimer = this.speed > 4.5 ? 2.3 : 1.35; this.onStep(this.speed > 4.5); } }
+    if (this.grounded && this.speed > 0.6) { this.stepTimer -= dt * this.speed; if (this.stepTimer <= 0) { this.stepTimer = this.speed > 4.5 ? 2.3 : 1.35; if (!this.sneaking) this.onStep(this.speed > 4.5); } }
     this.show();
   }
 
@@ -130,9 +135,4 @@ export class PlayerController {
   private show(): void { this.model.root.position.set(this.x, this.y, this.z); this.model.root.rotation.y = this.yaw; }
 }
 
-/** The shortest turn from one direction to another, between -π and π. */
-export function angleBetween(from: number, to: number): number {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
+export { angleBetween };

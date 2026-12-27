@@ -87,8 +87,15 @@ export const CAIRNHOLD_TRIGGERS: TriggerDef[] = [
   { id: 'c_twins', at: [986, WALK, 130], radius: 4, if: [{ flag: 'beat_bastion_nameless' }, { notFlag: 'towers_met' }], thought: 'There is a lamp on the tower above me, and another across the gap. Two ladders would take me up.' },
 ];
 
-const POTION = 14, RATION = 4, TIMBER = 6, STONE = 5, RUMOUR = 12;
-const buy = (text: string, price: number, item: string, count = 1) => ({ text, tag: `${price} gold`, if: [{ gold: price }], do: [{ gold: -price }, { give: item, count }], to: 'sold' });
+const RUMOUR = 12;
+/** What Pell charges. He has heard how Kael treats the dead (see data/reputation.ts), and it is noted against his name. */
+const PRICES = { usual: { potion: 14, ration: 4, timber: 6, stone: 5 }, kind: { potion: 11, ration: 3, timber: 5, stone: 4 }, wary: { potion: 18, ration: 6, timber: 8, stone: 7 } };
+/** Two lines of conversation: his list, and the same list again after something has been sold. */
+function stall(who: keyof typeof PRICES, opening: string, after: string): Conversation['nodes'] {
+  const p = PRICES[who], buy = (text: string, price: number, item: string, count = 1) => ({ text, tag: `${price} gold`, if: [{ gold: price }], do: [{ gold: -price }, { give: item, count }], to: `sold_${who}` });
+  const choices = [buy('Healing Potion', p.potion, 'potion'), buy('Food Ration', p.ration, 'ration'), buy('Five timber', p.timber, 'timber', 5), buy('Five stone', p.stone, 'stone', 5), { text: '"That is all."', to: 'hub' }];
+  return { [`shop_${who}`]: { who: 'Quartermaster Pell', text: opening, choices }, [`sold_${who}`]: { who: 'Quartermaster Pell', text: after, choices } };
+}
 const rumour = (text: string, id: string) => ({ text, tag: `${RUMOUR} gold`, if: [{ gold: RUMOUR }, { notFlag: `rumour_${id}` }], do: [{ gold: -RUMOUR }, { set: `rumour_${id}` }], to: `r_${id}` });
 
 export const CAIRNHOLD_DIALOGUE: Record<string, Conversation> = {
@@ -110,19 +117,18 @@ export const CAIRNHOLD_DIALOGUE: Record<string, Conversation> = {
       go: { who: 'Quartermaster Pell', text: 'The stair is by the west wall. All my other business is here, if you need anything. I take the King\'s coin. We have no quarrel with the coin.', to: 'hub' },
       hub: { who: 'Quartermaster Pell', text: 'What may I enter you for?',
         choices: [
-          { text: '"Show me what you sell."', to: 'shop' },
+          { text: '"Show me what you sell."', if: [{ known: 'mercy' }], to: 'shop_kind' },
+          { text: '"Show me what you sell."', if: [{ known: 'deceit' }], to: 'shop_wary' },
+          { text: '"Show me what you sell."', if: [{ notKnown: 'mercy' }, { notKnown: 'deceit' }], to: 'shop_usual' },
           { text: '"What do people talk about here?"', to: 'rumours' },
           { text: '"What are you counting?"', if: [{ notFlag: 'pell_asked' }, { notFlag: 'pell_settled' }], to: 'count' },
           { text: 'Tell him about the page from his ledger.', if: [{ item: 'ledger_page' }, { notFlag: 'pell_settled' }], to: 'page', tag: 'A page from a ledger' },
           { text: '"How are the stores?"', if: [{ flag: 'pell_settled' }], to: 'after' },
           { text: '"Nothing today."' },
         ] },
-      shop: { who: 'Quartermaster Pell', text: 'No arms and no armour. Those are signed for, not sold. Everything else has a price, and the price is what it was.', choices: [
-        buy('Healing Potion', POTION, 'potion'), buy('Food Ration', RATION, 'ration'), buy('Five timber', TIMBER, 'timber', 5), buy('Five stone', STONE, 'stone', 5), { text: '"That is all."', to: 'hub' },
-      ] },
-      sold: { who: 'Quartermaster Pell', text: 'Entered. Anything further?', choices: [
-        buy('Healing Potion', POTION, 'potion'), buy('Food Ration', RATION, 'ration'), buy('Five timber', TIMBER, 'timber', 5), buy('Five stone', STONE, 'stone', 5), { text: '"That is all."', to: 'hub' },
-      ] },
+      ...stall('usual', 'No arms and no armour. Those are signed for, not sold. Everything else has a price, and the price is what it was.', 'Entered. Anything further?'),
+      ...stall('kind', 'No arms and no armour. Those are signed for, not sold. For the rest, there is a garrison rate. It is for those who are good to the men. I have been told that you are, and I have made a note of it.', 'Entered, at the garrison rate. Anything further?'),
+      ...stall('wary', 'No arms and no armour. For the rest, I have added a deposit. I am told that you say things to people that turn out not to be so. I do not judge, sir. I only enter it.', 'Entered, with the deposit. Anything further?'),
       rumours: { who: 'Quartermaster Pell', text: 'I do not gossip. I do, however, keep a note of what is said, and a note is an item like any other.', choices: [
         rumour('"Tell me about the east wall."', 'east'), rumour('"Tell me about the towers by the hall."', 'hall'), rumour('"Tell me about the General."', 'high'), { text: '"I will keep my money."', to: 'hub' },
       ] },
@@ -190,13 +196,15 @@ export const CAIRNHOLD_DIALOGUE: Record<string, Conversation> = {
         choices: [
           { text: '"What are you cooking?"', to: 'stew' },
           { text: '"The pot is empty."', to: 'empty' },
-          { text: '"Who are the lamps in the hall towers for?"', if: [{ notFlag: 'towers_met' }], to: 'towers' },
+          { text: '"Who are the lamps in the hall towers for?"', if: [{ notFlag: 'towers_met' }, { notKnown: 'fear' }], to: 'towers' },
+          { text: '"Who are the lamps in the hall towers for?"', if: [{ notFlag: 'towers_met' }, { known: 'fear' }], to: 'shut' },
           { text: '"How are the two in the towers?"', if: [{ flag: 'towers_met' }], to: 'met' },
           { text: '"I will leave you to it."' },
         ] },
       stew: { who: 'Lowrie', text: 'Mutton and barley. It\'s Thursday. It\'s been Thursday a good while, but nobody has complained about the mutton, so I\'ve not moved on.', to: 'hub' },
       empty: { who: 'Lowrie', text: 'There\'s everything in that pot, lad. There\'s stirring it, and being asked is it ready, and telling them no. The only thing not in it is the food.', to: 'hub' },
       towers: { who: 'Lowrie', text: 'Jem in the one and Piers in the other. Thick as thieves, those two. The stairs came down the first night, and they\'ve neither of them been down since. I shout up. They shout down. They never say a word about each other, and I never liked to ask why.', do: [{ set: 'towers_asked' }], to: 'hub' },
+      shut: { who: 'Lowrie', text: 'For themselves. Two lads who\'ve had enough frights for one lifetime, and a bit over. I\'ve heard what you\'re like on the road. I\'ll not send you up there.', to: 'hub' },
       met: { who: 'Lowrie', text: 'Arguing. I can hear them from here. About whose fire it is. It\'s the best noise there\'s been in this ward since we lost the cat.', to: 'hub' },
     },
   },

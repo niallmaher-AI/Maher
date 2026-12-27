@@ -67,6 +67,11 @@ export function climb(cycle: number): Pose {
     legL: [-0.6 + s * 0.45, 0, -0.06], legR: [-0.6 - s * 0.45, 0, 0.06], kneeL: [0.95 - s * 0.55, 0, 0], kneeR: [0.95 + s * 0.55, 0, 0],
   };
 }
+/** The same movement, bent low. The knees fold as much as the hips do, so the feet stay flat. */
+export function crouched(p: Pose): Pose {
+  const add = (joint: PoseJoint, x: number): Angles => { const a = p[joint] ?? [0, 0, 0]; return [a[0] + x, a[1], a[2]]; };
+  return { ...p, hips: add('hips', 0.3), chest: add('chest', 0.35), head: add('head', -0.45), legL: add('legL', -1.0), legR: add('legR', -1.0), kneeL: add('kneeL', 1.2), kneeR: add('kneeR', 1.2), footL: add('footL', -0.5), footR: add('footR', -0.5), armL: add('armL', -0.45), armR: add('armR', -0.45), elbowL: add('elbowL', -0.5), elbowR: add('elbowR', -0.5) };
+}
 export function standing(time: number, hunch: number): Pose {
   const breathe = Math.sin(time * 1.7) * 0.02, shift = Math.sin(time * 0.31) * 0.03;
   return {

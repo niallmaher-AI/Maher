@@ -5,7 +5,7 @@ import { LOOKS, type Look } from './Appearance';
 import type { ActionName, CharacterModel } from './CharacterModel';
 import { Cloak, equip, type Equipment } from './Gear';
 import { createFigure, type Figure } from './People';
-import { ACTIONS, climb, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
+import { ACTIONS, climb, crouched, gait, GUARD, POSE_JOINTS, standing, strideLength, type Action, type Pose } from './Poses';
 
 export type LookId = keyof typeof LOOKS;
 export function createCharacter(scene: Scene, materials: Materials, look: LookId): CharacterModel { return new PersonModel(scene, materials, LOOKS[look], look); }
@@ -16,6 +16,7 @@ class PersonModel implements CharacterModel {
   speed = 0;
   guard = false;
   climbing = false;
+  sneaking = false;
   private readonly body: TransformNode;
   private figure!: Figure;
   private gear!: Equipment;
@@ -72,7 +73,7 @@ class PersonModel implements CharacterModel {
   update(dt: number): void {
     this.time += dt;
     const hunch = this.look.hunch ?? 0, moving = this.speed > 0.08; if (moving) this.stride += dt * this.speed / (this.climbing ? 1.1 : strideLength(this.speed) * this.height / 1.8);
-    const base = this.climbing ? climb(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch);
+    const upright = this.climbing ? climb(this.stride) : moving ? gait(this.stride, this.speed * 1.8 / this.height, hunch) : this.guard ? { ...GUARD, chest: [GUARD.chest![0] + hunch + Math.sin(this.time * 1.7) * 0.02, -0.1, 0] as Pose['chest'] } : standing(this.time, hunch), base = this.sneaking && !this.climbing ? crouched(upright) : upright;
     const active = this.action && this.sampleAction(this.action.def, this.time - this.action.start), lying = this.climbing || !!active && !!this.action?.def.lying;
     if (this.action && !active) this.action = null;
     const follow = 1 - Math.exp(-dt * (active ? this.action?.def.pace ?? 26 : 16)), s = this.shown, j = this.figure.joints;
@@ -90,7 +91,8 @@ class PersonModel implements CharacterModel {
     }
     const drop = chase('drop', active?.drop ?? 0), free = chase('lying', lying ? 1 : 0), standingHeight = this.leg.hip * -1 + this.leg.ankle + this.leg.thigh + this.leg.shin;
     j.hips.position.y = this.footing() * (1 - free) + (standingHeight - drop) * free;
-    this.cloak?.update(this.time, this.speed, s.hipsx + s.chestx, dt);
+    // Bent low or fallen, the cloak lies along the back, instead of streaming out behind or standing up from a body on the ground.
+    this.cloak?.update(this.time, this.speed, chase('drape', this.sneaking ? -0.3 : lying && !this.climbing ? 0 : s.hipsx + s.chestx), dt);
   }
 
   /** The height of the hips that puts the lower foot exactly on the ground, worked out from the angles of the legs. */

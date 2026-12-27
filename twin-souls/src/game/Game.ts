@@ -13,6 +13,7 @@ import { DIFFICULTY, TIMING_HELP } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
 import { INTERACTIONS } from '../data/interactions';
 import { MOUNTAIN_INTERACTIONS } from '../data/mountain';
+import { MANNERS, type Manner } from '../data/reputation';
 import { Cinema } from '../cinema/Cinema';
 import { Inventory } from '../inventory/Inventory';
 import { SpiritEnergy } from '../magic/SpiritEnergy';
@@ -26,6 +27,7 @@ import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
 import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
+import { knownFor } from '../story/Reputation';
 import { StoryManager } from '../story/StoryManager';
 import { BuildUI } from '../ui/BuildUI';
 import { VillageLife } from '../story/VillageLife';
@@ -134,7 +136,7 @@ export class Game {
   /** Who needs to hear about what. Keeping this in one place makes the flow of the game easy to follow. */
   private connect(): void {
     this.state.onFlag = (flag) => {
-      this.quests.flagSet(flag); this.world.sync(false);
+      this.quests.flagSet(flag); this.hearOfDeeds(); this.world.sync(false);
       if (['hatch_open', 'altar_open', 'door_open', 'hoard_open', 'read_prophecy', 'trial_light', 'trial_shadow'].includes(flag)) this.audio.play('stone');
       if (flag === 'wren_freed' || flag === 'patrol_dismissed' || flag === 'tam_safe') this.refreshPeople = true;
     };
@@ -155,6 +157,12 @@ export class Game {
     window.addEventListener('beforeunload', () => { if (this.canSave) this.save(); });
   }
   private refreshPeople = false;
+  /** Tells the player when a deed has been noticed, and when it has changed what Kael is known for. */
+  private hearOfDeeds(): void {
+    const now = this.consequences.deeds, was = this.deeds; this.deeds = now;
+    for (const m of ['mercy', 'fear', 'deceit'] as const) if (now[m] > was[m]) { this.hud.notice(MANNERS[m].deed); if (knownFor(now) === m && knownFor(was) !== m) this.hud.notice(MANNERS[m].known); }
+  }
+  private deeds: Record<Manner, number> = { mercy: 0, fear: 0, deceit: 0 };
 
   private hotkeys(e: KeyboardEvent): void {
     this.audio.start();
@@ -166,6 +174,7 @@ export class Game {
       else if (mode === 'paused') this.resume(); else if (mode !== 'menu') this.pause();
     }
     if (controls.matches('sprintToggle', e.code) && mode === 'explore') this.toggleSprint();
+    if (controls.matches('sneak', e.code) && mode === 'explore' && !this.build.active && this.player.grounded) this.player.sneaking = !this.player.sneaking;
     if (controls.matches('inventory', e.code)) this.togglePanel('inventory');
     if (controls.matches('map', e.code)) this.togglePanel('map');
     if (controls.matches('note', e.code) && !this.menu.isOpen) { e.preventDefault(); /* or the letter would be typed into the note */ this.pause(); if (this.state.mode === 'paused') this.menu.writeNote(() => this.resume()); }
@@ -176,7 +185,7 @@ export class Game {
   private begin(data: SaveData): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
     this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
-    this.state.data = data; this.world.enter(data.chapter); this.stats.clampHealth();
+    this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(data.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore();
@@ -204,7 +213,7 @@ export class Game {
   get pausedInPanel(): boolean { return this.state.mode === 'paused' && this.pausedFrom === 'panel'; }
   resume(): void { this.menu.close(); this.state.mode = this.pausedFrom; }
 
-  toggleSprint(): void { this.settings.sprint = !this.settings.sprint; this.applySettings(); this.audio.play('click'); }
+  toggleSprint(): void { this.settings.sprint = !this.settings.sprint; if (this.settings.sprint) this.player.sneaking = false; this.applySettings(); this.audio.play('click'); }
 
   togglePanel(which: 'inventory' | 'map'): void {
     const panel = which === 'inventory' ? this.inventoryUI : this.mapUI, wasOpen = panel.isOpen;
@@ -228,9 +237,9 @@ export class Game {
     const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
     const outcome = await this.stage.run({ ...o, ally: o.ally ?? companion }); this.state.mode = 'dialogue'; return outcome;
   }
-  rewards(enemies: string[]): void {
+  rewards(enemies: string[], experience = true): void {
     const xp = enemies.reduce((n, e) => n + ENEMIES[e].xp, 0), gold = enemies.reduce((n, e) => n + ENEMIES[e].gold, 0);
-    this.consequences.apply([{ xp }, ...(gold ? [{ gold }] : [])]);
+    this.consequences.apply([...(experience ? [{ xp }] : []), ...(gold ? [{ gold }] : [])]);
   }
   revive(fraction: number): void { this.state.data.stats.health = Math.max(this.stats.health, Math.round(this.stats.maxHealth * fraction)); this.kael.clear(); }
   /** Frames Kael and someone else for a conversation. */
@@ -318,6 +327,7 @@ export class Game {
     this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
     this.audio.setPlace(this.chapter, this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }
 }

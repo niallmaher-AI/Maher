@@ -2,6 +2,7 @@
 import { PLAYER } from '../data/balance';
 import { BASIC_ABILITIES } from '../data/abilities';
 import { MOUNTAIN_START } from '../data/mountain';
+import { newSky } from '../world/Weather';
 import { newGame, type SaveData } from './GameState';
 
 /** Chapter One can be carried forward once its ending has been seen. */
@@ -28,5 +29,5 @@ export function readyMade(): SaveData {
 function onTheMountain(d: SaveData): SaveData {
   // More than Kael can have. Game.begin() lowers it to his maximum.
   d.stats.health = 9999;
-  return { ...d, chapter: 2, savedAt: 0, playSeconds: 0, player: { ...MOUNTAIN_START }, discovered: [], explored: [], built: [], gathered: [] };
+  return { ...d, chapter: 2, savedAt: 0, playSeconds: 0, player: { ...MOUNTAIN_START }, discovered: [], explored: [], built: [], gathered: [], sky: newSky('mountain') };
 }

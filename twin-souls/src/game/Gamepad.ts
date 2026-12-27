@@ -10,7 +10,7 @@ import type { Game } from './Game';
 import { controls, padFamily, type Action } from './Controls';
 import { PAGES } from '../data/buildables';
 
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, START = 9, L3 = 10, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, START = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 /** A stick at rest is never exactly at zero. Anything smaller than this is ignored. */
 const DEAD = 0.18;
 /** How far a stick fully pushed turns the camera, in the pixels a second that a mouse would have moved. */
@@ -124,7 +124,7 @@ export class Gamepad {
     return null;
   }
   private pressWorld(button: number): string | null {
-    const action = ({ [A]: 'jump', [B]: 'dash', [X]: 'interact', [Y]: 'listen', [L3]: 'sprintToggle', [VIEW]: 'map', [UP]: 'inventory', [DOWN]: 'build' } as Record<number, Action>)[button];
+    const action = ({ [A]: 'jump', [B]: 'dash', [X]: 'interact', [Y]: 'listen', [R3]: 'sneak', [L3]: 'sprintToggle', [VIEW]: 'map', [UP]: 'inventory', [DOWN]: 'build' } as Record<number, Action>)[button];
     return action ? this.act(action) : null;
   }
   private pressBuilding(button: number): string | null {
