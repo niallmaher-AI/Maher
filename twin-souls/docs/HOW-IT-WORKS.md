@@ -238,9 +238,21 @@ Ostrey is not built a second time. `World.ts` shows the city for Chapter Three a
 
 **Choosing again.** Just before the First King speaks, the whole game is copied into `lastStand` inside the save. **Stand before him again** puts that copy back, and keeps only the list of endings that have been seen.
 
-### Two players: one truth, two pictures
+### The ten chapters for two: both Macs tell the same story
 
-The game for two is a page of its own, `coop.html`, with its code in `src/coop/`. The one-player game never loads any of it, and a test makes sure of that. It borrows the engine, the camera, building, sound and timing from the one-player game, but none of its story.
+The page is `twins.html`, and its code is in `src/coop/twin/`. Both browsers run the whole one-player game. `TwinGame` *extends* `Game`: it is the same class with a few parts exchanged, so a change to the one-player story is a change to both. The one-player page loads none of it.
+
+- **Walking is free, and everything else is a deed.** Each player's position goes to the other twenty times a second. Anything that changes the story, such as opening a door, starting a fight or using a potion, is a *deed*. It goes to the server on the host Mac first, which gives it a number and sends it to both. Both carry out the same deeds in the same order, so both arrive at the same story.
+- **They check each other.** Before each deed both work out a short number from everything they know, a *hash*. If the two numbers differ, Kael's copy counts, and the other browser takes it over. The tests expect that never to happen.
+- **Conversations are votes.** `Agreement.ts` gives every question a number. A line goes on when both have read it. A choice that changes something needs the same answer from both, and after three disagreements a coin decides, so nobody can be stuck.
+- **Fights use the same dice.** `TwinCombat` extends `CombatManager`. Both browsers play the same fight from the same random numbers, so only two things have to travel: what each player chose, and how well they pressed.
+- **Two heroes, one bag.** The rules of the one-player game know one player. Before anything happens, whoever does it is put in that place. The programmers' word here is *wearing* a hero. `SecondHero.ts` gives Umbra her own health and energy on top of the shared bag and level.
+- **Puzzles for both are a list.** `Gates.ts` says which stones, ropes and wheels answer to one hero only, need both close by, or need somebody on a plate. No puzzle of the one-player game was changed for it.
+- **The server keeps the save.** `src/coop/server/TwinSession.ts` writes it to `~/Twin Souls Saves`, first under another name and then in place of the old one, so that a power cut cannot leave half a file.
+
+### The Beacon Night: one truth, two pictures
+
+The Beacon Night is another page, `coop.html`, with its code in `src/coop/`. The one-player game never loads any of it, and a test makes sure of that. It borrows the engine, the camera, building, sound and timing from the one-player game, but none of its story.
 
 - **The server decides.** `npm start` runs a small program on the host Mac (`src/coop/server/`). It keeps one *record* of everything that is true: what was gathered, built and decided. When a player does something, the browser only *asks*. The server checks the request (is it in reach, is there enough timber, has it been asked before), changes the record and sends it to both. Two pictures of one record cannot drift apart.
 - **The rules know nothing of networks.** They are in `src/coop/rules/`, with no 3D and no messages, so that tests can play thousands of nights in a second. `Session.ts` is one step above: who is here, who is ready, whose turn it is. Only `HillRoom.ts` on the server and `Line.ts` in the browser know Colyseus, the library that carries the messages.

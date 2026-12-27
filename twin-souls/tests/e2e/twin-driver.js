@@ -80,14 +80,17 @@
   if (D.desk) return; const desk = D.desk = { on: false, title: null, wanted: 1 }, out = wire.say.bind(wire), base = Object.getPrototypeOf(Object.getPrototypeOf(g)), wait = D.advance, WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
   wire.say = (m) => { if (!desk.on || m.t === 'save' || m.t === 'back' || m.t === 'difficulty' || m.t === 'peer' && m.m.k === 'test') out(m); };
   const prepare = (f) => (...a) => { desk.on = D.halt = true; return f(...a); };
-  g.startChapter = prepare((c, own) => base.startChapter.call(g, c, own)); g.startNew = prepare(() => base.startNew.call(g)); const begin = g.begin.bind(g); let loading = false; const tell = wire.onTell;
+  const begun = () => { desk.title?.remove(); desk.title = null; };
+  g.startChapter = prepare((c, own) => { begun(); base.startChapter.call(g, c, own); }); g.startNew = prepare(() => { begun(); base.startNew.call(g); }); const begin = g.begin.bind(g); let loading = false; const tell = wire.onTell;
   wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading) desk.on = D.halt = true; begin(data, keep); };
   g.toMenu = prepare(() => { desk.title?.remove(); desk.title = document.createElement('div'); desk.title.className = 'menu on coop'; desk.title.style.display = 'none'; desk.title.innerText = 'Title'; const sub = document.createElement('p'); sub.className = 'sub'; desk.title.append(sub); document.body.append(desk.title); }); g.pause = () => {};
   desk.commit = async () => {
-    desk.title?.remove(); desk.title = null; const { epoch } = pact, data = structuredClone(g.state.data); out({ t: 'save', epoch, data }); out({ t: 'back', on: true }); void D.friend(() => { wire.say({ t: 'back', on: true }); });
+    desk.title?.remove(); desk.title = null; const { epoch } = pact, data = structuredClone(g.state.data), { x, y, z, yaw } = g.player; Object.assign(data.player, { x, y, z, yaw }); if (data.second) Object.assign(data.second, { x, y, z, yaw }); out({ t: 'save', epoch, data }); out({ t: 'back', on: true }); void D.friend(() => { wire.say({ t: 'back', on: true }); });
     for (let i = 0; i < 400 && (pact.epoch === epoch || !wire.playing); i++) await D.real(20); await D.real(60);
   };
   D.advance = async (seconds) => { if (desk.title) return D.real(0); if (desk.on) await desk.commit(); return wait(seconds); };
+  // On this page alone a flag is simply set, with all that follows from it, as in the one-player game.
+  { const set = g.state.set; g.state.set = (...x) => { if (!desk.on) return set(...x); const { performed, inFrame } = g; g.performed = true; g.inFrame = false; set(...x); g.performed = performed; g.inFrame = inFrame; }; }
   // What a run puts into the bag, or sets, with its own hands has to happen on the other page too. The game's own calls come from its files, and are left alone.
   for (const [owner, path, names] of [[g.inventory, 'inventory', ['add', 'remove', 'equip', 'unequip']], [g.stats, 'stats', ['spendPoint']], [g.state, 'state', ['set']]]) for (const name of names) {
     const own = owner[name]; owner[name] = function (...x) { if (!desk.on && !/\/assets\/|\/src\//.test(new Error().stack.split('\n')[2] ?? '')) void D.friend((where, what, y) => { game[where][what](...y); }, path, name, x); return own.apply(this, x); };

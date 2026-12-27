@@ -14,7 +14,8 @@
     "test": "vitest run",
     "fights": "node tests/tools/run.mjs print-fights.ts",
     "test:e2e": "node tests/e2e/playthrough.mjs",
-    "test:coop": "node tests/e2e/coop.mjs"
+    "test:coop": "node tests/e2e/coop.mjs",
+    "test:twins": "node tests/e2e/twins.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

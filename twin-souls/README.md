@@ -24,9 +24,10 @@ Open **http://localhost:5173/** in Chrome. The main menu offers both campaigns: 
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 635 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 847 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
 | `npm run test:coop` | Plays the Beacon Night from beginning to end in two real browsers. Run `npm run build:all` first |
+| `npm run test:twins` | Plays the first chapter for two in two real browsers, with a refresh, a cut line and a restarted host. `TWINS=1 node tests/e2e/playthrough.mjs city`, or the name of any other run below, plays that run with two browsers. Run `npm run build:all` first |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Four play Chapter Seven: the moor and the quarry (`-- dark` and `-- bright`), and its end (`-- sunny` and `-- moth`), once for each sword. Seven play Chapter Eight: its first half, with a cat and without (`-- lamp` and `-- lace`), and its end, once for each way of meeting the main choice (`-- served`, `-- duel`, `-- stood`, `-- guest` and `-- relief`). Five play Chapter Nine: its first half, as somebody whom everybody owes a kindness and as a stranger (`-- home` and `-- stranger`), and its end, once for each main choice (`-- judged`, `-- spared` and `-- daughter`). Five play Chapter Ten: the way down, with everything still to put right and with nothing (`-- late` and `-- early`), and each of the three endings (`-- freed`, `-- held` and `-- crowned`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
@@ -57,23 +58,32 @@ Every key above can be changed in **Controls**, on the main menu or the pause me
 
 ## Playing together
 
-*The Broken Oath* is a campaign of its own for two players on two Macs on the same home network, with its own heroes, story and saved game. Its first chapter, the Beacon Night, is a **prototype**: the other three chapters are planned and not built. It has not been played on two real Macs yet.
+**All ten chapters can be played by two people on two Macs on the same home network**, in the same places and with the same story as the one-player game. One plays Kael, who carries Solara, the sword of light. The other plays Umbra, who can take a shape of her own while Kael carries her sword. The shared story has its own saved games. It has not been played on two real Macs yet.
 
 1. On the **host** Mac, run `npm start` and leave the Terminal window open. Open http://localhost:5173 in Chrome and choose **Host game**.
 2. On the **other** Mac, open Chrome and type the address that the host's screen shows, such as `192.168.1.20:5173`. Choose **Join game**. Nothing needs to be installed there.
 3. macOS may ask on the host whether to accept incoming connections, and Chrome may ask on the other Mac about devices on the local network. Choose **Allow** both times.
-4. Each player chooses a hero, a cloak and a difficulty, and then **Begin**.
+4. Each player chooses a hero. Below that you can choose a chapter and a difficulty. Then both choose **Begin**.
+
+Playing it:
+
+- Each walks where they like. A conversation, a fight or a scene brings the two together. **Go to Kael**, or **Go to Umbra**, in the pause menu does the same when somebody is lost.
+- Some puzzles answer only to one of the two, and some need both at once. The words on the screen say so.
+- In a fight both choose an action, and then the enemies strike, sometimes one of you and sometimes the other. When one falls, the other can help them up. Fighting well fills a shared bar for a blow that both strike together.
+- A line of a conversation goes on when both have read it. An answer that changes the story needs both to choose the same one.
+- Kael and Umbra share one bag, one purse and one level. Each has their own health and Spirit Energy.
 
 What to know:
 
 - The internet is not needed once `npm install` has run, and there are no accounts. Only computers on the home network can reach the game.
-- If a page is refreshed, a line drops or the host is restarted, the game waits and then goes on by itself. A fight goes on where it was, unless the host was restarted: then that wave begins again.
+- If a page is refreshed, a line drops or the host is restarted, the game waits and then goes on by itself. It goes on from the last saved moment, usually a few seconds or a scene ago.
 - A pause stops both screens and says who paused.
 - If the mouse does not turn the view, click the game once or press any key. A browser gives the mouse to a page only after that. A note on the screen says so.
-- The campaign is saved on the host in `~/Twin Souls Saves`, together with the copy before it, and old campaigns under their dates. Each browser keeps a copy too. The one-player saves are never touched.
+- The shared story is saved on the host in `~/Twin Souls Saves`, together with the copy before it. The one-player saves are never touched.
 - Both players have to agree on a decision. If they differ three times, a coin decides, and whoever loses it has the last word the next time.
-- In this campaign **F** points at something for the friend, and **N** gives a hint for the stones.
 - Always open the one-player game at `localhost:5173`. Its saves belong to that address and are not seen from another one.
+
+**The Beacon Night, for two** is on the main menu as well. It is a separate story of about an hour, with its own two heroes, and was the first trial of playing together. There **F** points at something for the friend, and **N** gives a hint for the stones.
 
 ## Notes for testers
 
@@ -402,7 +412,7 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 - Bosses with rules of their own, and short films for the ends of most of them, which can be skipped.
 - An ally who fights beside Kael, and journeys back to places that have changed.
 - Building: thirteen kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, from Chapter Two on, kept in the saved game.
-- A prototype of a second campaign, for two players on two Macs: see [Playing together](#playing-together).
+- All ten chapters for two players on two Macs, and a separate night for two: see [Playing together](#playing-together).
 - Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
 ## What is a placeholder or unfinished

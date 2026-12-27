@@ -41,6 +41,8 @@ export async function begin(chapter) {
   for (const p of [a, b]) await until(p, 'the game', () => pact.epoch > 0 && ['explore', 'dialogue'].includes(game.state.mode) && wire.playing);
   void b.evaluate(() => { void D.playAlong(); }); void a.evaluate(() => { D.alone = true; void D.playAlong(); });
 }
+/** Kael's page has been closed and opened again, and finds its place by itself. */
+export async function returned() { await dress(a); await until(a, 'back in the game', () => pact.epoch > 0 && wire.playing && game.state.mode === 'explore'); await ev(() => { D.alone = true; void D.playAlong(); D.prepare(); }); }
 /** Umbra's player does something of their own, and Kael's plays along. */
 export const she = async (f, x) => { await ev(() => { D.alone = false; }); await b.evaluate(() => { D.busy = D.alone = true; }); const r = await b.evaluate(f, x); await b.evaluate(() => { D.busy = D.alone = false; }); await ev(() => { D.alone = true; }); return r; };
 

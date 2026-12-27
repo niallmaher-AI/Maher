@@ -107,7 +107,7 @@ function withANameSaid(rule: EncounterRule): EncounterRule {
   let said = false; const { perform, modifyDamage, endOfRound } = rule;
   return {
     ...rule,
-    perform: (c, action) => { const done = perform?.(c, action) ?? false; if (action === 'name' && done) said = true; return done; },
+    perform: (c, action, target) => { const done = perform?.(c, action, target) ?? false; if (action === 'name' && done) said = true; return done; },
     modifyDamage: (c, target, damage, kind) => { const n = modifyDamage?.(c, target, damage, kind) ?? damage; return said ? n : Math.min(n, Math.max(0, c.enemies[0].health - 1)); },
     endOfRound: (c) => { endOfRound?.(c); if (!said && c.enemies[0].health <= 1) c.say('He ought to have fallen. Behind him somebody is holding him up. Say a name.'); },
   };

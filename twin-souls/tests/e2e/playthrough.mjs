@@ -52,6 +52,11 @@ async function open(run, profile) {
   const shot = async (name) => { if (!shots) return; await ev(async () => { await Promise.race([game.scene.whenReadyAsync(), D.real(3000)]); D.render(); D.render(); }); await page.screenshot({ path: join(shots, `${run}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
   return { context, page, ev, shot };
 }
+/** Closes the page and opens it again. */
+async function reload({ page }) {
+  await page.reload(); if (twins) return twins.returned();
+  await page.waitForFunction(() => window.game?.engine, null, { timeout: 90000, polling: 250 }); await page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+}
 const all = (list) => list.every((r) => r === 'ok'), bad = (list) => list.filter((r) => r !== 'ok').join('; ');
 
 /** From the great door to the end of the chapter. Shared by both runs. */
@@ -687,7 +692,7 @@ async function mountain() {
   await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
 
   const saved2 = await ev(async () => { game.save(); return { gold: game.state.data.gold, built: game.state.data.built.length, one: localStorage.getItem('twin-souls.save.v1') }; });
-  await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine, null, { timeout: 90000, polling: 250 }); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+  await reload(g);
   const again = await ev(async () => { const b = [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue campaign')); b?.click(); await D.advance(0.5); const s = game.state; return { mode: s.mode, chapter: game.chapter, gold: s.data.gold, built: game.build.plan.pieces.length, cloak: s.data.equipment.cloak, gate: s.has('m_admitted'), x: game.player.x, stick: game.world.mountain.cloak.isEnabled() }; });
   check(run, 'save', 'Chapter Two is kept after closing the page, and Chapter One\'s save is untouched', saved2.one === old && again.mode === 'explore' && again.chapter === 2 && again.gold === saved2.gold && again.built === saved2.built && again.built === 6 && again.cloak === 'white_cloak' && again.gate && again.x > 900 && !again.stick, JSON.stringify({ same: saved2.one === old, built: saved2.built, ...again }));
   const own = await ev(async () => { game.startChapter(2, true); await D.advance(0.5); const d = game.state.data, out = { level: d.stats.level, gold: d.gold, brooch: game.inventory.has('shepherd_cloak'), corin: d.flags.corin_fate, built: d.built.length }; out.one = localStorage.getItem('twin-souls.save.v1'); game.continueGame(1); await D.advance(0.5); out.back = [game.chapter, game.player.x < 500, game.world.surface.isEnabled(), game.world.mountain.root.isEnabled(), game.build.plan.pieces.length]; return out; });
@@ -818,7 +823,7 @@ async function fortress() {
   check(run, 'roll', 'The roll is called at the fire, the dead below answer, and the way down opens', roll.kerrow === 'ok' && roll.told && roll.sit === 'dialogue' && end.heard && end.next === 'm_down', JSON.stringify({ roll, end }));
   const after = await ev(async () => { await D.advance(0.5); game.save(); return ['ok', game.state.mode, game.state.data.built.length]; });
   await ev(() => D.press('KeyM')); await shot('map'); await ev(() => D.press('KeyM')); await ev(() => D.press('KeyI')); await shot('inventory'); await ev(() => D.press('KeyI'));
-  await g.page.reload(); await g.page.waitForFunction(() => window.game?.engine, null, { timeout: 90000, polling: 250 }); await g.page.addScriptTag({ path: join(root, 'tests/e2e/driver.js') });
+  await reload(g);
   const again = await ev(async () => { [...document.querySelectorAll('.menu.on button')].find((x) => x.innerText.includes('Continue campaign'))?.click(); await D.advance(1); const at = (id) => game.story.people.find((p) => p.id === id).actor; return { built: game.build.plan.pieces.length, model: game.kael.look.model, kerrow: at('kerrow').z > 100, piers: at('piers').x < 1000 }; });
   check(run, 'save', 'Everything built, worn and settled is the same after closing the page', after[0] === 'ok' && after[1] === 'explore' && again.built === after[2] && again.built === 16 && again.model === 'kaelPlate' && again.kerrow && again.piers, JSON.stringify({ after, again }));
   check(run, 20, 'No critical errors', !errors.some((e) => e.startsWith(`[${run}]`)));
