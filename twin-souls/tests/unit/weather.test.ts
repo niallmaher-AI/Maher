@@ -52,5 +52,5 @@ describe('the sound of the weather', () => {
 it('time and weather are for atmosphere only: no rule of the game reads them', () => {
   const root = join(import.meta.dirname, '../../src'), files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : [join(d, f.name)]));
   const readers = files(root).filter((f) => /\.weather\b|DayNight'|Weather'/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))).map((f) => f.slice(root.length + 1).replace(/\\/g, '/')).filter((f) => !f.startsWith('world/') && !f.startsWith('audio/'));
-  expect(readers.sort()).toEqual(['data/climates.ts', 'game/Chapters.ts', 'game/Game.ts', 'game/GameState.ts', 'game/SaveManager.ts']); // These only say which weather a place has, save it and pass it on.
+  expect(readers.sort()).toEqual(['coop/CoopGame.ts', 'data/climates.ts', 'game/Chapters.ts', 'game/Game.ts', 'game/GameState.ts', 'game/SaveManager.ts']); // These only say which weather a place has, save it and pass it on. The game for two sets the hour of its night in the picture.
 });

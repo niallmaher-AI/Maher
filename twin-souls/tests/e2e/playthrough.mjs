@@ -408,7 +408,7 @@ async function pad() {
     /** Moves down until the wanted entry is chosen, then presses A. */
     window.pickPad = async (text) => { for (let i = 0; i < 30; i++) { if (focused().includes(text)) { await hit(0); return 'ok'; } await hit(13); } return `never reached ${text}`; };
   });
-  const menu = await ev(async () => { const a = await pickPad('Settings'); const s = document.querySelector('.menu select'); for (let i = 0; i < 10 && document.activeElement !== s; i++) await hit(13); const was = s.value; await hit(15); const changed = s.value; await hit(14); await hit(1); return { a, was, changed, back: !!document.querySelector('.menu.title') }; });
+  const menu = await ev(async () => { const a = await pickPad('Graphics, audio, difficulty'); const s = document.querySelector('.menu select'); for (let i = 0; i < 10 && document.activeElement !== s; i++) await hit(13); const was = s.value; await hit(15); const changed = s.value; await hit(14); await hit(1); return { a, was, changed, back: !!document.querySelector('.menu.title') }; });
   await shot('menu');
   const begun = await ev(async () => { const r = [await pickPad('Start new campaign'), await pickPad('Normal')]; await D.advance(1); return { r, mode: game.state.mode, keys: document.querySelector('.keys').innerText.replace(/\s+/g, ' ') }; });
   check(run, 'menus', 'Menus and settings work from the controller', menu && menu.a === 'ok' && menu.was !== menu.changed && menu.back && begun.mode === 'explore', JSON.stringify({ menu, begun }));
