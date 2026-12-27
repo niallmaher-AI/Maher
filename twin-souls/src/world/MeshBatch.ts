@@ -5,7 +5,7 @@
  * is about 200 beams, stones and boards. Joined, it needs about six "draw calls" instead of 200.
  */
 import { CreateBoxVertexData, CreateCylinderVertexData, CreateIcoSphereVertexData, CreateSphereVertexData, Matrix, Mesh, Quaternion, Vector3, VertexData, type Scene, type TransformNode } from '@babylonjs/core';
-import type { Materials, MaterialKey } from './Materials';
+import type { Surfaces, MaterialKey } from './Materials';
 import { hash, noise } from './Noise';
 
 export interface ShapeOptions {
@@ -181,7 +181,7 @@ export class MeshBatch {
   }
 
   /** Creates the joined meshes. Static ones are frozen, which saves work every frame. */
-  build(name: string, scene: Scene, materials: Materials, parent: TransformNode | null, isStatic = true): Mesh[] {
+  build(name: string, scene: Scene, materials: Surfaces, parent: TransformNode | null, isStatic = true): Mesh[] {
     const meshes: Mesh[] = [];
     for (const [key, b] of this.parts) {
       const mesh = new Mesh(`${name}:${key}`, scene);

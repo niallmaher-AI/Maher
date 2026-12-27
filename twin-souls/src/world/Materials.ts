@@ -24,7 +24,10 @@ const WEATHERED = new Set<MaterialKey>(['masonry', 'plaster', 'wood', 'charred',
 /** Lights that can affect one surface: sky, sun and the pool of nearby flames (see Atmosphere.ts). */
 export const MAX_LIGHTS = 6;
 
-export class Materials {
+/** Anything that can hand out surfaces. */
+export interface Surfaces { get(key: MaterialKey): PBRMaterial }
+
+export class Materials implements Surfaces {
   private readonly cache = new Map<string, PBRMaterial>();
   constructor(readonly scene: Scene) {}
 
@@ -34,18 +37,26 @@ export class Materials {
     return m;
   }
 
+  /** The same surfaces for things that people carry. Snow would settle on a wooden shield as if it were a roof. */
+  readonly carried: Surfaces = { get: (key) => {
+    if (!WEATHERED.has(key)) return this.get(key);
+    const name = `carried:${key}`; let m = this.cache.get(name);
+    if (!m) { m = this.build(key, false); this.cache.set(name, m); }
+    return m;
+  } };
+
   private base(name: string, roughness: number): PBRMaterial {
     const m = new PBRMaterial(name, this.scene);
     m.metallic = 0; m.roughness = roughness; m.maxSimultaneousLights = MAX_LIGHTS;
     return m;
   }
 
-  private build(key: MaterialKey): PBRMaterial {
+  private build(key: MaterialKey, outdoors = true): PBRMaterial {
     const m = this.base(key, 1), { colour, normal, detail } = this.textures(PICTURE[key] ?? key);
     m.albedoTexture = colour; m.bumpTexture = DEPTH[key] ? this.deeper(normal, DEPTH[key]!) : normal;
     m.metallicTexture = detail; m.metallic = 1; m.useAmbientOcclusionFromMetallicTextureRed = m.useRoughnessFromMetallicTextureGreen = m.useMetallnessFromMetallicTextureBlue = true; m.useRoughnessFromMetallicTextureAlpha = false;
     if (key === 'snow') { m.albedoTexture = null; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.9; } // Only the bumps of the mud, under plain white.
-    if (WEATHERED.has(key)) new WeatherPlugin(m, key !== 'flagstone'); // Paved ways are swept and trodden, so they stay easy to see.
+    if (outdoors && WEATHERED.has(key)) new WeatherPlugin(m, key !== 'flagstone'); // Paved ways are swept and trodden, so they stay easy to see.
     if (key === 'gold') m.albedoColor = new Color3(1, 0.62, 0.2);
     if (key === 'paper') m.albedoColor = new Color3(0.85, 0.72, 0.5);
     if (key === 'black') m.albedoColor = new Color3(0.01, 0.01, 0.012);
