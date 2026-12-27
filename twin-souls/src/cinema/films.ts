@@ -431,4 +431,83 @@ const gateSlain: Film = {
   end: (s) => { s.hide(); },
 };
 
-export const FILMS = { gateNamed, gateSlain, sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };
+/**
+ * The King, once the crown has come off him. The three films are the three ways in which it can end, and they begin alike: he is on his
+ * knees, with a hairbrush. `other(0)` is his daughter, or, when he is judged, Dame Idony, who has turned the child round and stands
+ * between them.
+ */
+const kingJudged: Film = {
+  seconds: 25, kael: 1.85, others: [{ right: 3.0, ahead: -3.4 }],
+  shots: [
+    { at: 0, eye: [2.4, 1.5, 3.4], toEye: [2.0, 1.45, 3.0], look: [0, 1.0, 0] },
+    { at: 4.6, eye: [-1.0, 1.15, 1.8], toEye: [-0.85, 1.15, 1.6], look: [0, 1.1, 0], lens: 0.6 },
+    { at: 9.6, eye: [2.7, 1.5, -0.6], toEye: [2.4, 1.5, -0.8], look: [0, 1.35, 1.8], lens: 0.75 },
+    { at: 14.0, eye: [3.4, 1.5, -1.2], toEye: [3.0, 1.5, -1.4], look: [2.9, 1.45, -3.4], lens: 0.75 },
+    { at: 18.2, eye: [-2.2, 0.8, 3.6], toEye: [-3.0, 2.8, 6.0], look: [0, 0.7, 0] },
+  ],
+  captions: [
+    { at: 1.0, until: 4.4, who: 'Kael', text: 'For Harrowmere. For everybody who was in it, by name.' },
+    { at: 5.0, until: 9.2, who: 'The King', text: 'I should have liked to be a person who said no. It must be very quiet, inside.' },
+    { at: 18.8, until: 22.6, who: 'Umbra', text: 'It was just. I had thought that it would feel like something.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.kael(null, true); s.other(0, null); s.lamp([1.8, 2.4, 2.0], new Color3(1, 0.78, 0.5), 10, 9); } },
+    { at: 4.6, do: (s) => { s.pose('gaze', false); } },
+    { at: 9.6, do: (s) => { s.pose('kneel', false); s.kael('heavy', true); s.speed = 0.4; } },
+    // What Kael does is heard, and not seen. The picture is of the two who have their backs to it.
+    { at: 14.0, do: (s) => { s.speed = 1; s.sound('swing'); s.other(0, null); } },
+    { at: 14.7, do: (s) => { s.sound('hit'); s.pose('fall'); s.kael(null); } },
+    { at: 18.2, do: (s) => { s.sheathe(); s.sound('bell'); } },
+    { at: 20.4, do: (s) => { s.burst([0, 0.5, 0], FREED, 40, true); s.soul(FREED, [[0, 0.5, 0], [0.4, 1.6, -0.5], [-0.2, 3.2, -1.4], [0, 5.4, -3.4]], 4.4); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+const kingSpared: Film = {
+  seconds: 25, kael: 2.1, others: [{ right: 1.15, ahead: 0.35 }],
+  shots: [
+    { at: 0, eye: [-2.4, 1.5, 3.4], toEye: [-2.0, 1.45, 3.0], look: [0.2, 1.0, 0] },
+    { at: 4.6, eye: [-0.9, 1.15, 1.8], toEye: [-0.75, 1.15, 1.6], look: [0, 1.1, 0], lens: 0.6 },
+    { at: 9.4, eye: [-1.6, 1.0, 1.9], toEye: [-1.4, 1.0, 1.7], look: [0.6, 0.85, 0.2], lens: 0.7 },
+    { at: 15.0, eye: [2.8, 0.5, 2.6], toEye: [2.5, 0.5, 2.3], look: [0.5, 1.0, 0], toLook: [0.8, 2.6, -0.4] },
+    { at: 20.0, eye: [2.2, 1.4, 4.0], toEye: [3.2, 2.6, 6.0], look: [0, 0.8, 0.4] },
+  ],
+  captions: [
+    { at: 5.0, until: 9.0, who: 'The King', text: 'If I let go of her, then I will have done all of it for nothing.' },
+    { at: 9.8, until: 14.4, who: 'Ismay', text: 'Yes, Papa. But you can do the next thing for something.' },
+    { at: 20.6, until: 24.0, who: 'Hal', text: 'Hal. It used to be Hal.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.kael(null); s.sheathe(); s.other(0, null); s.lamp([-1.8, 2.4, 2.0], new Color3(1, 0.78, 0.5), 10, 9); } },
+    { at: 4.6, do: (s) => { s.pose('gaze', false); } },
+    { at: 9.4, do: (s) => { s.other(0, 'reach', false); s.sound('light'); } },
+    { at: 14.6, do: (s) => { s.sound('perfect'); s.hideOther(0); s.burst([1.15, 0.7, 0.35], FREED, 70, true); s.soul(FREED, [[1.15, 0.8, 0.35], [0.7, 1.7, 0.4], [1.3, 3.0, -0.6], [0.4, 5.0, -3.0]], 5); } },
+    { at: 20.0, do: (s) => { s.pose('kneel', false); s.sound('bell'); } },
+  ],
+  end: (s) => { s.hideOther(0); },
+};
+const kingDaughter: Film = {
+  seconds: 28, kael: 3.0, others: [{ right: 0.05, ahead: 0.75 }],
+  shots: [
+    { at: 0, eye: [2.8, 1.4, 2.8], toEye: [2.4, 1.3, 2.4], look: [0, 0.9, 0.4] },
+    { at: 5.0, eye: [1.7, 0.95, 1.2], toEye: [1.5, 0.95, 1.1], look: [0, 0.95, 0.35], lens: 0.65 },
+    { at: 11.4, eye: [-1.7, 1.0, 1.3], toEye: [-1.5, 1.0, 1.2], look: [0, 0.95, 0.35], lens: 0.62 },
+    { at: 17.6, eye: [0.9, 1.1, 2.6], toEye: [0.8, 1.15, 2.4], look: [0, 1.05, 0], lens: 0.6 },
+    { at: 22.4, eye: [-2.6, 1.0, 3.6], toEye: [-3.4, 2.6, 5.6], look: [0, 0.9, 0], toLook: [0, 1.8, -0.8] },
+  ],
+  captions: [
+    { at: 5.4, until: 8.4, who: 'The King', text: 'There is a knot.' },
+    { at: 8.6, until: 11.2, who: 'Ismay', text: 'There is always a knot, Papa.' },
+    { at: 12.0, until: 16.8, who: 'The King', text: 'Good night, sweetheart. I shall not come and look.' },
+    { at: 23.0, until: 26.8, who: 'Solara', text: 'He is not looking. Kael, he really is not looking.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('kneel'); s.kael(null); s.sheathe(); s.other(0, null); s.lamp([1.6, 2.2, 2.0], new Color3(1, 0.78, 0.5), 10, 9); } },
+    { at: 5.0, do: (s) => { s.pose('gaze', false); s.sound('page'); } },
+    { at: 11.4, do: (s) => { s.pose('kneel', false); } },
+    { at: 17.4, do: (s) => { s.sound('light'); s.hideOther(0); s.burst([0.05, 0.7, 0.75], FREED, 70, true); s.soul(FREED, [[0.05, 0.8, 0.75], [0.9, 1.4, 0.5], [0.5, 2.6, -1.2], [0, 4.8, -4]], 6); } },
+    { at: 22.4, do: (s) => { s.sound('bell'); s.kael('kneel', false); } },
+  ],
+  end: (s) => { s.hideOther(0); },
+};
+
+export const FILMS = { kingJudged, kingSpared, kingDaughter, gateNamed, gateSlain, sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };

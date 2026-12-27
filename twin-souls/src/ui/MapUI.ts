@@ -5,6 +5,7 @@ import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
 import { CITY_PLACES } from '../data/city';
 import { ARCHIVE_PLACES } from '../data/archive';
+import { FALLEN_PLACES } from '../data/fallen';
 import { QUIET_PLACES } from '../data/quiet';
 import { ANNIS, DOORSTEP, EDDA, FERRY, FIELD, GATE as LAST_GATE, GATEWAY, LINE, LODGE as PORTERS_LODGE, MUSTER, QX, RIVER, SPACE, STEP, VILLAGE, VOSS } from '../world/QuietShape';
 import { MOOR_PLACES } from '../data/moor';
@@ -54,7 +55,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 8 ? 'quiet' : this.game.chapter === 7 ? 'moor' : this.game.chapter === 6 ? (this.game.player.z > ROCK_Z ? 'archive' : 'island') : this.game.chapter === 5 ? 'camp' : this.game.chapter === 4 ? 'older' : this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 8 ? 'quiet' : this.game.chapter === 7 ? 'moor' : this.game.chapter === 6 ? (this.game.player.z > ROCK_Z ? 'archive' : 'island') : this.game.chapter === 5 ? 'camp' : this.game.chapter === 4 ? 'older' : this.game.chapter === 3 || this.game.chapter === 9 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -68,7 +69,7 @@ export class MapUI {
     const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
   }
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'quiet' ? QUIET_PLACES : level === 'moor' ? MOOR_PLACES : level === 'island' || level === 'archive' ? ARCHIVE_PLACES.filter((p) => (p.z > ROCK_Z) === (level === 'archive')) : level === 'camp' ? CAMP_PLACES : level === 'older' ? UNDER_PLACES : level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'quiet' ? QUIET_PLACES : level === 'moor' ? MOOR_PLACES : level === 'island' || level === 'archive' ? ARCHIVE_PLACES.filter((p) => (p.z > ROCK_Z) === (level === 'archive')) : level === 'camp' ? CAMP_PLACES : level === 'older' ? UNDER_PLACES : level === 'city' ? (this.game.chapter === 9 ? FALLEN_PLACES : CITY_PLACES) : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
     const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', camp = this.level === 'camp', island = this.level === 'island', moor = this.level === 'moor', quiet = this.level === 'quiet', mountain = this.level === 'mountain' || city || camp || island || moor || quiet, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : this.level === 'older' ? OLDER : this.level === 'archive' ? SHELVES : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];

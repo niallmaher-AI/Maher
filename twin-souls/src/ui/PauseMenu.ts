@@ -4,6 +4,7 @@ import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
 import { CITY_DECISIONS } from '../data/city';
 import { ARCHIVE_DECISIONS } from '../data/archive';
 import { MOOR_DECISIONS } from '../data/moor';
+import { FALLEN_DECISIONS } from '../data/fallen';
 import { QUIET_DECISIONS } from '../data/quiet';
 import { CAMP_DECISIONS } from '../data/camp';
 import { UNDER_DECISIONS } from '../data/under';
@@ -243,13 +244,17 @@ export class PauseMenu {
     return this.onward([el('h1', { text: 'End of Chapter Seven' }), el('p', { class: 'sub', text: `${CHAPTERS[7].title}: what the two of them will remember` }), this.deeds(MOOR_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** The end of Chapter Eight. */
+  fallenEnd(): Promise<Onward> {
+    return this.onward([el('h1', { text: 'End of Chapter Nine' }), el('p', { class: 'sub', text: `${CHAPTERS[9].title}: what Ostrey will remember, this time` }), this.deeds(FALLEN_DECISIONS), this.tally(this.found('hidden places'))]);
+  }
   quietEnd(): Promise<Onward> {
     return this.onward([el('h1', { text: 'End of Chapter Eight' }), el('p', { class: 'sub', text: `${CHAPTERS[8].title}: what the dead will remember` }), this.deeds(QUIET_DECISIONS), this.tally(this.found('hidden places'))]);
   }
   /** Which place to travel to. Null for staying where he is. */
   travel(): Promise<Chapter | null> {
     const g = this.game, { chapter } = g.state.data, stirred = g.state.has('chapter_four_complete');
-    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || VISITS[c])).reverse();
+    // Chapter Nine is in Ostrey too, so the Ostrey of Chapter Three cannot be visited while it lasts.
+    const places = ALL_CHAPTERS.filter((c) => c !== g.chapter && (c === chapter || (VISITS[c] && !(c === 3 && chapter === 9)))).reverse();
     return new Promise((r) => { const go = (to: Chapter | null) => () => { this.close(); r(to); };
       this.show('pause cards travel', el('h1', { text: 'Where to?' }), el('p', { class: 'sub', text: 'Kael takes everything he carries, and can come back the same way. The story waits for him.' }),
         el('div', { class: 'cards' }, ...places.map((c) => { const v = VISITS[c]; return this.card(c === chapter ? `Back to ${CHAPTERS[c].land}` : v!.name, c === chapter ? 'Where the story is.' : stirred ? v!.after : v!.before, go(c)); })), this.item('Stay here', go(null))); });

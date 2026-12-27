@@ -5,6 +5,7 @@ import { CHAPTERS } from '../data/chapters';
 import { CITY_START } from '../data/city';
 import { ARCHIVE_START } from '../data/archive';
 import { MOOR_START } from '../data/moor';
+import { FALLEN_START } from '../data/fallen';
 import { QUIET_START } from '../data/quiet';
 import { whoLeaves } from '../story/Legacy';
 import { CAMP_START } from '../data/camp';
@@ -15,7 +16,7 @@ import { MOUNTAIN_START } from '../data/mountain';
 import { newSky } from '../world/Weather';
 import { newGame, START_POSITION, type Chapter, type SaveData } from './GameState';
 
-const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START, 6: ARCHIVE_START, 7: MOOR_START, 8: QUIET_START };
+const STARTS: Record<Chapter, { x: number; y: number; z: number; yaw: number }> = { 1: START_POSITION, 2: MOUNTAIN_START, 3: CITY_START, 4: UNDER_START, 5: CAMP_START, 6: ARCHIVE_START, 7: MOOR_START, 8: QUIET_START, 9: FALLEN_START };
 /** Where Kael stands when he goes back to where the story is. */
 export const startOf = (chapter: Chapter) => STARTS[chapter];
 /** The chapter after this one, if it has been made. */
@@ -34,7 +35,7 @@ export function carryOver(from: SaveData): SaveData {
 
 /** A ready-made Kael, for players who start here. He matches the shortest route through the chapters before. */
 export function readyMade(chapter: Chapter = 2): SaveData {
-  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5, camped = chapter >= 6, archived = chapter >= 7, whole = chapter >= 8;
+  const d = newGame(), { might, vigour, spirit, guard } = PLAYER.startingAttributes, late = chapter >= 3, last = chapter >= 4, below = chapter >= 5, camped = chapter >= 6, archived = chapter >= 7, whole = chapter >= 8, returned = chapter >= 9;
   // Each level brings two attribute points. They are spent for him, so that nobody has to choose before the first fight.
   d.stats.level = late ? 8 : 4; d.stats.attributes = late ? { might: might + 6, vigour: vigour + 5, spirit: spirit + 2, guard: guard + 1 } : { might: might + 2, vigour: vigour + 2, spirit: spirit + 1, guard: guard + 1 };
   d.gold = late ? 120 : 60; d.skills = [...BASIC_ABILITIES];
@@ -79,6 +80,13 @@ export function readyMade(chapter: Chapter = 2): SaveData {
     d.equipment = { ...d.equipment, mainHand: 'umbra', offHand: 'solara', armour: 'quarry_harness', solaraFitting: 'gorse_pommel', umbraFitting: 'whinstone_guard', trinket: 'masons_ring' }; d.skills.push('eclipse');
     for (const f of ['sister_home', 'mq_arrived', 'mq_gran_met', 'mq_rhyme', 'mq_crossed', 'mq_gate_open', 'mq_bead', 'clue_doorstep', 'chapter_seven_complete']) d.flags[f] = true;
     Object.assign(d.flags, { sword_was: was, sword_left: false, mq_together: 'home', smith_fate: 'forgiven', mq_pans_at: 'far,far,near' });
+  }
+  if (returned) {
+    d.stats.level = 20; d.stats.attributes = { might: might + 17, vigour: vigour + 16, spirit: spirit + 3, guard: guard + 2 }; d.gold = 430;
+    for (const id of ['front_rank_plate', 'lamp_pommel', 'two_keys_guard', 'no_refunds_ring']) d.inventory[id] = 1;
+    d.equipment = { ...d.equipment, armour: 'front_rank_plate', solaraFitting: 'lamp_pommel', umbraFitting: 'two_keys_guard', trinket: 'no_refunds_ring' };
+    for (const f of ['rd_arrived', 'rd_edda_met', 'edda_word', 'idony_heard_edda', 'rd_vouch_edda', 'rd_crossed', 'rd_kerrow_met', 'rd_line_done', 'debt_met', 'king_knows', 'chapter_eight_complete']) d.flags[f] = true;
+    Object.assign(d.flags, { debt: 'guest', gate_fate: 'named' });
   }
   return arriveIn(chapter, d);
 }

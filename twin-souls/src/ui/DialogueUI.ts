@@ -51,7 +51,7 @@ export class DialogueUI {
     const voice = { Solara: 'solara', Umbra: 'umbra', 'The Guardian': 'guardian', Inscription: 'guardian' }[line.who ?? ''] ?? (line.who ? '' : 'narration');
     this.root.className = `dialogue on ${voice}${old ? ' old' : ''}`;
     const small = (action: 'talkBack' | 'talkSkip', text: string, act: () => void) => el('button', { onclick: act }, keycap(action), text);
-    this.root.replaceChildren(el('div', { class: 'box' }, ...(line.who ? [el('h2', { text: line.who })] : []), el('p', { text: controls.fill(line.text) }),
+    this.root.replaceChildren(el('div', { class: 'box' }, ...(line.who ? [el('h2', { text: controls.fill(line.who) })] : []), el('p', { text: controls.fill(line.text) }),
       el('div', { class: 'choices' }, ...answers.map((a) => el('button', { class: answers.length === 1 ? 'next' : '', onclick: a.act }, a.key, el('span', { text: a.text }), ...(a.tag ? [el('em', { text: a.tag })] : [])))),
       el('div', { class: 'talk-nav' }, ...(back ? [small('talkBack', 'Back', back)] : []), ...(skip ? [small('talkSkip', 'Skip', skip)] : []))));
     // A short pause stops the key that opened this line from also answering it.

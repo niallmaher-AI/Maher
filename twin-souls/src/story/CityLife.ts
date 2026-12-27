@@ -51,7 +51,9 @@ export class CityLife {
   private slipping: { x: number; z: number; left: number } | null = null;
   constructor(private readonly game: Game) {}
   /** Is Kael in Ostrey? The locks, the ropes and the statues are only there. */
-  private get here(): boolean { return this.game.chapter === 3; }
+  private get here(): boolean { return this.game.chapter === 3 || this.game.chapter === 9; }
+  /** The puzzles, and the first time across the water, belong to Chapter Three. */
+  private get first(): boolean { return this.game.chapter === 3; }
   /** The cat goes wherever Kael goes from Chapter Three on, also back to earlier places. */
   private get follows(): boolean { return this.game.state.data.chapter >= 3 && this.game.state.has('cat_with'); }
   private get marks() { return readMarks(this.game.state.data.flags.locks); }
@@ -77,6 +79,8 @@ export class CityLife {
     readKings(s.data.flags.kings).forEach((k, i) => this.kings[i].place(STATUES[i].x, PLINTH_TOP, STATUES[i].z, k * Math.PI / 2));
     this.placeCat();
   }
+  /** In Chapter Nine the last of the four gets down. */
+  hideKing(i: number, gone: boolean): void { this.kings[i]?.model.root.setEnabled(!gone); }
   private placeCat(): void {
     const c = this.cat!, s = this.game.state; c.speed = 0;
     if (!s.has('cat_fate')) { c.place(CX + 28.4, -1.47, -19.66, 3.5); c.resting = true; }
@@ -224,7 +228,7 @@ export class CityLife {
 
   /** Which puzzle Kael is standing beside, if it is not solved. */
   private get puzzle(): Puzzle | null {
-    const { player: p, state: s } = this.game; if (!this.here || s.data.visiting || p.y > 6) return null;
+    const { player: p, state: s } = this.game; if (!this.first || s.data.visiting || p.y > 6) return null;
     if (s.has('ch3_canal') && !s.has('ch3_level') && p.z > -27 && p.z < CANAL.south + 1 && Math.abs(p.x - CX - 4) < 19) return 'locks';
     if (s.has('ch3_wardens') && !s.has('ch3_ropes') && within(TOWER, p.x, p.z)) return 'ropes';
     if (s.has('ch3_bell') && !s.has('ch3_kings') && within(COURT, p.x, p.z)) return 'kings';
@@ -259,8 +263,8 @@ export class CityLife {
   update(dt: number): void {
     if (this.here || this.follows) this.moveCat(dt); if (!this.here) return;
     const g = this.game, p = g.player, s = g.state;
-    if (!s.has('cat_fate') && this.cat!.distanceTo(p.x, p.z) < 26 && (this.mewIn -= dt) < 0) { this.mewIn = 5 + Math.random() * 5; g.audio.play('mew'); }
-    if (p.grounded && p.y > -0.4) { if (p.z < CANAL.south) this.bank = 'south'; else if (p.z > CANAL.north) { this.bank = 'north'; if (!s.has('ch3_crossed')) { s.set('ch3_crossed'); g.hud.think('Across. And there is a light in one of the windows on the square.'); g.save(); } } }
+    if (this.first && !s.has('cat_fate') && this.cat!.distanceTo(p.x, p.z) < 26 && (this.mewIn -= dt) < 0) { this.mewIn = 5 + Math.random() * 5; g.audio.play('mew'); }
+    if (p.grounded && p.y > -0.4) { if (p.z < CANAL.south) this.bank = 'south'; else if (p.z > CANAL.north) { this.bank = 'north'; if (this.first && !s.has('ch3_crossed')) { s.set('ch3_crossed'); g.hud.think('Across. And there is a light in one of the windows on the square.'); g.save(); } } }
     this.outOfTheWater();
     if ((this.lookIn -= dt) < 0) { this.lookIn = 1; if (s.has('home_roof') && s.has('home_door') && s.has('home_hearth') && !s.has('home_done')) void g.playScene(() => g.dialogue.run('home_done')).then(() => g.save()); }
   }

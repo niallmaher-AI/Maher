@@ -25,6 +25,7 @@ export const HOPES: Hope[] = [
   { id: 'pell', chapter: 6, about: 'Somebody signed for the garrison of Cairnhold', if: [{ flag: 'gw_form_done' }], missed: 'Quartermaster Pell walked along the bottom of the sea for a signature, and nobody signed.' },
   { id: 'smith', chapter: 7, about: 'The man who made the swords was forgiven for it', if: [{ flag: 'smith_fate', is: 'forgiven' }], missed: 'On the high moor, the man who made the swords asked whether he had done wrong, and could have been told to light his fire again.' },
   { id: 'debt', chapter: 8, about: 'Nobody was left standing in Kael\'s place among the dead', if: [{ flag: 'debt_met' }], missed: 'Sergeant Kerrow offered to stand in Kael\'s place among the dead, and could have been told no.' },
+  { id: 'king', chapter: 9, about: 'The King was allowed to put down his crown', if: [{ flag: 'king_fate', is: 'spared' }], or: [{ flag: 'king_fate', is: 'daughter' }], missed: 'The King yielded, and Kael carried out the sentence himself. He might have been let live, or his daughter might have been asked.' },
   { id: 'gatekeeper', chapter: 8, about: 'The Gatekeeper of the dead was given back his own name', if: [{ flag: 'gate_fate', is: 'named' }], missed: 'The Gatekeeper had forgotten what he was called. It was written on the first page of the oldest book in his lodge.' },
 ];
 

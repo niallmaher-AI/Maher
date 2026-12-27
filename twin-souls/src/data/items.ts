@@ -123,6 +123,18 @@ const list: ItemDef[] = [
     description: 'She always came home by herself. Adds 32 maximum health and 20 maximum Spirit Energy.' },
   { id: 'masons_ring', name: 'Mason\'s Ring', kind: 'treasure', slots: ['trinket'], attack: 7, maxHealth: 18,
     description: 'A square and a line, worn nearly smooth by a very large finger. Adds 7 attack and 18 maximum health.' },
+  // --- Ostrey again ------------------------------------------------------------
+  { id: 'ninth_harness', name: 'Harness of the Ninth', kind: 'armour', slots: ['armour'], armour: 14, maxHealth: 38,
+    description: 'Your own armour, from before the charge. It was to have been melted down, and a smith told a lie about it. It still fits. Adds 38 maximum health.' },
+  { id: 'nightlight_pommel', name: 'The Knight\'s Night-light', kind: 'treasure', slots: ['solaraFitting'], attack: 10, maxEnergy: 28,
+    description: 'So that a knight could sit up beside somebody who was afraid of the dark, and still be on duty. Solara would like it to be left on. Adds 10 attack and 28 maximum Spirit Energy.' },
+  { id: 'bell_guard', name: 'Bell-metal Guard', kind: 'treasure', slots: ['umbraFitting'], attack: 11, maxHealth: 24,
+    description: 'Cast from the shavings of the great bell. Umbra says that it hums, and that she does not mind. Adds 11 attack and 24 maximum health.' },
+  { id: 'wish_penny', name: 'The King\'s Last Wish', kind: 'treasure', slots: ['trinket'], attack: 9, maxHealth: 24,
+    description: 'One silver penny, which never went into the water. Adds 9 attack and 24 maximum health.' },
+  { id: 'ringers_knot', name: 'The Ostrey Knot', kind: 'treasure', slots: ['trinket'], maxHealth: 40, maxEnergy: 24,
+    description: 'It holds as long as somebody is pulling on the other end. Adds 40 maximum health and 24 maximum Spirit Energy.' },
+  { id: 'button_collar', name: 'Button\'s Collar', kind: 'keepsake', description: 'Red leather, and very small, with a brass button where the buckle should be.' },
   // --- The quiet country -----------------------------------------------------
   { id: 'front_rank_plate', name: 'Front Rank, Spare', kind: 'armour', slots: ['armour'], armour: 13, maxHealth: 32,
     description: 'White steel, polished every day for thirty years. There is a line inside for the name of whoever wears it, and it has been left empty. Adds 32 maximum health.' },

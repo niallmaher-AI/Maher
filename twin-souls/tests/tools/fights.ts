@@ -8,12 +8,13 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule, gatekeeperRule, watchRule } from '../../src/combat/BossRules';
+import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule, gatekeeperRule, watchRule, fallenKingRule, oldKingRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
 import { ARCHIVE_PATROLS } from '../../src/data/archive';
 import { MOOR_PATROLS } from '../../src/data/moor';
+import { FALLEN_PATROLS } from '../../src/data/fallen';
 import { QUIET_PATROLS, VOUCHERS } from '../../src/data/quiet';
 import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
@@ -59,6 +60,9 @@ export const KAELS = {
   together: { level: 18, might: 18, vigour: 17, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
   quiet: { level: 18, might: 18, vigour: 17, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'quarry_harness', trinket: 'masons_ring', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
   gate: { level: 19, might: 19, vigour: 18, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'front_rank_plate', trinket: 'masons_ring', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
+  /** Chapter Nine: on the way in with what Chapter Eight gave him, and before the King with what he has found since. */
+  fallen: { level: 20, might: 20, vigour: 19, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'front_rank_plate', trinket: 'no_refunds_ring', cloak: 'white_cloak', umbraFitting: 'two_keys_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
+  fallenEnd: { level: 21, might: 21, vigour: 20, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'ninth_harness', trinket: 'wish_penny', cloak: 'white_cloak', umbraFitting: 'bell_guard', solaraFitting: 'lamp_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
@@ -117,7 +121,7 @@ const eclipsing: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : can('e
 /** On the stone he only has to last: he defends when a heavy blow is coming, and otherwise thins them out. */
 const standing: Plan = (c, can) => { const up = c.enemies.filter((e) => e.health > 0).length, id = eclipsing(c, can); return id === 'attack' && up > 1 && can('solara_shield') ? 'solara_shield' : id; };
 /** Lets somebody answer for him when a letter has been written, or when a stroke is coming that he cannot break. */
-const answered: Plan = (c, can) => { const id = sensible(c, can), stroke = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can('vouch') && c.rule.meter!.value > 0 && (stroke && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 1) ? 'vouch' : id; };
+const answered: Plan = (c, can) => { const speak = can('tell') ? 'tell' : 'vouch'; const id = sensible(c, can), stroke = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can(speak) && c.rule.meter!.value > 0 && (stroke && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 1) ? speak : id; };
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
@@ -172,4 +176,9 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   { name: 'General Thrale again', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule, plan: varied }, { name: 'General Thrale again, repeating', enemies: ['thrale_again'], kael: 'quiet', rule: thraleRule },
   ...[0, 2, 4].flatMap((n) => [undefined, ALLIES.find((a) => a.id === 'edda')!].map((ally) => ({ name: `The Gatekeeper, ${n} answer for him${ally ? ', with Edda' : ''}`, enemies: ['gatekeeper'], kael: n ? 'gate' as const : 'quiet' as const, rule: () => gatekeeperRule(VOUCHERS.slice(0, n)), plan: answered, ally }))),
   { name: 'The Gatekeeper, saying nothing', enemies: ['gatekeeper'], kael: 'gate', rule: () => gatekeeperRule(VOUCHERS), plan: sensible },
+  ...FALLEN_PATROLS.flatMap((p) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `${p.id}${ally ? `, with ${ally.name}` : ''}`, enemies: p.members, kael: 'fallen' as const, plan: eclipsing, ally }))),
+  ...[['long_dead', 'bell_watchman'], ['household_guard', 'long_dead']].flatMap((enemies) => [undefined, IDONY].map((ally) => ({ name: `fk_dawn, ${enemies.join(' and ')}${ally ? ', with Idony' : ''}`, enemies, kael: 'fallen' as const, plan: eclipsing, ally }))),
+  ...[undefined, IDONY].map((ally) => ({ name: `Halvard and his guards${ally ? ', with Idony' : ''}`, enemies: ['old_king', 'household_guard', 'household_guard'], kael: 'fallen' as const, rule: oldKingRule, plan: eclipsing, ally })),
+  ...[2, 4, 7].flatMap((n) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Fallen King, ${n} things to tell him${ally ? `, with ${ally.name}` : ''}`, enemies: ['fallen_king'], kael: n > 2 ? 'fallenEnd' as const : 'fallen' as const, rule: () => fallenKingRule(['lamp', 'nursery', 'collar', 'truth', 'annis', 'guard', 'hand'].slice(0, n)), plan: answered, ally }))),
+  { name: 'The Fallen King, saying nothing', enemies: ['fallen_king'], kael: 'fallenEnd', rule: () => fallenKingRule(), plan: sensible },
 ];

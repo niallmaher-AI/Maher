@@ -29,11 +29,11 @@ export interface AllyDef extends Ally {
 }
 
 export const ALLIES: AllyDef[] = [
-  { id: 'idony', name: 'Dame Idony', flag: 'with_idony', look: 'idonyArmed', talk: 'idony_under', talks: { 5: 'idony_camp', 6: 'gw_idony', 7: 'mq_idony' }, power: 12, strikes: 'Idony steps in under {foe}\'s guard.',
+  { id: 'idony', name: 'Dame Idony', flag: 'with_idony', look: 'idonyArmed', talk: 'idony_under', talks: { 5: 'idony_camp', 6: 'gw_idony', 7: 'mq_idony', 9: 'fk_idony' }, power: 12, strikes: 'Idony steps in under {foe}\'s guard.',
     tends: { below: 0.45, heals: 28, every: 4, says: '"Hold still." Idony has a bandage round your arm before you have noticed that it is bleeding.' },
     covers: { share: 0.45, every: 3, says: 'Idony has seen it coming. Her shield is already up in front of you both.' } },
   // He hits harder than Idony, and covers less often. He does not know how to bandage anybody.
-  { id: 'corin', name: 'Corin', flag: 'with_corin', look: 'corinSaved', talk: 'camp_corin', talks: { 6: 'gw_corin', 7: 'mq_corin' }, power: 17, strikes: 'Corin brings the hammer down on {foe}, as if it were a hoop.',
+  { id: 'corin', name: 'Corin', flag: 'with_corin', look: 'corinSaved', talk: 'camp_corin', talks: { 6: 'gw_corin', 7: 'mq_corin', 9: 'fk_corin' }, power: 17, strikes: 'Corin brings the hammer down on {foe}, as if it were a hoop.',
     covers: { share: 0.4, every: 4, says: '"Not him," says Corin, and puts a shoulder in the way of it.' } },
   // Idony's elder sister, who has been bandaging people for longer. The boathook is for keeping things off.
   { id: 'edda', name: 'Edda Marsh', flag: 'with_edda', look: 'edda', talk: 'rd_edda', quiet: true, power: 15, strikes: 'Edda gets the boathook round {foe}\'s ankle, and pulls.',
