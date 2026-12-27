@@ -14,6 +14,8 @@
     "test": "vitest run",
     "fights": "node tests/tools/run.mjs print-fights.ts",
     "test:e2e": "node tests/e2e/playthrough.mjs",
+    "test:trouble": "node tests/e2e/trouble.mjs",
+    "test:monkey": "node tests/e2e/monkey.mjs",
     "test:coop": "node tests/e2e/coop.mjs",
     "test:twins": "for r in one halls mend mouse; do node tests/e2e/twins.mjs $r || exit 1; done"
   },
