@@ -20,6 +20,9 @@ export interface EnemyMove {
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
 export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished' | 'gateUsher' | 'nameTaker' | 'unrelieved' | 'gateWarden' | 'gatekeeper' | 'lateCourtier' | 'householdGuard' | 'bellWatchman' | 'longDead' | 'oldKing' | 'fallenKing' | 'hearthKeeper' | 'calledKnight' | 'fordMan' | 'wallBuilder' | 'knightBefore' | 'firstKingNear';
 
+/** Ways of working together. See combat/Tactics.ts. */
+export type TacticId = 'flank' | 'guard' | 'withdraw' | 'together';
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -32,6 +35,8 @@ export interface EnemyDef {
   pattern?: number[];
   /** Stabs with a long weapon instead of swinging. */
   thrusts?: boolean;
+  /** What it can do together with others. Filled in from DRILL, below. */
+  tactics?: TacticId[];
   xp: number;
   gold: number;
   lore: string;
@@ -147,7 +152,7 @@ const list: EnemyDef[] = [
       { name: 'Keep your place', power: 38, weight: 3, telegraph: 'takes you by the sleeve, to put you back in the line' },
       { name: 'All of us together', power: 60, heavy: true, weight: 2, telegraph: 'holds out both arms, and takes a long breath' },
     ] },
-  { id: 'half_woken', name: 'One of the Half-Woken', appearance: 'counted', health: 62, armour: 0, weakness: 'light', xp: 34, gold: 2,
+  { id: 'half_woken', name: 'One of the Half-Woken', appearance: 'counted', health: 70, armour: 0, weakness: 'light', xp: 34, gold: 2,
     lore: 'Not properly up yet. It has come because the others did.',
     moves: [
       { name: 'Lean on you', power: 22, weight: 3, telegraph: 'puts both hands out in front of it, with its eyes shut' },
@@ -361,7 +366,7 @@ const list: EnemyDef[] = [
       { name: 'Net, and pole', power: 45, blows: 2, weight: 2, telegraph: 'throws the net, and has the pole ready behind it. Block twice' },
       { name: 'The river gets up', power: 122, heavy: true, weight: 2, telegraph: 'puts both arms into the water, up to the shoulder' },
     ] },
-  { id: 'wall_builder', name: 'Builder of the Wall', appearance: 'wallBuilder', health: 206, armour: 8, weakness: 'shadow', xp: 160, gold: 0,
+  { id: 'wall_builder', name: 'Builder of the Wall', appearance: 'wallBuilder', health: 214, armour: 8, weakness: 'shadow', xp: 160, gold: 0,
     lore: 'He was told that he might stop when there were no more names.',
     moves: [
       { name: 'Tap it home', power: 78, weight: 3, telegraph: 'spits on his hands' },
@@ -419,7 +424,7 @@ const list: EnemyDef[] = [
       { name: 'What do they call you at home?', power: 102, heavy: true, weight: 2, telegraph: 'leans in very close, and draws a long breath' },
       { name: 'It is on the tip of my tongue', power: 70, uneven: 0.6, weight: 1, telegraph: 'has nearly got it. Wait for it' },
     ] },
-  { id: 'unrelieved', name: 'Unrelieved Sentry', appearance: 'unrelieved', health: 198, armour: 6, weakness: 'light', thrusts: true, xp: 122, gold: 12,
+  { id: 'unrelieved', name: 'Unrelieved Sentry', appearance: 'unrelieved', health: 202, armour: 6, weakness: 'light', thrusts: true, xp: 122, gold: 12,
     lore: 'He was told to stay until somebody came. He has been told nothing since.',
     moves: [
       { name: 'Halt', power: 67, weight: 3, telegraph: 'brings his spear down level, for perhaps the ten thousandth time' },
@@ -479,7 +484,24 @@ const list: EnemyDef[] = [
     ], pattern: [0, 1] },
 ];
 
-export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(list.map((e) => [e.id, e]));
+/**
+ * Who can do what together. It says something about each of them: soldiers keep their drill, even dead ones; thieves look for
+ * your blind side and value their skins; and those who are simply lost only follow one another. The Forsaken of
+ * Chapter One are missing on purpose, because a first fight has enough to teach.
+ */
+const DRILL: Record<string, TacticId[]> = {
+  kingsman: ['flank'], kings_guard: ['flank', 'guard', 'together'],
+  nameless_spearman: ['together'], nameless_shieldbearer: ['guard', 'together'],
+  looter: ['flank', 'withdraw'], deserter_sergeant: ['guard', 'flank', 'withdraw'], risen_townsman: ['together'], risen_watch: ['guard', 'together'],
+  counted: ['together'], half_woken: ['together'], tally_guard: ['guard', 'flank', 'together'],
+  risen_neighbour: ['together'], risen_walker: ['guard', 'together'], risen_levy: ['guard', 'together'], marshals_man: ['flank', 'guard', 'withdraw', 'together'],
+  drowned_hand: ['flank', 'together'], archive_porter: ['guard', 'together'], copyist: ['withdraw', 'flank'], sealbearer: ['guard'],
+  kings_seeker: ['flank', 'withdraw'], seeker_serjeant: ['guard', 'flank', 'together'], lost_drover: ['together', 'guard'], dead_quarryman: ['together', 'guard'],
+  late_courtier: ['withdraw', 'flank'], household_guard: ['guard', 'together'], bell_watchman: ['flank', 'together'], long_dead: ['together', 'guard'],
+  hearth_keeper: ['guard', 'withdraw'], called_knight: ['guard', 'flank', 'together'], ford_man: ['flank', 'together'], wall_builder: ['guard', 'together'],
+  gate_usher: ['together', 'flank'], name_taker: ['flank', 'withdraw'], unrelieved: ['guard', 'flank', 'together'], gate_warden: ['guard'],
+};
+export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(list.map((e) => [e.id, { ...e, tactics: DRILL[e.id] }]));
 
 /** Patrols that walk the world. `route` points are x, z in metres. Defeated patrols stay defeated (saved by id). */
 export interface PatrolDef { id: string; level: 'surface' | 'under'; y: number; members: string[]; route: [number, number][]; speed: number; bark: string; skipIf?: string; /** A flag to set when they have been beaten, besides beat_<id>. */ beaten?: string; loot?: [item: string, quantity: number][];

@@ -41,6 +41,12 @@ export class CombatStage {
   protected heavy = false;
   /** How far to the side a friend stands, in metres. */
   protected shoulder = 1.7;
+  /** The side on which the camera stands: 1 for the right. An enemy on that side has to go further out, or Kael's back hides it. */
+  protected camera: 1 | -1 = 1;
+  /** Where each enemy stands when it is not up to anything. */
+  protected places: Point[] = [];
+  /** The last enemy to strike is on its way back until this is done. */
+  protected stepsBack: Promise<void> = Promise.resolve();
   constructor(protected readonly game: Game) { this.effects = new Effects(game.scene, game.world.atmosphere); }
 
   async run(o: FightOptions): Promise<Outcome> {
@@ -69,7 +75,7 @@ export class CombatStage {
     const g = this.game, p = g.player, y = p.y, big = Math.max(...actors.map((a) => a.model.height)) > 2.6;
     const middle = (list: Point[]) => list.reduce((m, s) => ({ x: m.x + s.x / list.length, z: m.z + s.z / list.length }), { x: 0, z: 0 });
     const ground = chooseGround(g.world.collision, p, entrance === 'leap' ? middle(actors) : actors[0], actors.length, big, ideal), { kael, foes, angle, forward: f, camera } = ground, m = middle(foes);
-    this.forward = f;
+    this.forward = f; this.camera = camera.side; this.places = foes.map((s) => ({ ...s })); this.stepsBack = Promise.resolve();
     g.camera.frame(new Vector3(camera.x, camera.y, camera.z), new Vector3(kael.x * 0.4 + m.x * 0.6, y + (big ? 1.45 : 0.86), kael.z * 0.4 + m.z * 0.6), LENS);
     // The light of the fight hangs over the camera's shoulder, so that faces and armour stand out from what is behind them.
     this.effects.begin({ x: camera.x * 0.62 + m.x * 0.38, y: y + (big ? 4.2 : 3), z: camera.z * 0.62 + m.z * 0.38 }, big ? 9 : 6);
@@ -101,6 +107,30 @@ export class CombatStage {
     if (entrance === 'leap') await g.clock.wait(0.35);
   }
 
+  /** Kael turns to face somebody, or, with nobody named, the way he stood when the fight began. */
+  protected turnTo(at?: Point): void { const p = this.game.player; p.place(p.x, p.y, p.z, at ? Math.atan2(at.x - p.x, at.z - p.z) : Math.atan2(this.forward.x, this.forward.z)); }
+
+  /** Where an enemy goes for what it is about to do. It stays in its place if a wall is in the way. */
+  protected spotFor(i: number, combat: CombatManager): Point {
+    const home = this.places[i], { tactic } = combat.enemies[i], p = this.game.player, f = this.forward, c = this.game.world.collision;
+    if (!tactic || tactic.spoiled) return home;
+    const side = (home.x - p.x) * f.z - (home.z - p.z) * f.x < 0 ? -1 : 1, from = (ahead: number, across: number): Point => ({ x: p.x + f.x * ahead + f.z * across, z: p.z + f.z * ahead - f.x * across });
+    const partner = tactic.partner === undefined ? null : this.places[tactic.partner];
+    const wish = tactic.kind === 'flank' ? (side === this.camera ? from(1.5, side * 2.9) : from(1.25, side * 2.2)) : tactic.kind === 'withdraw' ? { x: home.x + f.x * 1.1, z: home.z + f.z * 1.1 }
+      : tactic.kind === 'guard' ? { x: home.x + (partner!.x - home.x) * 0.35 - f.x * 0.55, z: home.z + (partner!.z - home.z) * 0.35 - f.z * 0.55 } : { x: home.x + (partner!.x - home.x) * 0.2 - f.x * 0.45, z: home.z + (partner!.z - home.z) * 0.2 - f.z * 0.45 };
+    const clear = !c.push(wish.x, wish.z, p.y, 0.45).hit && Math.abs(c.groundAt(wish.x, wish.z, p.y, 0.6) - p.y) < 0.5 && c.ray(home.x, p.y + 1, home.z, wish.x, p.y + 1, wish.z) === 1;
+    return clear ? wish : home;
+  }
+  /** Everybody goes where the next round needs them. This is how a tactic is seen before it is read. */
+  protected async regroup(actors: Actor[], combat: CombatManager): Promise<void> {
+    const { clock, player: p } = this.game; await this.stepsBack;
+    await Promise.all(actors.map(async (a, i) => {
+      if (!combat.alive(i) || !this.places[i]) return; const to = this.spotFor(i, combat), from = { x: a.x, z: a.z }, far = Math.hypot(to.x - from.x, to.z - from.z), kind = combat.enemies[i].tactic?.spoiled ? undefined : combat.enemies[i].tactic?.kind;
+      if (far > 0.05) await clock.tween(Math.min(0.7, 0.25 + far * 0.18), (k) => { const x = from.x + (to.x - from.x) * k, z = from.z + (to.z - from.z) * k; a.place(x, a.y, z, Math.atan2(p.x - x, p.z - z)); });
+      if (kind === 'guard') a.model.play('defend');
+    }));
+  }
+
   protected screen(x: number, y: number, z: number): { x: number; y: number } {
     const cam = this.game.camera.camera, v = Vector3.Project(new Vector3(x, y, z), Matrix.IdentityReadOnly, cam.getTransformationMatrix(), cam.viewport.toGlobal(1, 1));
     return { x: Math.max(0.05, Math.min(0.95, v.x)), y: Math.max(0.12, Math.min(0.66, v.y)) };
@@ -118,7 +148,7 @@ export class CombatStage {
         if (e.anim === 'speak') { kael.play('speak'); await clock.wait(0.6); break; }
         if (e.anim === 'dash') { kael.play('dash'); audio.play('umbra'); fx.umbra(p, 0.2); await clock.wait(0.5); break; }
         if (e.anim === 'solara') { audio.play('solara'); kael.play('cast'); fx.solara(p); await clock.wait(0.75); if (e.target !== undefined) fx.sunbeam(actors[e.target], actors[e.target].model.height); this.heavy = true; break; }
-        const t = actors[e.target ?? 0]; if (e.anim === 'umbra') { audio.play('umbra'); fx.umbra(p); await clock.wait(0.25); }
+        const t = actors[e.target ?? 0]; this.turnTo(t); if (e.anim === 'umbra') { audio.play('umbra'); fx.umbra(p); await clock.wait(0.25); }
         // Both swords: the day goes out, and then all of it comes back at once.
         if (e.anim === 'eclipse') { audio.play('eclipse'); audio.hush(0.7 + TIMING.lead); kael.play('cast'); fx.eclipse(p, t, t.model.height, this.forward); await clock.wait(0.7); }
         const heavy = this.heavy = e.anim === 'umbra' || e.anim === 'eclipse', contact = heavy ? CONTACT.kaelHeavy : CONTACT.kael, kind: SwordKind = e.anim === 'umbra' || e.anim === 'eclipse' ? e.anim : 'steel';
@@ -138,7 +168,7 @@ export class CombatStage {
       case 'enemy': {
         const a = actors[e.enemy]; a.model.clear();
         this.striker = a; const contact = e.heavy ? CONTACT.foeHeavy : CONTACT.foe, stab = !e.heavy && combat.enemies[e.enemy].def.thrusts, again = e.blow > 1;
-        if (!again) this.from = { x: a.x, z: a.z };
+        if (!again) { this.from = { x: a.x, z: a.z }; this.turnTo(a); }
         const blow = () => this.lunge({ x: a.x, z: a.z, move: (x, z) => a.place(x, a.y, z) }, p, () => { a.model.play(e.heavy ? 'heavy' : stab ? 'reach' : 'attack'); audio.play(e.heavy ? 'cleave' : 'swing'); fx.swing(a.model.root, 'steel'); }, contact, { back: this.from!, stay: e.blow < e.of, hold: e.heavy ? HOLD.heavy : HOLD.light });
         if (!e.timed) { await blow(); break; }
         const grade = await this.timed('guard', () => this.screen(p.x, p.y + 1.1, p.z), again ? TIMING.quickLead : (e.heavy ? TIMING.heavyLead : TIMING.lead) + Math.random() * (TIMING.vary + (combat.enemies[e.enemy].intent.uneven ?? 0)), STEP + contact, blow, () => { kael.clear(); kael.play('defend'); });
@@ -147,7 +177,7 @@ export class CombatStage {
       case 'enemyHurt': {
         const a = actors[e.enemy]; ui.setFoe(e.enemy, e.health); audio.play(e.amount > 0 ? 'hit' : 'block'); if (e.health > 0 && e.amount > 0) a.model.play('hurt');
         if (e.amount > 0) fx.hit(a, a.model.height * 0.66, p, e.kind, this.heavy); else fx.block(a, a.model.height * 0.66, p, false);
-        this.float(a, a.model.height * 0.85, e.amount > 0 ? String(e.amount) : 'No effect', e.amount > 0 ? e.kind : 'small'); if (e.weak) this.float(a, a.model.height * 1.02, 'Weakness', `small ${e.kind}`);
+        this.float(a, a.model.height * 0.85, e.amount > 0 ? String(e.amount) : 'No effect', e.amount > 0 ? e.kind : 'small'); if (e.covered) this.float(a, a.model.height * 1.02, 'Covered', 'small'); if (e.weak) this.float(a, a.model.height * 1.02, 'Weakness', `small ${e.kind}`);
         await clock.wait(0.42); break;
       }
       case 'playerHurt':
@@ -163,9 +193,15 @@ export class CombatStage {
         const a = actors[e.enemy], broken = e.how === 'broken'; ui.interrupted(e.enemy, e.how); this.float(a, a.model.height * 1.15, broken ? 'Broken' : 'Weakened', 'perfect timing');
         audio.play(broken ? 'shatter' : 'parry'); if (broken) { a.model.clear(); a.model.play('hurt'); g.camera.bump(0.1); } await clock.wait(0.45); break;
       }
+      // The tactic has failed. The enemy goes back to its place, so nobody has to read that it has.
+      case 'spoiled': {
+        const a = actors[e.enemy]; ui.spoiled(e.enemy, e.what); this.float(a, a.model.height * 1.15, { flank: 'Turned back', guard: 'Guard broken', withdraw: 'No rest', together: 'Out of step' }[e.what], 'perfect timing');
+        audio.play('parry'); a.model.clear(); if (e.what !== 'together') { a.model.play('hurt'); await this.regroup(actors, combat); } else await clock.wait(0.3); break;
+      }
+      case 'enemyHeals': { const a = actors[e.enemy]; ui.setFoe(e.enemy, e.health); audio.play('heal'); a.model.play('reach'); this.float(a, a.model.height, `+${e.amount}`, 'heal'); await clock.wait(0.6); break; }
       case 'enemyRises': { const a = actors[e.enemy]; audio.play('whisper'); atmosphere.burst(a.x, a.y + 0.4, a.z, new Color3(0.3, 0.55, 1), 60, true); a.model.clear(); a.model.guard = true; ui.setFoe(e.enemy, e.health); this.float(a, a.model.height, 'Rises', 'small'); await clock.wait(0.7); break; }
       case 'enemyDown': actors[e.enemy].model.play('fall'); await clock.wait(0.8); break;
-      case 'intents': kael.clear(); actors.forEach((a, i) => { if (combat.alive(i)) a.model.clear(); }); ui.intents(); break;
+      case 'intents': kael.clear(); actors.forEach((a, i) => { if (combat.alive(i)) a.model.clear(); }); ui.intents(); this.turnTo(); await this.regroup(actors, combat); break;
       case 'end': g.combatUI.ring.hide(); if (e.outcome === 'defeat') { kael.clear(); kael.play('fall'); await clock.wait(1.2); } break;
     }
   }
@@ -224,6 +260,6 @@ export class CombatStage {
     await clock.tween(STEP, (k) => who.move(x0 + dx * k, z0 + dz * k));
     strike(); await clock.wait(contact); this.effects.land(hold);
     const x1 = x0 + dx, z1 = z0 + dz;
-    if (!stay) void clock.wait(0.35).then(() => clock.tween(0.3, (k) => who.move(x1 + (back.x - x1) * k, z1 + (back.z - z1) * k)));
+    if (!stay) this.stepsBack = clock.wait(0.35).then(() => clock.tween(0.3, (k) => who.move(x1 + (back.x - x1) * k, z1 + (back.z - z1) * k)));
   }
 }

@@ -166,6 +166,8 @@ The older city stands three kilometres east, and is made in the same way: `src/w
 
 **Light underground.** Only four lamps can be real lights at one time, because each one costs the graphics card a great deal. `lamplightAt` in `UnderCity.ts` adds a soft general light to make up for the rest, and the square grows brighter with every lamp that is lit.
 
+**Working together.** Each enemy chooses a move of its own in `combat/EnemyAI.ts`. Then `planRound()` in `combat/Tactics.ts` looks at the whole group and may give one or two of them something better to do. It is a plain function: a list of enemies, a list of heroes they can attack and some chance go in, and orders come out. The one-player game always passes one hero; the list is there so that a game for two can pass two. `CombatManager` applies the orders, `CombatStage.regroup()` moves everybody to where the tactic can be seen, and `CombatUI` writes the sign. Who knows which tactic is the `DRILL` list in `data/enemies.ts`. A fight with its own rule has no tactics unless the rule says `tactics: true`, as the nights at the wall do. All chance in the rules comes from the `random` given to `CombatManager`, never from `Math.random`, so the same seed always gives the same fight. After changing any of this, run `npm run fights`.
+
 **Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a skilled player should beat each boss more than eight times in ten, one with good timing more than half the time, and one with ordinary timing now and then. On Story, everybody should get through. What enemies do on each difficulty is in `DIFFICULTY` in `data/balance.ts`. A unit test fails if this stops being true.
 
 ### Chapter Five: the walls count
@@ -366,6 +368,8 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
+| How strong each group tactic is, and how often it is used | `TACTICS` in `src/combat/Tactics.ts` |
+| Which enemies know which tactic | `DRILL` in `src/data/enemies.ts` |
 | How close the camera stands in a fight | `LENS` and the first line of `chooseGround` in `src/combat/Staging.ts` |
 | How strongly each expression shows, and which words bring it out | `MOODS` and the lists of words in `src/player/Expression.ts` |
 | How people strike and gesture | `STYLES` and `ACTIONS` in `src/player/Poses.ts` |

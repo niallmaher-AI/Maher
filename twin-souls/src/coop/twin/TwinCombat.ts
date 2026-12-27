@@ -7,12 +7,12 @@
  *   Whoever falls can be helped up. The fight is lost when both are down.
  */
 import type { Ally } from '../../data/allies';
-import { DIFFICULTY, WEAKENED, type Difficulty, type Grade } from '../../data/balance';
+import { DIFFICULTY, type Difficulty, type Grade } from '../../data/balance';
 import { ABILITIES } from '../../data/abilities';
 import { CombatManager, type CombatPlayer } from '../../combat/CombatManager';
 import type { ActionView, CombatEvent } from '../../combat/CombatTurn';
-import { chooseMove } from '../../combat/EnemyAI';
 import type { EncounterRule } from '../../combat/EncounterRules';
+import type { Target } from '../../combat/Tactics';
 import type { Who } from './Messages';
 
 /** Numbers that only fights for two have. */
@@ -45,8 +45,6 @@ const steady = (): Stance => ({ defending: false, shield: 0, evading: false, str
 export class TwinCombat extends CombatManager {
   readonly heroes: [TwinHero, TwinHero];
   readonly down: [boolean, boolean] = [false, false];
-  /** Whom each enemy is after. */
-  readonly targets: Who[];
   /** For each enemy, who has made an opening in its guard. */
   readonly openings: (Who | null)[];
   bond = 0;
@@ -64,8 +62,8 @@ export class TwinCombat extends CombatManager {
     super(enemies, heroes[0].player, rule, random, ally, difficulty); this.heroes = heroes;
     this.boss = this.enemies.length === 1 && this.enemies[0].maxHealth >= DUO.boss.from; const more = (this.boss ? DUO.boss : DUO).health;
     for (const e of this.enemies) if (e.maxHealth <= 900) { e.health = Math.round(e.health * more); e.maxHealth = Math.round(e.maxHealth * more); }
-    this.targets = this.enemies.map((_, i) => (i % 2 ? 1 : 0)); this.openings = this.enemies.map(() => null); this.struck = this.enemies.map(() => null);
-    if (this.enemies.length === 1) this.targets[0] = random() < 0.5 ? 0 : 1;
+    this.enemies.forEach((e, i) => { e.target = i % 2; }); this.openings = this.enemies.map(() => null); this.struck = this.enemies.map(() => null);
+    if (this.enemies.length === 1) this.enemies[0].target = random() < 0.5 ? 0 : 1;
   }
 
   /** Puts one of the two in the place that the rules call `player`. */
@@ -117,7 +115,7 @@ export class TwinCombat extends CombatManager {
     if (this.outcome === 'ongoing') { this.wear(this.standing()); this.rule.endOfRound?.(this); this.checkEnd(); }
     if (this.outcome === 'ongoing') {
       this.round += 1; for (const who of [0, 1] as Who[]) if (this.up(who)) { this.wear(who); if (this.player.energy.startOfTurn()) this.emitEnergy(); }
-      this.aimAll(); this.push({ t: 'intents' });
+      this.push({ t: 'intents' });
     } else this.push({ t: 'end', outcome: this.outcome });
     yield* this.flush();
   }
@@ -162,23 +160,19 @@ export class TwinCombat extends CombatManager {
 
   // --- The enemies ------------------------------------------------------------
 
-  /** Whom they go for next. They like whoever has just hurt them, but never forget the other. */
-  private aimAll(): void { this.enemies.forEach((e, i) => { if (e.health <= 0) return; const { struck } = this, angry = struck[i], roll = this.random(); const to: Who = angry === null ? (roll < 0.5 ? 0 : 1) : roll < 0.6 ? angry : angry ? 0 : 1; this.targets[i] = this.up(to) ? to : this.other(to); }); }
-  /** Who will really be struck by this enemy now. */
-  private struckBy(enemy: number): Who { const t = this.front !== null && this.up(this.front) ? this.front : this.targets[enemy]; return this.up(t) ? t : this.other(t); }
-
-  protected override *enemyTurns(): Generator<CombatEvent, void, Grade | undefined> {
-    for (const [index, enemy] of this.enemies.entries()) {
-      if (enemy.health <= 0 || this.outcome !== 'ongoing') continue;
-      const move = enemy.intent, { interrupted } = enemy; this.wear(this.struckBy(index));
-      this.say(interrupted === 'broken' ? `${enemy.def.name} staggers. The blow never comes.` : `${enemy.def.name}: ${move.name}.`);
-      const of = interrupted === 'broken' ? 0 : move.blows ?? 1, power = move.power * (this.boss ? DUO.boss : DUO).power * (interrupted === 'weakened' ? WEAKENED : 1) * (this.power[index] ?? 1) * (this.furious ? this.rules.fury : 1);
-      for (let blow = 1; blow <= of && enemy.health > 0 && this.up(this.worn); blow++) {
-        const grade = yield* this.ask({ t: 'enemy', enemy: index, heavy: !!move.heavy, timed: !this.evading, blow, of }); this.receive(index, power, !!move.heavy, grade);
-      }
-      enemy.turnsTaken += 1; enemy.interrupted = undefined; enemy.intent = chooseMove(enemy.def, enemy.turnsTaken, move, this.random); this.checkEnd();
-    }
+  /** Whom an enemy is after. */
+  after(enemy: number): Who { return this.enemies[enemy].target ? 1 : 0; }
+  protected override targets(): Target[] { return ([0, 1] as Who[]).map((w) => { const { stats } = this.heroes[w].player, defending = w === this.worn ? this.defending || this.shield > 0 : this.kept[w].defending || this.kept[w].shield > 0; return { health: this.up(w) ? stats.health / stats.maxHealth : 0, defending }; }); }
+  /** Whoever is struck steps into the player's place first. Somebody may be standing in front of them. */
+  protected override aim(target: number): void { const t: Who = this.front !== null && this.up(this.front) ? this.front : target ? 1 : 0; this.wear(this.up(t) ? t : this.other(t)); }
+  /** Two strike back, so the enemies strike harder. */
+  protected override tacticPower(index: number): number { return super.tacticPower(index) * (this.boss ? DUO.boss : DUO).power; }
+  /** Whom they go for next. They like whoever has just hurt them, but never forget the other. Those who work together (Tactics.ts) choose for themselves. */
+  protected override plan(): void {
+    const wish = this.enemies.map((_, i): Who => { const angry = this.struck[i], roll = this.random(), to: Who = angry === null ? (roll < 0.5 ? 0 : 1) : roll < 0.6 ? angry : this.other(angry); return this.up(to) ? to : this.other(to); });
+    super.plan(); this.enemies.forEach((e, i) => { if (!e.tactic) e.target = wish[i]; });
   }
+
   protected override receive(enemy: number, power: number, heavy: boolean, grade: Grade): void {
     const who = this.worn, blocks = !this.evading && grade !== 'ordinary'; super.receive(enemy, power, heavy, grade);
     if (blocks) this.grow(DUO.bond[grade as 'good' | 'perfect']);

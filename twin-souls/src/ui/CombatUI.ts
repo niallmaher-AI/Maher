@@ -1,9 +1,16 @@
 /** The turn-based combat screen. It draws what CombatManager says and reports which action was chosen. */
 import type { CombatManager } from '../combat/CombatManager';
 import type { ActionView } from '../combat/CombatTurn';
+import type { TacticId } from '../data/enemies';
 import { controls } from '../game/Controls';
 import { bar, el, fixedKey } from './dom';
 import { TimingRing } from './TimingRing';
+
+/** What the sign over an enemy says during a tactic, and once it has failed. */
+const TACTIC: Record<TacticId, [string, string]> = {
+  flank: ['To your side', 'Turned back: its blow will do less, and Defend works as usual'], guard: ['On guard', 'Guard broken: nobody is covered now'],
+  withdraw: ['Falling back', 'Stopped: it will not recover'], together: ['As a pair', 'Out of step: its blow has lost its force'],
+};
 
 export class CombatUI {
   protected readonly root = el('div', { class: 'combat' });
@@ -68,9 +75,12 @@ export class CombatUI {
 
   intents(): void {
     const c = this.combat; if (!c) return;
-    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? (e.braced && c.canBreak(i) ? 'Braced heavy attack: ' : 'Heavy attack: ') : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); });
+    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = e.health > 0 ? `${e.intent.heavy ? (e.braced && c.canBreak(i) ? 'Braced heavy attack: ' : 'Heavy attack: ') : e.tactic ? `${TACTIC[e.tactic.kind][0]}: ` : ''}${e.intent.telegraph}` : ''; n.classList.toggle('heavy', !!e.intent.heavy); n.classList.toggle('tactic', !!e.tactic); });
     this.status.textContent = c.rule.status?.(c) ?? c.advice();
   }
+
+  /** Kael has found the answer to what they were doing together. */
+  spoiled(i: number, what: TacticId): void { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = TACTIC[what][1]; n.classList.remove('tactic'); this.status.textContent = ''; }
 
   /** A heavy attack has been stopped or weakened. */
   interrupted(i: number, how: 'broken' | 'weakened'): void { const n = this.foeBars[i].root.querySelector('.intent')!; n.textContent = how === 'broken' ? 'Staggered: it will lose its turn' : 'Weakened: its heavy attack will do half as much'; n.classList.remove('heavy'); this.status.textContent = ''; }

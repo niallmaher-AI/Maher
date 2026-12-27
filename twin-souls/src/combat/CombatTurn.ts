@@ -4,7 +4,8 @@
  * touch 3D code, whole fights can be simulated in a unit test.
  */
 import type { Grade } from '../data/balance';
-import type { EnemyDef, EnemyMove } from '../data/enemies';
+import type { EnemyDef, EnemyMove, TacticId } from '../data/enemies';
+import type { Tactic } from './Tactics';
 
 export type Outcome = 'ongoing' | 'victory' | 'defeat' | 'saved';
 
@@ -19,6 +20,12 @@ export interface Fighter {
   interrupted?: 'broken' | 'weakened';
   /** It has had a heavy attack broken, and will not be caught like that again (see `learns` in balance.ts). */
   braced?: boolean;
+  /** Its part in something that the group is doing together. */
+  tactic?: Tactic;
+  /** Has stepped back once already, and will not again. */
+  withdrew?: boolean;
+  /** Which hero it is going for. Always 0 in the one-player game. */
+  target: number;
 }
 
 export interface ActionView {
@@ -39,13 +46,16 @@ export type CombatEvent =
   /** Someone fighting beside Kael: strikes, sees to his wounds, or steps in front of a heavy blow. */
   | { t: 'ally'; anim: 'strike' | 'tend' | 'cover'; target?: number }
   | { t: 'enemy'; enemy: number; heavy: boolean; timed?: boolean; /** Which blow of the move this is, from 1, and how many there are. */ blow: number; of: number }
-  | { t: 'enemyHurt'; enemy: number; amount: number; health: number; kind: 'steel' | 'light' | 'shadow'; weak: boolean }
+  | { t: 'enemyHurt'; enemy: number; amount: number; health: number; kind: 'steel' | 'light' | 'shadow'; weak: boolean; /** Somebody took part of the blow for it. */ covered?: boolean }
   | { t: 'playerHurt'; amount: number; health: number; result: 'hit' | 'blocked' | 'shielded' | 'evaded'; grade: Grade }
   | { t: 'playerHeal'; amount: number; health: number }
   | { t: 'energy'; energy: number }
   | { t: 'meter'; value: number }
   | { t: 'ward'; ward: 'sun' | 'moon'; up: boolean }
   | { t: 'interrupted'; enemy: number; how: 'broken' | 'weakened' }
+  /** Kael has found the answer to what the group was doing. */
+  | { t: 'spoiled'; enemy: number; what: TacticId }
+  | { t: 'enemyHeals'; enemy: number; amount: number; health: number }
   | { t: 'enemyDown'; enemy: number }
   /** Someone who had fallen gets up again. */
   | { t: 'enemyRises'; enemy: number; health: number }

@@ -36,7 +36,7 @@ export class TwinCombatUI extends CombatUI {
 
   override intents(): void {
     super.intents(); const c = this.duo; if (!c) return;
-    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; if (e.health <= 0) return; const at = c.targets[i], open = c.openings[i]; n.prepend(el('b', { class: at === this.me ? 'at-me' : 'at-friend', text: `At ${at === this.me ? 'you' : NAMES[at]}. ` })); if (open !== null && open !== undefined) n.append(el('b', { class: 'opening', text: open === this.me ? ` Open to ${friendName()}.` : ' Open to you!' })); });
+    c.enemies.forEach((e, i) => { const n = this.foeBars[i].root.querySelector('.intent')!; if (e.health <= 0) return; const at = c.after(i), open = c.openings[i]; n.prepend(el('b', { class: at === this.me ? 'at-me' : 'at-friend', text: `At ${at === this.me ? 'you' : NAMES[at]}. ` })); if (open !== null && open !== undefined) n.append(el('b', { class: 'opening', text: open === this.me ? ` Open to ${friendName()}.` : ' Open to you!' })); });
     const down = c.down.findIndex(Boolean) as Who | -1; if (down >= 0) this.status.textContent = down === this.me ? `You are down. ${friendName()} can help you up.` : `${friendName()} is down. You can help them up.`;
   }
 
