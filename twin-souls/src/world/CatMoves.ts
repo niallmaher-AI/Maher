@@ -31,6 +31,9 @@ export const ASLEEP: CatPose = { ...LOAF, neck: 0.42, nape: 0.2, head: -0.18, lo
 /** Under a hand: up on its toes, back raised, chin up. */
 export const STROKED: CatPose = { ...STAND, height: 0.240, hips: 0.1, loin: -0.1, back: 0.02, chest: 0.02, neck: -0.42, nape: -0.16, head: 0.24, tail: 0.95, curl: 0.10, wrap: 0.05, lids: 0.86, ears: 0.12 };
 
+/** Every hair on end: back arched, ears flat, tail straight up. */
+export const ARCHED: CatPose = { ...STAND, height: 0.246, along: -0.105, hips: -0.42, loin: 0.32, back: 0.36, chest: 0.2, neck: -0.1, nape: 0.05, head: 0.05, tail: 1.35, curl: 0.05, wrap: 0, ears: 0.9, paws: paws({ z: 0.082, heel: 0.2 }, { z: -0.112, heel: 0.1 }) };
+
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 type Numbers = Exclude<keyof CatPose, 'paws'>;
 const NUMBERS = Object.keys(STAND).filter((k) => k !== 'paws') as Numbers[], PARTS = ['x', 'y', 'z', 'heel'] as const;

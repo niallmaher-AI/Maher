@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { describe, expect, it } from 'vitest';
 import { read } from '../../src/player/People';
-import { angleOf, ASLEEP, bendLeg, blend, catGait, catStride, landings, LOAF, onGround, SIT, STAND, STROKED } from '../../src/world/CatMoves';
+import { angleOf, ARCHED, ASLEEP, bendLeg, blend, catGait, catStride, landings, LOAF, onGround, SIT, STAND, STROKED } from '../../src/world/CatMoves';
 
 const SPEEDS = [0.3, 0.7, 1, 2, 4, 6.4];
 
@@ -29,7 +29,7 @@ describe('how the cat moves', () => {
     const [a, b] = bendLeg(leg, -5, 0, true); expect(Number.isFinite(a + b)).toBe(true); // Out of reach: it stretches, and no more.
   });
   it('has its paws on the ground in every resting pose, and blends between them', () => {
-    for (const pose of [STAND, SIT, LOAF, ASLEEP, STROKED]) for (const p of pose.paws) expect(p.y).toBe(STAND.paws[0].y);
+    for (const pose of [STAND, SIT, LOAF, ASLEEP, STROKED, ARCHED]) for (const p of pose.paws) expect(p.y).toBe(STAND.paws[0].y);
     const half = blend(STAND, SIT, 0.5); expect(half.height).toBeCloseTo((STAND.height + SIT.height) / 2); expect(STAND.paws[2].z).toBe(blend(STAND, SIT, 0).paws[2].z);
   });
 });

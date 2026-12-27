@@ -12,7 +12,7 @@ import { type AbstractMesh, BoundingInfo, Color3, Mesh, PBRMaterial, Quaternion,
 import { asset } from '../game/Assets';
 import { createSkeleton, type Piece } from '../player/People';
 import { Creature } from './Animals';
-import { angleOf, ASLEEP, bendLeg, blend, catGait, catStride, copy, LOAF, SIT, STAND, STROKED, type CatPose, type LegShape, type Paw } from './CatMoves';
+import { angleOf, ARCHED, ASLEEP, bendLeg, blend, catGait, catStride, copy, LOAF, SIT, STAND, STROKED, type CatPose, type LegShape, type Paw } from './CatMoves';
 import { MoonEdgePlugin } from './Shaders';
 
 /** A big cat, so that the player can find her in a street. */
@@ -31,7 +31,7 @@ interface Leg { shoulder: TransformNode | null; joints: TransformNode[]; shape: 
 export class Cat extends Creature {
   /** Curled up with her eyes shut. Only while resting. */
   asleep = false;
-  /** Frightened: low to the ground, ears flat. */
+  /** Frightened. Running, it keeps low with its ears flat. Standing, it arches its back. */
   scared = false;
   /** What she turns her head to, when she feels like it. */
   watching: { x: number; y: number; z: number } | null = null;
@@ -110,7 +110,7 @@ export class Cat extends Creature {
 
   /** What she does when she is not going anywhere. */
   private still(dt: number): CatPose {
-    const t = this.time, sits = this.resting || this.stillFor > 2.2, settled = this.stillFor > 28 || this.asleep, p = copy(this.stroked ? STROKED : !sits ? STAND : this.asleep && this.resting ? ASLEEP : settled ? LOAF : SIT), sleeping = p.lids === 1;
+    const t = this.time, sits = this.resting || this.stillFor > 2.2, settled = this.stillFor > 28 || this.asleep, p = copy(this.stroked ? STROKED : this.scared ? ARCHED : !sits ? STAND : this.asleep && this.resting ? ASLEEP : settled ? LOAF : SIT), sleeping = p.lids === 1;
     // Breathing, and purring under a hand.
     const breath = Math.sin(t * (sleeping ? 1.5 : 2.4)); p.height += breath * 0.0012; p.chest += breath * 0.008;
     if (this.stroked) { const push = Math.sin(t * 2.6); p.height += push * 0.005; p.neck += push * 0.09; p.tilt = Math.sin(t * 1.3) * 0.22; p.look = Math.sin(t * 1.3 + 1) * 0.2; p.sway = push * 0.05; p.wrap += Math.sin(t * 9) * 0.02; p.paws[0].y += Math.max(0, Math.sin(t * 3.1)) * 0.012; p.paws[1].y += Math.max(0, -Math.sin(t * 3.1)) * 0.012; }
@@ -118,7 +118,7 @@ export class Cat extends Creature {
     if ((this.flick -= dt) < -1.6) this.flick = 1.5 + Math.random() * 5; if (this.flick < 0 && !sleeping) p.wrap += Math.sin(this.flick / 1.6 * Math.PI) * 0.07 * Math.sin(t * 5);
     if ((this.twitch -= dt) < -0.16) this.twitch = 2 + Math.random() * 6; if (this.twitch < 0) p.ears += 0.4;
     if ((this.blinkIn -= dt) < 0) { this.blink = 0.26; this.blinkIn = 2.5 + Math.random() * 4; } this.blink = Math.max(0, this.blink - dt);
-    if (sleeping || this.stroked) return p;
+    if (sleeping || this.stroked || this.scared) return p;
     // Washing: a front paw comes up to the mouth, and the head bobs over it.
     if (this.washing > 0) this.washing -= dt; else if (sits && !settled && this.stillFor > 7 && (this.washIn -= dt) < 0) { this.washIn = 12 + Math.random() * 14; this.washing = 4 + Math.random() * 3; }
     if (this.washing > 0.5 && sits && !settled) {
