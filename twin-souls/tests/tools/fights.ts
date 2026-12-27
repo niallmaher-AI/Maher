@@ -121,17 +121,19 @@ const eclipsing: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : can('e
 /** On the stone he only has to last: he defends when a heavy blow is coming, and otherwise thins them out. */
 const standing: Plan = (c, can) => { const up = c.enemies.filter((e) => e.health > 0).length, id = eclipsing(c, can); return id === 'attack' && up > 1 && can('solara_shield') ? 'solara_shield' : id; };
 /** Lets somebody answer for him when a letter has been written, or when a stroke is coming that he cannot break. */
+/** Goes for the leader, and only stops to break a great blow. */
+const forward: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : low(c) && can('solara_heal') ? 'solara_heal' : c.enemies.some((_, i) => c.canBreak(i)) && can('umbra_strike') ? 'umbra_strike' : 'attack');
 const answered: Plan = (c, can) => { const speak = can('tell') ? 'tell' : 'vouch'; const id = sensible(c, can), stroke = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id; return can(speak) && c.rule.meter!.value > 0 && (stroke && !(c.canBreak(0) && can('umbra_strike')) || c.rule.meter!.value > 1) ? speak : id; };
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
-export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean } = {}): Result {
+export function measure(enemies: string[], kael: Kael, player: Player, difficulty: Difficulty, o: { plan?: Plan; rule?: () => EncounterRule; ally?: Ally; times?: number; /** Hits the healthiest enemy instead of the weakest, to wear them down together. */ even?: boolean; first?: boolean; /** Never strikes the same enemy twice running. */ turns?: boolean } = {}): Result {
   const [perfect, good] = PLAYERS[player], times = o.times ?? 1500; let won = 0, cost = 0, rounds = 0, seed = 7;
   const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   for (let n = 0; n < times; n++) {
     const p = make(kael), c = new CombatManager(enemies, p, o.rule?.() ?? {}, random, o.ally, () => difficulty); let hurt = 0, last = -1;
     while (c.outcome === 'ongoing' && c.round < 60) {
-      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => (o.even ? b.h - a.h : (o.turns ? Number(a.i === last) - Number(b.i === last) : 0) || a.h - b.h))[0].i; const target = heavy >= 0 ? heavy : weakest; if (id === 'attack' || id === 'umbra_strike') last = target;
+      const can = (id: string) => c.actions().some((a) => a.id === id && !a.blocked), id = (o.plan ?? sensible)(c, can), heavy = c.enemies.findIndex((_, i) => c.canBreak(i)), weakest = c.enemies.map((e, i) => ({ h: e.health, i })).filter((e) => e.h > 0).sort((a, b) => (o.even ? b.h - a.h : (o.turns ? Number(a.i === last) - Number(b.i === last) : 0) || a.h - b.h))[0].i; const target = heavy >= 0 ? heavy : o.first && c.enemies[0].health > 0 ? 0 : weakest; if (id === 'attack' || id === 'umbra_strike') last = target;
       const before = c.player.stats.health; let healed = 0;
       for (const e of c.act(id, target, () => { const r = random(); return (r < perfect ? 'perfect' : r < perfect + good ? 'good' : 'ordinary') as Grade; })) if (e.t === 'playerHeal') healed += e.amount;
       hurt += before + healed - c.player.stats.health;
@@ -143,7 +145,7 @@ export function measure(enemies: string[], kael: Kael, player: Player, difficult
 
 const IDONY = ALLIES[0], GUARD = ['guard_crewe', 'guard_stane', 'guard_holt'];
 const at: Record<string, keyof typeof KAELS> = { lone_soldier: 'village', field_forsaken: 'village', kings_patrol: 'village', tunnel_dead: 'tunnels' };
-export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule; ally?: Ally; even?: boolean; turns?: boolean }[] = [
+export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule; ally?: Ally; even?: boolean; first?: boolean; turns?: boolean }[] = [
   { name: 'Corin, saving him', enemies: ['corin'], kael: 'village', plan: plans.corin, rule: () => lostVillagerRule({ startingGrip: 100, hasKeepsake: true }) },
   ...PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: at[p.id] ?? 'village' as const })),
   { name: 'kings_patrol, level 1', enemies: ['kingsman', 'kingsman'], kael: 'first' }, { name: 'lone_soldier, level 1', enemies: ['forsaken_soldier'], kael: 'first' },
@@ -179,6 +181,7 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   ...FALLEN_PATROLS.flatMap((p) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `${p.id}${ally ? `, with ${ally.name}` : ''}`, enemies: p.members, kael: 'fallen' as const, plan: eclipsing, ally }))),
   ...[['long_dead', 'bell_watchman'], ['household_guard', 'long_dead']].flatMap((enemies) => [undefined, IDONY].map((ally) => ({ name: `fk_dawn, ${enemies.join(' and ')}${ally ? ', with Idony' : ''}`, enemies, kael: 'fallen' as const, plan: eclipsing, ally }))),
   ...[undefined, IDONY].map((ally) => ({ name: `Halvard and his guards${ally ? ', with Idony' : ''}`, enemies: ['old_king', 'household_guard', 'household_guard'], kael: 'fallen' as const, rule: oldKingRule, plan: eclipsing, ally })),
+  { name: 'Halvard and his guards, without Eclipse', enemies: ['old_king', 'household_guard', 'household_guard'], kael: 'fallen', rule: oldKingRule, plan: forward, first: true },
   ...[2, 4, 7].flatMap((n) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Fallen King, ${n} things to tell him${ally ? `, with ${ally.name}` : ''}`, enemies: ['fallen_king'], kael: n > 2 ? 'fallenEnd' as const : 'fallen' as const, rule: () => fallenKingRule(['lamp', 'nursery', 'collar', 'truth', 'annis', 'guard', 'hand'].slice(0, n)), plan: answered, ally }))),
   { name: 'The Fallen King, saying nothing', enemies: ['fallen_king'], kael: 'fallenEnd', rule: () => fallenKingRule(), plan: sensible },
 ];

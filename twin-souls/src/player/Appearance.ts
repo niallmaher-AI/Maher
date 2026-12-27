@@ -35,6 +35,8 @@ export interface Look {
   lampglass?: boolean; keys?: boolean;
   /** From Ostrey, the second time: a caged night-light, a guard of green bell metal with a clapper in it, and the badge of the Ninth. */
   nightlight?: boolean; bell?: boolean; ninth?: boolean;
+  /** A robe that covers his knees when he kneels. */
+  robe?: boolean;
   /** The crown of Ostrey, or the first one, which was made for a smaller head. */
   crown?: 'king' | 'first';
   /** The sword that has left him. What he carries in her place is plain steel, whatever is fitted to it. */
@@ -120,7 +122,7 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   // Ostrey again. The King has a figure of his own, and everybody else here borrows one.
   lateCourtier: { model: 'king', scale: 0.93, hunch: 0.1, dead: true, eyes: PALE, cloak: [0.36, 0.22, 0.4] }, householdGuard: { model: 'royalGuard', scale: 1.1, dead: true, eyes: PALE, cloak: [0.05, 0.05, 0.07] },
   bellWatchman: { model: 'kaelBronze', scale: 1.02, hunch: 0.16, dead: true, eyes: PALE, cloak: [0.12, 0.26, 0.24] }, longDead: { model: 'forsakenVillager', scale: 1.12, hunch: 0.2, dead: true, eyes: PALE, cloak: [0.3, 0.24, 0.16] },
-  oldKing: { model: 'thrale', scale: 1.3, weapon: 'greatsword', stone: true, crown: 'king' }, fallenKing: { model: 'king', scale: 1.24, weapon: 'greatsword', eyes: PALE, crown: 'king' }, halAfter: { model: 'king', scale: 1.01 },
+  oldKing: { model: 'thrale', scale: 1.3, weapon: 'greatsword', stone: true, crown: 'king' }, fallenKing: { model: 'king', scale: 1.24, weapon: 'greatsword', eyes: PALE, crown: 'king' }, halAfter: { model: 'king', scale: 1.01, robe: true },
   ismay: { model: 'tam', scale: 0.66, eyes: SILVER, cloak: [0.62, 0.7, 0.86] }, firstKing: { model: 'king', scale: 4.4, dead: true, eyes: PALE, crown: 'first', cloak: [0.16, 0.1, 0.24] },
   // The quiet country. All of them borrow the figures of others.
   gateUsher: { model: 'garrison', scale: 1.13, dead: true, eyes: SILVER, cloak: [0.62, 0.64, 0.68] }, nameTaker: { model: 'forsakenVillager', scale: 1.02, hunch: 0.26, dead: true, eyes: SILVER, cloak: [0.2, 0.2, 0.24] },
@@ -133,7 +135,7 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   camperMan: { model: 'lowrie', scale: 0.95, hunch: 0.05 }, camperWoman: { model: 'hesper', scale: 0.91 }, camperOld: { model: 'nurse', scale: 0.86, hunch: 0.12 }, camperChild: { model: 'tam', scale: 0.76 },
   baker: { model: 'lowrie', scale: 1 }, townswoman: { model: 'hesper', scale: 0.97 },
   /** The King himself. `king` below is a statue in the Court of Kings. */
-  kingAlive: { model: 'king', scale: 1.01 },
+  kingAlive: { model: 'king', scale: 1.01, robe: true },
   king: { model: 'thrale', scale: 1.4, weapon: 'greatsword', stone: true },
   shadeOfLight: { model: 'maren', scale: 1.35, spirit: 'light' },
   shadeOfWrath: { model: 'kael', scale: 1.12, cloak: [0.06, 0.02, 0.1], weapon: 'twin', spirit: 'shadow' },

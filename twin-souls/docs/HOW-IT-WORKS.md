@@ -188,6 +188,18 @@ The quiet country stands seven kilometres east. `src/world/QuietShape.ts` is the
 
 **Eclipse** is in `src/magic/Eclipse.ts`. `TwinSouls.together` says whether it may be used: Kael must have learned it, and neither sword may be gone.
 
+### Chapter Nine: a place from Chapter Three, with people in it
+
+Ostrey is not built a second time. `World.ts` shows the city for Chapter Three and for Chapter Nine, and adds `src/world/Fallen.ts` on top of it: the lowered bridge, the barricades, the baker's tables and the toys. `FallenShape.ts` is the plan, `src/data/fallen.ts` and `fallenTalk.ts` are the story, `src/story/FallenLife.ts` works the puzzles, and `src/story/FallenFinale.ts` has the great scenes.
+
+**What Kael did long ago decides the morning.** `STRENGTH` in `src/story/FallenPuzzles.ts` has one line for each of the five companies, and says which earlier choice makes it strong. `calls()` lists the streets that cannot hold, two at the most. A player who is never called gets the same experience points as one who is, so nobody is weaker for having been kind.
+
+**The loaves are proved, not only tried.** The unit tests go through all 120 orders, and check that one is right, that every one of the five wishes is needed, and that the hints lead there from everywhere.
+
+**The two fights** are `oldKingRule` and `fallenKingRule` in `BossRules.ts`, with their numbers in `BOSS.father` and `BOSS.crown`. What Kael can tell the King is listed in `truths()` in `FallenFinale.ts`.
+
+**A word that changes with the story** can be written in braces. `{leader}` is General Thrale or Sergeant Kerrow, and `{sixty}` is whoever speaks for the marshal's men. `FallenLife.reset()` sets both.
+
 **Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
 
 ### Collision uses simple shapes
@@ -284,6 +296,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Six | `src/data/archive.ts` and `src/data/archiveTalk.ts` |
 | Anything said or found in Chapter Seven | `src/data/moor.ts` and `src/data/moorTalk.ts` |
 | Anything said or found in Chapter Eight | `src/data/quiet.ts` and `src/data/quietTalk.ts` |
+| Anything said or found in Chapter Nine | `src/data/fallen.ts` and `src/data/fallenTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |

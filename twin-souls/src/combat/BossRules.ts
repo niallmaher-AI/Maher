@@ -35,7 +35,7 @@ export const BOSS = {
   /** The watch on the stone: how long it is, how many rounds the fallen lie still, and the share of health with which they get up. */
   watch: { rounds: 6, rest: 2, rises: 0.4 },
   /** The old King: what is left of a blow against him while a guard of his is standing, how hard his guards still strike, and how he meets two people instead of one. */
-  father: { behind: 0.75, guards: 0.76, through: 0.95, company: 1.16 },
+  father: { behind: 0.95, guards: 0.42, through: 0.95, company: 1.16 },
   /** The King: how tightly the crown holds him when it begins and at the most, what each notch adds to his blows and keeps off him, the share of health at which it closes by itself and by how much, and how he meets two people instead of one. */
   crown: { start: 3, most: 5, weight: 0.06, keeps: 0.04, closesAt: 0.5, closes: 1, through: 0.86, company: 1.14 },
 };
@@ -326,7 +326,7 @@ export function oldKingRule(): EncounterRule {
   return {
     fury: false,
     begin: (c) => { c.enemies.forEach((_, i) => { c.power[i] = (i ? F.guards : 1) * (c.ally ? F.company : 1); }); },
-    status: (c) => (guarded(c) ? 'His guards take the worst of it for him. But they are only here because he is: when he falls, they will stop.' : 'There is nobody standing in front of him now.'),
+    status: (c) => (guarded(c) ? 'His guards are only here because he is: when he falls, they will stop.' : 'There is nobody standing in front of him now.'),
     modifyDamage: (c, target, damage) => damage * (target === 0 && guarded(c) ? F.behind : 1) * (c.ally ? F.through : 1),
     outcome: (c) => (c.enemies[0].health <= 0 ? 'victory' : null),
   };
@@ -354,7 +354,7 @@ export function fallenKingRule(truths: string[] = ['lamp', 'nursery']): Encounte
     meter,
     begin: (c) => { great = !!c.enemies[0].intent.heavy; set(c, K.start); },
     status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'A great blow. Break it with a sword\'s power, and the crown will slip. Let it land, and it will close.' : meter.value ? 'It is the crown that is fighting. Tell him something true: he can still hear.' : 'It has no hold on him at all. That is only a tired man with a sword.'),
-    actions: () => [{ id: 'tell', label: `Tell him something true (${truths.length - said})`, hint: 'Loosens the crown by one notch. He stops to listen, and does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: said >= truths.length ? 'You have told him all of it' : undefined }],
+    actions: () => [{ id: 'tell', label: `Tell him (${truths.length - said})`, hint: 'Loosens the crown by one notch. He stops to listen, and does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: said >= truths.length ? 'You have told him all of it' : undefined }],
     perform: (c, action) => {
       if (action !== 'tell') return false;
       c.push({ t: 'player', anim: 'speak' }); c.say(TRUTHS[truths[said++]]); set(c, meter.value - 1); stopped = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;

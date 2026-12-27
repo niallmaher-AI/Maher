@@ -17,7 +17,7 @@ export const GROUND: Record<Street, { x: number; z: number; yaw: number }> = {
 /** The baker's five tables, one for each street, from south to north, and where Kael stands to use them. */
 export const TABLES = [0, 1, 2, 3, 4].map((i) => ({ x: CX + 13, z: 13.4 + i * 3.1 })), REACH = 1.15;
 /** The five street lamps that somebody will have to light. */
-export const LAMPS: readonly [x: number, z: number][] = [[CX - 4.2, -56], [CX - 27, -45.2], [CX + 24, -32.9], [CX - 14, 1.6], [CX + 5.4, 36.4]];
+export const LAMPS: readonly [x: number, z: number][] = [[CX - 4.2, -56], [CX - 27, -45.2], [CX + 24, -32.9], [CX - 14, 1.6], [CX + 5.2, 42]];
 /** Where a small person hides, and where somebody who looks there stands. */
 const behind = (i: number) => ({ x: STATUES[i].x, z: STATUES[i].z + 1.55 });
 export const HIDING: Record<Hide, { x: number; z: number }> = { aldren: behind(0), maude: behind(1), edric: behind(2), halvard: behind(3), barrel: { x: CX + 11.5, z: 49.6 }, cart: { x: CX - 11.3, z: 49.6 }, yew: { x: CX - 8.2, z: 63 } };

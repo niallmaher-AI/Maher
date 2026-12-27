@@ -29,7 +29,7 @@ export const canCarryOver = (save: SaveData | null): save is SaveData => !!save?
 export function carryOver(from: SaveData): SaveData {
   const old = structuredClone(from), f = old.flags, next = chapterAfter(old.chapter) ?? old.chapter;
   // What he built and found stays where it is, for when he travels back.
-  old.places = { ...old.places, [old.chapter]: { built: old.built, gathered: old.gathered, explored: old.explored, discovered: old.discovered } };
+  old.places = { ...old.places, [old.visiting ?? old.chapter]: { built: old.built, gathered: old.gathered, explored: old.explored, discovered: old.discovered } };
   return arriveIn(next, next === 2 ? { ...old, flags: { ...f, corin_fate: f.corin_saved ? 'saved' : f.corin_lost ? 'lost' : 'unknown' } } : old);
 }
 

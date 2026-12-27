@@ -36,9 +36,10 @@ export class FallenFinale {
   private add(id: string, look: LookId, at: Place, name = '', talk = ''): Actor { const actor = this.story.person(look, ...at); actor.model.drawWeapons(false); this.story.people.push({ id, name, talk, actor }); return actor; }
   private find(id: string): Actor | undefined { return this.story.people.find((p) => p.id === id)?.actor; }
   private dismiss(...ids: string[]): void { for (const id of ids) { const a = this.find(id); if (a) this.story.drop(a); } }
-  private arrive(x: number, z: number, yaw: number, y = 0): void {
+  /** `right` puts his friend on the other side of him, where the camera is not. */
+  private arrive(x: number, z: number, yaw: number, y = 0, right = false): void {
     const g = this.game, side = [Math.cos(yaw), -Math.sin(yaw)], back = [-Math.sin(yaw), -Math.cos(yaw)]; g.player.place(x, y, z, yaw); g.camera.yaw = yaw; g.camera.snap();
-    if (g.cityLife.withKael) g.cityLife.cat?.place(x + side[0] * 1.1 + back[0] * 0.5, y, z + side[1] * 1.1 + back[1] * 0.5, yaw); const a = this.story.ally; if (a) { a.stand(); a.place(x - side[0] * 1.5 + back[0] * 0.6, y, z - side[1] * 1.5 + back[1] * 0.6, yaw); }
+    if (g.cityLife.withKael) g.cityLife.cat?.place(x + side[0] * 1.1 + back[0] * 0.5, y, z + side[1] * 1.1 + back[1] * 0.5, yaw); const a = this.story.ally, w = right ? 1.7 : -1.5; if (a) { a.stand(); a.place(x + side[0] * w + back[0] * 0.6, y, z + side[1] * w + back[1] * 0.6, yaw); }
   }
   private frame(from: [number, number, number], to: [number, number, number]): void { this.game.camera.frame(new Vector3(...from), new Vector3(...to)); }
   private full(): void { const g = this.game; g.stats.restore(); g.energy.fill(); g.hud.notice('Your health and Spirit Energy are full', 'story'); }
@@ -115,7 +116,7 @@ export class FallenFinale {
     const g = this.game, s = g.state;
     await g.playScene(async () => {
       await g.fade(async () => {
-        if (!s.has('home_done')) for (const f of ['fk_home_gift', 'home_done', 'home_roof', 'home_door', 'home_hearth', 'lodging_seen']) s.set(f); s.data.sky.hour = Math.max(s.data.sky.hour, HOURS.evening); s.set('fk_evening'); g.world.sync(true); g.build.keepDry(); this.story.refresh(); this.settle();
+        if (!s.has('home_done')) s.set('fk_home_gift'); for (const f of ['home_done', 'home_roof', 'home_door', 'home_hearth', 'lodging_seen']) if (!s.has(f)) s.set(f); s.data.sky.hour = Math.max(s.data.sky.hour, HOURS.evening); s.set('fk_evening'); g.world.sync(true); g.build.keepDry(); this.story.refresh(); this.settle();
         this.arrive(HOME.x + 1.4, HOME.z + 2.7, Math.PI, 0.06); this.frame([HOME.x + 3.4, 2.1, HOME.z + 3], [HOME.x - 1.4, 0.8, HOME.z - 0.6]);
       });
       await g.dialogue.run('fk_home');
@@ -175,7 +176,7 @@ export class FallenFinale {
     const g = this.game, at = HIDING[ROUNDS[round]], x = at.x + (at.x < CX ? 0.2 : -0.2);
     await g.playScene(async () => {
       let child!: Actor; const inward = at.x < CX ? 1 : -1, kx = at.x + inward * 2.2, kz = at.z + 0.5;
-      await g.fade(async () => { child = this.add('fk_ismay', 'ismay', [x + inward * 0.5, 0, at.z + 0.2, inward > 0 ? 1.5 : -1.5], DAUGHTER); this.arrive(kx, kz, inward > 0 ? -Math.PI / 2 : Math.PI / 2); g.kael.play('kneel'); this.frame([kx + inward * 1.2, 1.7, kz - 2], [x + inward * 0.6, 0.75, at.z + 0.2]); });
+      await g.fade(async () => { child = this.add('fk_ismay', 'ismay', [x + inward * 0.5, 0, at.z + 0.2, inward > 0 ? 1.5 : -1.5], DAUGHTER); if (round === 0) child.model.play('kneel'); this.arrive(kx, kz, inward > 0 ? -Math.PI / 2 : Math.PI / 2); this.story.ally?.place(kx + inward * 3.4, 0, kz + 2.6, inward > 0 ? -Math.PI / 2 : Math.PI / 2); g.kael.play('kneel'); this.frame([kx + inward * 1.2, 1.7, kz - 2], [x + inward * 0.6, 0.75, at.z + 0.2]); });
       await g.dialogue.run(round < 2 ? `fk_seek_${round + 2}` : 'fk_seek_found'); await g.fade(async () => { this.story.drop(child); g.kael.clear(); }); if (round === 2) { g.audio.play('stone'); g.hud.think('A key as long as her arm. The palace doors are open.'); }
     });
   }
@@ -187,7 +188,7 @@ export class FallenFinale {
     const place = () => { him.place(x, 0, z + 2.6, Math.PI); };
     await g.playScene(async () => {
       this.story.clearPatrols();
-      await g.fade(async () => { him = this.add('fk_king', 'kingAlive', [seat.x, 0, seat.z, Math.PI]); him.model.play('kneel'); child = this.add('fk_ismay', 'ismay', [CX + 3.9, 0.4, THRONE.z - 0.6, Math.PI - 0.4]); this.arrive(x, seat.z - 4, 0); this.frame([CX - 2.2, 1.7, seat.z - 6.6], [CX + 0.2, 1.1, seat.z]); });
+      await g.fade(async () => { him = this.add('fk_king', 'kingAlive', [seat.x, 0, seat.z, Math.PI]); him.model.play('kneel'); child = this.add('fk_ismay', 'ismay', [CX + 3.9, 0.4, THRONE.z - 0.6, Math.PI - 0.4]); this.arrive(x + 0.6, seat.z - 3.4, 0, 0, true); this.frame([CX - 2.2, 1.7, seat.z - 6], [CX + 0.2, 1.1, seat.z]); });
       await g.dialogue.run('fk_king'); g.audio.play('stone'); g.world.fallen?.glow.show(true); this.story.drop(him); await g.fade(async () => { him = this.add('fk_king', 'fallenKing', [x, 0, z + 2.6, Math.PI]); this.arrive(x, z - 2, 0); place(); });
       const truths = this.truths(); this.full(); g.hud.notice(`You have ${truths.length} ${truths.length === 1 ? 'thing' : 'things'} to tell him`, 'story');
       await this.story.untilWon(['fallen_king'], [him], () => fallenKingRule(truths), place, HALL_FLOOR); g.rewards(['fallen_king']);
@@ -213,7 +214,8 @@ export class FallenFinale {
   /** What was under the door. The dead go down to him, because he calls them. */
   private async rises(): Promise<void> {
     const g = this.game, { x, z } = HALL_FLOOR; g.audio.play('whisper'); g.world.fallen?.glow.show(true); let first!: Actor;
-    await g.fade(async () => { first = this.add('fk_first', 'firstKing', [CX, -7.4, 104.6, Math.PI]); this.arrive(x, z + 1, 0); this.frame([x - 3.2, 1.3, z - 1.6], [CX + 0.4, 4.2, 104.6]); }); void g.clock.tween(12, (k) => { first.place(CX, -7.4 + 7.4 * k * k * (3 - 2 * k), 104.6, Math.PI); g.camera.bump(0.012); });
-    await g.dialogue.run('fk_rises');
+    await g.fade(async () => { first = this.add('fk_first', 'firstKing', [CX, -7.4, 104.6, Math.PI]); this.arrive(x, z + 1, 0); this.frame([x - 3.2, 1.3, z - 1.6], [CX + 0.4, 4.2, 104.6]); }); const up = g.clock.tween(11, (k) => { first.place(CX, -7.4 + 7.4 * k * k * (3 - 2 * k), 104.6, Math.PI); g.camera.bump(0.012); });
+    // Nobody can read so fast that they miss him.
+    await g.clock.wait(4); await g.dialogue.run('fk_rises'); await up;
   }
 }

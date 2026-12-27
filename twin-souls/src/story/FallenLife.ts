@@ -58,7 +58,7 @@ export class FallenLife {
   /** The baker writes down what Kael has been told, and only that. */
   async slate(): Promise<void> {
     const g = this.game, s = g.state, order: Company[] = ['dead', 'sixty', 'harrowmere', 'camp', 'bakers'], heard = order.filter((c) => s.has(`fk_heard_${c}`)), left = order.length - heard.length;
-    await g.playScene(() => g.dialogueUI.read('WHO WANTS WHAT', `${heard.map((c) => WISH_LINES[c]).join('\n\n')}\n\n${left ? `(${left} still to ask. They are all standing about in the square, so there is no excuse.)` : 'That is all of them. Now make it FIT.'}\n\nThe streets, from south to north: South Gate, Lantern Street, Rope Walk, King's bridge, Almshouse Lane. "Next to" means the next one on that list.`));
+    await g.playScene(() => g.dialogueUI.read('WHO WANTS WHAT', `${heard.map((c) => WISH_LINES[c]).join('\n')}\n\n${left ? `(${left} still to ask. They are all standing about in the square, so there is no excuse.)` : 'That is all of them. Now make it FIT.'}\n\nThe streets, from south to north: South Gate, Lantern Street, Rope Walk, King's bridge, Almshouse Lane. "Next to" means the next one on that list.`));
   }
 
   private lamps(): Offer[] {

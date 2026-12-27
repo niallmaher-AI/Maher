@@ -339,7 +339,7 @@ const list: EnemyDef[] = [
       { name: 'The hill comes down', power: 117, heavy: true, weight: 2, telegraph: 'goes down on one knee, and gets both hands under something' },
     ] },
   /** Halvard, father of the King, off his own plinth. His rule is in combat/BossRules.ts. */
-  { id: 'old_king', name: 'Halvard, Father of the King', appearance: 'oldKing', health: 330, armour: 7, xp: 360, gold: 0,
+  { id: 'old_king', name: 'Halvard the Elder', appearance: 'oldKing', health: 350, armour: 7, xp: 360, gold: 0,
     lore: 'He used to stand on the other side of the nursery door. He never told anybody.',
     moves: [
       { name: 'Do not slouch', power: 60, telegraph: 'taps the flagstone in front of your feet' },

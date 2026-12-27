@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: Chapters One to Eight, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: Chapters One to Nine, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 553 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 633 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Four play Chapter Seven: the moor and the quarry (`-- dark` and `-- bright`), and its end (`-- sunny` and `-- moth`), once for each sword. Seven play Chapter Eight: its first half, with a cat and without (`-- lamp` and `-- lace`), and its end, once for each way of meeting the main choice (`-- served`, `-- duel`, `-- stood`, `-- guest` and `-- relief`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Four play Chapter Seven: the moor and the quarry (`-- dark` and `-- bright`), and its end (`-- sunny` and `-- moth`), once for each sword. Seven play Chapter Eight: its first half, with a cat and without (`-- lamp` and `-- lace`), and its end, once for each way of meeting the main choice (`-- served`, `-- duel`, `-- stood`, `-- guest` and `-- relief`). Five play Chapter Nine: its first half, as somebody whom everybody owes a kindness and as a stranger (`-- home` and `-- stranger`), and its end, once for each main choice (`-- judged`, `-- spared` and `-- daughter`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -322,6 +322,27 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 
 **Hidden places:** eight. The breastplate, the lamp-glass pommel and the crossed keys can be seen on Kael.
 
+## Chapter Nine: The Fallen King
+
+![Bell Square, with people in it](docs/images/fallen-king.jpg)
+
+It begins a few days after Chapter Eight, at the South Gate of Ostrey. Finish Chapter Eight and choose to go on, or choose **Chapters** on the main menu, then **Chapter Nine** to begin with a ready-made Kael at level 20. It has its own save.
+
+This part contains spoilers.
+
+1. Go up King's Way and over the bridge, which somebody has let down, to the baker in Bell Square.
+2. Ask each of the five companies what it wants. Then move the loaves on the baker's tables, one table for each street, until everybody is suited. The slate keeps a note of what Kael has been told.
+3. Hear what Dame Idony has to say at the fountain.
+4. Go home to Lantern Street, sit with whoever is there, and lie down by the fire. If Kael never mended the house, somebody else has.
+5. At first light the streets are fought for. Each company holds by itself if Kael did right by it in an earlier chapter, or, for the bakers, if the five street lamps are lit. He has to go to those that cannot hold, two at the most.
+6. Go up to the Court of Kings. The old King's guards stand in the way of some of every blow meant for him, and all of them stop when he does.
+7. Find somebody three times. She says where she is, if the plinths have been read.
+8. Go into the throne hall. Every great stroke that lands closes the crown another notch, and puts more weight behind the next blow. Breaking a great stroke loosens it. **Tell him** loosens it and stops his blow, once for each true thing that Kael has learned, up to six.
+
+If Kael falls, he can try each fight again. Both puzzles can be begun again from the pause menu, and **Listen** gives hints beside them.
+
+**Hidden places:** eight. The harness, the night-light pommel and the bell-metal guard can be seen on Kael.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -348,12 +369,13 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 | **Eclipse, the combined attack** | Locked until the end of Chapter Seven, and then works in every fight. It uses the movements and lights of the other sword powers |
 | **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris, Captain Verrin, the smith Garrick (called Oswin in earlier versions), Edda and Idony as sisters, Nan, Sunny, Moth, Sir Godfrey Stane, Dame Linnet Crewe, Sir Wystan Holt, Everard Coyle the Marshal, Greywater, the Half Loaf, the Shepherd's Stone, the five households, Constance Vellacott the Archivist, Low Ferry, Kael's mother Annis, the two Humphreys and Dora, Hesper's grandmother, the Moss, the Sisters and the First Cut were invented to fill gaps in the brief. They can be changed in `src/data/` |
 | **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
-| **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
+| **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The statues and the sleepers are simple shapes. The debt taken on with the General's army is paid in Chapter Eight |
 | **Chapter Four** | Complete from the stair to the last scene. The streets are simple shapes. The baker and the woman with the cart in Ostrey borrow the figures of Lowrie and Hesper. The choices that decide the later chapters are recorded, and have no effect yet |
 | **Chapter Five** | Complete from the north road to the last scene. The four thousand are about thirty figures and many tents, and those who do not speak borrow the figures of others. The hills, trees and tents are simple shapes |
 | **Chapter Six** | Complete from the landing stage to the last scene. The porters borrow Lowrie's figure, the copyists the nurse's, the drowned sailors a villager's, and the two shades Wren's. The books cannot be taken down, apart from the ones that offer to be read. The sword that leaves is won back in Chapter Seven |
 | **Chapter Seven** | Complete from the drove road to the last scene. The two sisters are glowing figures that borrow Wren's shape, Gran borrows the nurse's, the smith Brannoc's, and the drovers and the quarrymen those of the dead in earlier chapters. The hills, rocks and half-made people are simple shapes |
-| **Chapter Eight** | Complete from the quarry to the last scene. Everybody new in it borrows the figure of somebody from an earlier chapter, and the Gatekeeper is Lowrie's, half as large again. The soldiers behind the front rank, the trees, the hedges and the net are simple shapes. What the First King does with Kael's name waits for Chapter Nine |
+| **Chapter Eight** | Complete from the quarry to the last scene. Everybody new in it borrows the figure of somebody from an earlier chapter, and the Gatekeeper is Lowrie's, half as large again. The soldiers behind the front rank, the trees, the hedges and the net are simple shapes. What the First King does with Kael's name waits for a later chapter |
+| **Chapter Nine** | Complete from the South Gate to the last scene. It is played in the streets of Chapter Three. Everybody new in it borrows the figure of somebody from an earlier chapter: the King's daughter borrows Tam's, and the First King is a knight of the dead, more than twice as tall as a man. The barricades, the toys and the loaves are simple shapes. The companies stand in their streets, and do not fight there where Kael can see them |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. In Chapter Five it decides how each night goes. Fires do not heal, and doorways have no door. Enemies walk past buildings, except at the wall in Chapter Five. Heaps and trees do not grow back, except in the camp |

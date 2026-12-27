@@ -39,7 +39,7 @@ import { notice, slip, suspect, type Slip } from './Watch';
 interface Patrol { def: PatrolDef; actors: Actor[]; next: number; alert: boolean; /** Seconds during which they will not notice Kael. */ calm: number; /** An ambush that Kael is already standing in: it waits until he has left. */ wary?: boolean; /** From 0 to 1: how sure they are that somebody is there. */ suspicion: number; slip: Slip | null }
 const OBELISK_SECONDS = 22;
 /** What still works in a place that Kael has come back to, besides plain finds and things to read. */
-const ON_VISITS = /^(home_|climb_|cistern_|sleepers|belfry_view|crown|gate_chalk|second_inscription|gw_enter_again|gw_leave)/;
+const ON_VISITS = /^(set_out_ostrey|home_|climb_|cistern_|sleepers|belfry_view|crown|gate_chalk|second_inscription|gw_enter_again|gw_leave)/;
 /** Who carries a spear, and who carries a long pole with a hook at the end: for books, for boats, or with a net on it. */
 const POLES: LookId[] = ['spearman', 'unrelieved', 'gatekeeper'], HOOKS: LookId[] = ['archivist', 'edda', 'nameTaker'];
 /** People who are busy, and do not turn to look at Kael. */

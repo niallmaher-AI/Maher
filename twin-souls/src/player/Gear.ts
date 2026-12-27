@@ -142,6 +142,8 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
   // The badge of the Ninth, which is nine small studs round a sun, and one dent that nobody has beaten out.
   if (look.ninth) part(at(j.chest, 0.06, 0.18, 0.15), (b) => { b.ball('metal', 0, 0, 0, 0.12, 0.12, 0.03, { tint: 0.55 }); b.ball('gold', 0, 0, 0.012, 0.05, 0.05, 0.02, { tint: 1.2 }); for (let i = 0; i < 9; i++) { const t = i * Math.PI * 2 / 9; b.ball('gold', Math.cos(t) * 0.043, Math.sin(t) * 0.043, 0.011, 0.013, 0.013, 0.012, { tint: 1.3 }); } });
   // The crown of Ostrey is a plain gold ring with eight points. The first one is older, and too small, and has nearly come apart.
+  // The figure's own robe is stiff, and his bare knees come through it when he kneels. Under it these do not show.
+  if (look.robe) for (const side of ['L', 'R'] as const) { const knee = j[`knee${side}`].position; part(at(j[`leg${side}`], knee.x / 2, knee.y / 2 - 0.02, 0.01), (b) => b.ball('cloth', 0, 0, 0, 0.24, Math.abs(knee.y) + 0.24, 0.25, { tint: [0.3, 0.02, 0.03] })); }
   if (look.crown) part(at(j.head, 0, 0, 0), (b) => {
     const first = look.crown === 'first', y = 0.17, r = first ? 0.092 : 0.118, tint = first ? 0.55 : 1.25;
     for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, u = t + Math.PI / 8 * 1.08; if (first && i === 5) continue; b.beam('gold', [Math.cos(t) * r, y, Math.sin(t) * r - 0.005], [Math.cos(u) * r, y, Math.sin(u) * r - 0.005], 0.02, { tint }, 0.034); if (i % 2 === 0) b.beam('gold', [Math.cos(t) * r, y + 0.012, Math.sin(t) * r - 0.005], [Math.cos(t) * r * 1.08, y + (i % 4 ? 0.06 : 0.09), Math.sin(t) * r * 1.08 - 0.005], 0.018, { tint }, 0.012); }
