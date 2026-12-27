@@ -33,6 +33,11 @@ function through(state: GameState): GameState {
 export function newSecond(state: GameState, inventory: Inventory): void {
   const d = state.data as TwinSave, { x, y, z, yaw } = d.player; d.second = { health: new PlayerStats(state, inventory).maxHealth, energy: d.stats.energy, x: x + Math.cos(yaw) * 1.4, y, z: z - Math.sin(yaw) * 1.4, yaw };
 }
+/** Umbra is a player here, so she is never the sword that goes away. Turns a saved game round in which she was. */
+export function umbraStays(d: SaveData): void {
+  d.flags.umbra_walks = true; if (d.flags.sword_was === 'umbra') d.flags.sword_was = 'solara'; if (d.flags.sword_left !== 'umbra') return;
+  d.flags.sword_left = 'solara'; delete d.inventory.solara; Object.assign(d.inventory, { umbra: 1, still_sword: 1 }); Object.assign(d.equipment, { mainHand: 'umbra', offHand: 'still_sword' });
+}
 /** Both heroes, ready for the rules. `all` has every power, whoever may use it. */
 export function twoHeroes(state: GameState, inventory: Inventory, all: TwinSouls, kael: Pick<CombatPlayer, 'stats' | 'energy'>): [CombatPlayer, CombatPlayer] {
   const hers = through(state);

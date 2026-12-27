@@ -6,46 +6,11 @@
  *
  * Options: SHOTS=folder saves screenshots.
  */
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { networkInterfaces, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { a, alike, b, begin, button, check, dress, errors, ev, finish, halt, lan, pause, results, serve, she, shot, state, until } from './two.mjs';
 
-const { chromium } = await import('playwright').catch(() => createRequire(join(process.execPath, '../../lib/node_modules/x.js'))('playwright'));
-const root = fileURLToPath(new URL('../..', import.meta.url)), shots = process.env.SHOTS, saves = mkdtempSync(join(tmpdir(), 'twins-')), PORT = Number(process.env.PORT ?? 5190); if (shots) mkdirSync(shots, { recursive: true });
-const lan = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address ?? '127.0.0.1', args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const results = [], errors = [], check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  (${detail})`}`); }, pause = (ms) => new Promise((r) => setTimeout(r, ms));
-let server; const serve = async () => { server = spawn(process.execPath, ['dist-server/main.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), TWIN_SOULS_SAVES: saves }, stdio: ['ignore', 'pipe', 'inherit'] }); server.stdout.on('data', (d) => { if (/came apart/.test(d)) { errors.push(String(d).trim()); console.log(String(d).trim()); } }); await new Promise((r) => server.stdout.once('data', r)); };
-const halt = () => new Promise((r) => { server.once('exit', r); server.kill('SIGTERM'); });
-process.on('exit', () => server.kill()); process.on('SIGTERM', () => process.exit(1)); await serve();
-const direct = [process.env.no_proxy ?? process.env.NO_PROXY, lan].filter(Boolean).join(','), browser = await chromium.launch({ args, env: { ...process.env, NO_PROXY: direct, no_proxy: direct } });
-
-async function dress(page) { await page.waitForFunction(() => window.game?.engine && window.wire?.welcome, null, { timeout: 90000 }); for (const f of ['driver', 'helpers', 'twin-driver']) await page.addScriptTag({ path: join(root, `tests/e2e/${f}.js`) }); }
-async function open(name, host) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await context.newPage();
-  await page.addInitScript(() => { if (!localStorage.getItem('twin-souls.settings')) localStorage.setItem('twin-souls.settings', JSON.stringify({ quality: 'low', look: 2, volume: 0 })); });
-  page.on('pageerror', (e) => { errors.push(`[${name}] ${e.stack?.slice(0, 700)}`); console.log(errors.at(-1)); }); page.on('console', (m) => { if (/ERR_CONNECTION|WebSocket connection|net::/.test(m.text())) return; if (m.type() === 'error' || /Put right/.test(m.text())) { errors.push(`[${name}] ${m.text().slice(0, 400)}`); console.log(errors.at(-1)); } });
-  await page.goto(`http://${host}:${PORT}/twins.html?debug`); await dress(page); return page;
-}
-const state = (p) => p.evaluate(() => ({ status: wire.status, room: wire.room, epoch: pact.epoch, mode: game.state.mode, deed: game.deed?.key, queue: pact.queue.length, at: D.pos(), menu: document.querySelector('.menu.on')?.innerText.slice(0, 120), text: D.text().slice(0, 160), mended: game.mended, open: [...pact.open.keys()] }));
-const until = async (p, what, f, arg, timeout = 40000) => { try { await p.waitForFunction(f, arg, { timeout, polling: 50 }); return true; } catch { check(`waited for: ${what}`, false, JSON.stringify(await state(p))); return false; } };
-const button = (p, text) => p.locator('.menu.on button', { hasText: text }).first().click();
-const shot = async (p, name) => { if (!shots) return; await p.evaluate(async () => { await Promise.race([game.scene.whenReadyAsync(), D.real(4000)]); D.halt = true; D.render(); D.render(); }); await p.screenshot({ path: join(shots, `${name}.jpg`), type: 'jpeg', quality: 85 }); await p.evaluate(() => { D.halt = false; }); };
-
-const a = await open('Kael', 'localhost'), b = await open('Umbra', lan), ev = (f, x) => a.evaluate(f, x);
 const all = (list) => list.every((r) => r === 'ok'), bad = (list) => list.filter((r) => r !== 'ok').join('; ');
-/** Both know the same about the story, wherever they are standing. */
-const alike = async (when) => { await ev(() => D.settled(100)); await pause(150); const [x, y] = await Promise.all([a, b].map((p) => p.evaluate(() => game.digest))); let i = 0; while (i < x.length && x[i] === y[i]) i++; check(`Both games are the same ${when}`, x === y, x === y ? '' : `${x.slice(i - 80, i + 60)}  /  ${y.slice(i - 80, i + 60)}`); };
-/** Begins a chapter from the lobby, on both sides. */
-async function begin(chapter) {
-  for (const p of [a, b]) await until(p, 'lobby', () => !!document.querySelector('[data-hero]'));
-  if (chapter > 1) { await button(a, 'Choose a chapter'); await a.locator('.menu.on .cards button').nth(chapter - 1).click(); if (await a.locator('.menu.on button', { hasText: 'Begin again' }).count()) await button(a, 'Begin again'); await until(a, 'plan', (c) => wire.room.plan.chapter === c && !!document.querySelector('[data-hero]'), chapter); }
-  await a.locator('.menu.on button.first').click(); await until(b, 'the other is ready', () => wire.friend.ready); await b.locator('.menu.on button.first').click();
-  for (const p of [a, b]) await until(p, 'the game', () => pact.epoch > 0 && ['explore', 'dialogue'].includes(game.state.mode) && wire.playing);
-  void b.evaluate(() => { void D.playAlong(); });
-}
+/** Goes on from a later place, by setting what has happened before. Everything set is a deed, so that both learn it. */
+const jump = async (flags, x, y, z) => { await ev(async ([flags, x, y, z]) => { for (const f of flags) game.state.set(f); await D.settled(); game.player.place(x, y, z, 0); game.camera.snap(); await D.advance(0.5); }, [flags, x, y, z]); await b.evaluate(() => { game.goToFriend(); return D.advance(0.5); }); };
 
 const RUNS = {
   async one() {
@@ -56,13 +21,31 @@ const RUNS = {
     const v = await Promise.all([a, b].map((p) => p.evaluate(async () => { D.alone = true; const w = game.walkers[game.slot], z = w.z; D.key('keydown', 'KeyW'); await D.advance(1.5); D.key('keyup', 'KeyW'); await D.advance(1.2); return [w.z - z, ...game.walkers.map((x) => x.z)]; })));
     check('Both walk at the same moment, and each sees the other where they are', v[0][0] > 1.5 && v[1][0] > 1.5 && Math.abs(v[0][1] - v[1][1]) < 0.3 && Math.abs(v[0][2] - v[1][2]) < 0.3, JSON.stringify(v)); await b.evaluate(() => { D.alone = false; });
     const finds = await ev(async () => { const r = [await go(0, 0, -7)]; if (r[0] === 'arrived') r[0] = 'ok'; for (const id of ['decree', 'statue', 'well', 'anvil', 'ledger']) r.push(await act(id)); return r; }); check('Kael finds and reads things, and both read them', all(finds), bad(finds)); await alike('after the first finds');
-    const hers = await b.evaluate(async () => { D.busy = true; const r = []; for (const id of ['barn_sacks', 'farm_chest']) r.push(await act(id)); D.busy = false; return r; }); check('Umbra finds things too, for both', all(hers) && await ev(() => game.inventory.has('brigandine')), bad(hers)); await alike('after her finds');
+    const hers = await she(async () => { const r = []; for (const id of ['barn_sacks', 'farm_chest']) r.push(await act(id)); return r; }); check('Umbra finds things too, for both', all(hers) && await ev(() => game.inventory.has('brigandine')), bad(hers)); await alike('after her finds');
     const people = await ev(async () => [await act('cellar', ['pry bar']), await meet('maren', ['still warm', 'about the dead', 'food ration', 'Look after']), await meet('brannoc', ['desert', 'healing potion', 'more of you', 'Whistle'])]); check('Conversations are shared', all(people), bad(people)); await shot(b, '03-square-umbra'); await alike('after the conversations');
     const at = await ev(async () => D.walk(0, 0, 22)); await ev(() => D.settled()); await pause(300); await shot(a, '04-corin-kael'); await shot(b, '04-corin-umbra');
     await ev(() => D.talk(['too late for you', 'Wren is alive'])); check('The first great meeting turns into a fight', await until(a, 'fight', () => game.state.mode === 'combat'), at); await ev(() => D.advance(2)); await shot(a, '05-fight-kael'); await shot(b, '05-fight-umbra');
     const f = await ev(() => settle('merciful')); check('He can be saved by two', await ev(() => game.state.has('corin_saved')), JSON.stringify(f)); await alike('after the fight');
     const altar = await ev(async () => { const r = [await act('journal'), await act('rune_crown')]; for (const s of ['sun', 'moon', 'blades']) r.push(await act(`rune_${s}`)); await D.advance(4); return { r, open: game.state.has('altar_open') }; }); check('The signs over the crypt need the hand of each, and then both', all(altar.r) && altar.open, bad(altar.r)); await alike('at the altar');
-    await sanctuary();
+  },
+  async halls() { await begin(1); await jump(['corin_resolved', 'corin_lost', 'altar_open', 'entered_underground'], -14, -7, 42); await sanctuary(); },
+  /** What goes wrong at home: a page is refreshed, the line breaks, the host is restarted, both press at once, one pauses. */
+  async mend() {
+    await begin(1); const got = await ev(async () => [await go(0, 0, -7), await act('decree')]); check('A thing is found', got[1] === 'ok', got.join()); await ev(() => D.advance(3)); await ev(() => game.save()); await pause(500);
+    await b.reload(); await dress(b); check('A refreshed page comes back into the same game, without any question', await until(b, 'back in the game', () => pact.epoch === 2 && game.state.mode === 'explore' && wire.playing) && await until(a, 'loaded again', () => pact.epoch === 2 && wire.playing), `Umbra ${await b.evaluate(() => wire.slot)}`);
+    void b.evaluate(() => { void D.playAlong(); }); await ev(() => D.advance(0.5)); await alike('after a refresh'); check('What was found is still there, and they stand where they stood', await b.evaluate(() => game.inventory.has('decree') && Math.hypot(game.walkers[0].x, game.walkers[0].z + 9) < 6 && game.together(12)), JSON.stringify(await b.evaluate(() => D.pos())));
+    await b.evaluate(() => wire.cut()); check('A broken line mends itself', await until(b, 'mended', () => pact.epoch === 3 && wire.playing)); await alike('after a broken line');
+    await ev(() => go(-4.8, 0, -6.6, 0.5)); await b.evaluate(() => { game.walkers[1].place(-3.6, 0, -7.2, 0); }); await pause(400); await b.evaluate(() => { D.alone = true; });
+    const n = await Promise.all([a, b].map((p) => p.evaluate(async () => { let n = 0; const read = game.dialogueUI.read.bind(game.dialogueUI); game.dialogueUI.read = (...x) => { n++; return read(...x); }; await D.advance(0.3); D.tap('KeyE'); await D.real(700); const text = document.querySelector('.paper-wrap.on')?.innerText ?? ''; return { n, text: text.slice(0, 20) }; }))); await b.evaluate(() => { D.alone = false; }); await ev(() => D.talk()); await ev(() => D.settled(300));
+    check('Both press at the same moment, and it happens once', n.every((x) => x.n === 1 && x.text) && n[0].text === n[1].text && await ev(() => game.state.mode === 'explore'), JSON.stringify(n)); await alike('after both have pressed');
+    await b.evaluate(() => game.pause()); check('One pauses, and both stand still', await until(a, 'pause', () => document.querySelector('.menu.coop.on h1')?.innerText.toLowerCase().includes('paused') && !wire.playing)); await shot(a, '10-friend-paused'); await shot(b, '11-paused'); await button(b, 'Go back to the last saved game'); await until(a, 'asked', () => wire.friend.back); await button(a, 'Open the pause page'); await button(a, 'Go back to the last saved game');
+    check('Both can go back to the last saved game', await until(a, 'back', () => pact.epoch === 4 && wire.playing) && await until(b, 'back', () => pact.epoch === 4 && wire.playing)); await alike('after going back');
+    await ev(() => game.save()); await pause(800); await halt(); check('Without the host both are told', await until(a, 'lost', () => wire.status === 'lost') && await until(b, 'lost', () => wire.status === 'lost')); await shot(b, '12-lost'); await serve();
+       for (const p of [a, b]) await until(p, 'lobby again', () => wire.status === 'on' && !!document.querySelector('.menu.coop.on button.first'));
+    // Pressed by the page itself: the clock of these tests runs so fast that Playwright's own scrolling and its click fall out of step.
+    const press = (p) => p.evaluate(() => { const x = document.querySelector('.menu.on button.first'), r = x.getBoundingClientRect(); if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== x) throw new Error('Something covers the first button'); x.click(); });
+    await press(a); await until(b, 'ready', () => wire.friend.ready); await press(b);
+    check('After the host is back, the story goes on from the disk', await until(a, 'again', () => pact.epoch === 1 && wire.playing && game.state.mode === 'explore') && await b.evaluate(() => game.inventory.has('decree') && wire.slot === 1)); await alike('after a restart of the host');
   },
 };
 /** From the great door to the end of Chapter One. */
@@ -87,4 +70,4 @@ async function sanctuary() {
 const wanted = process.argv.slice(2); let code = 0;
 try { for (const name of wanted.length ? wanted : Object.keys(RUNS)) { console.log(`\n--- ${name}`); await RUNS[name](); } } catch (e) { check('the run went to its end', false, e.stack); for (const p of [a, b]) console.log(JSON.stringify(await state(p).catch(String))); }
 check('No errors, and nothing had to be put right', !errors.length && !(await ev(() => game.mended.length)), errors.slice(0, 6).join('\n')); console.log(`\n${results.filter(Boolean).length} of ${results.length} checks passed`); if (results.includes(false)) code = 1;
-await browser.close(); await halt(); rmSync(saves, { recursive: true, force: true }); process.exit(code);
+await finish(); process.exit(code);

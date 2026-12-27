@@ -18,14 +18,22 @@
   D.advance = (seconds) => new Promise((go) => waiting.push({ at: clock + seconds, go }));
   /** Everything that has been asked for has been carried out, or a scene has begun. */
   D.settled = async (wait = 500) => { const busy = () => g.deed || pact.queue.length, t = performance.now(); while (!busy() && g.state.mode === 'explore' && performance.now() - t < wait) await D.real(10); while (busy() && g.state.mode === 'explore' && performance.now() - t < 8000) await D.real(10); };
-  D.press = async (code, k) => { D.tap(code, k); await (code === 'KeyE' ? D.settled() : D.advance(DT * 2)); await D.real(0); };
-  D.answered = async (button) => { const t = performance.now(); while (button.isConnected && performance.now() - t < 4000 && D.offers().includes(button)) await D.real(15); };
+  D.press = async (code, k) => {
+    const o = code === 'KeyE' && g.state.mode === 'explore' ? g.story.nearest() : null, gate = o && gateOf(g, o.key), other = g.slot ? 0 : 1, p = g.walkers[g.slot];
+    // If it takes the other one, they come here and do it, or stand beside.
+    if (gate?.only === other) { await D.friend(async (x, y, z, yaw) => { D.busy = true; game.walkers[game.slot].place(x, y, z, yaw); await D.advance(0.3); D.tap('KeyE'); await D.settled(); }, p.x, p.y, p.z, p.yaw); await D.settled(300); return; }
+    if (gate?.near) { await D.friend(() => { game.goToFriend(); return D.advance(0.3); }); await D.advance(0.2); }
+    D.tap(code, k); await (code === 'KeyE' ? D.settled() : D.advance(DT * 2)); await D.real(0);
+  };
+  D.answered = async (button) => { const t = performance.now(); while (button.isConnected && performance.now() - t < 15000 && D.offers().includes(button)) await D.real(15); };
   D.offers = () => [...document.querySelectorAll('.dialogue.on .choices button, .paper-wrap.on button')];
+  /** Before a scene or a fight the two are brought together, which takes a moment. */
+  D.begun = async () => { for (let n = 0; n < 150 && g.state.mode === 'dialogue' && !D.offers().length; n++) await D.real(20); };
   D.walk = async (tx, ty, tz, near = 0.8, sprint = true, tries = 4) => {
     const p = g.walkers[g.slot], path = D.route(tx, ty, tz, near) ?? D.route(tx, ty, tz, near * 1.6); if (!path) return 'no route'; let i = 0, stuck = 0, last = [p.x, p.z], result = 'arrived';
     D.steer = () => { while (i < path.length - 1 && Math.hypot(path[i][0] - p.x, path[i][1] - p.z) < 0.45) i++; const [x, z] = path[i]; g.camera.yaw = Math.atan2(x - p.x, z - p.z); };
     D.steer(); D.key('keydown', 'KeyW'); if (sprint) D.key('keydown', 'ShiftLeft');
-    for (let n = 0; n < 9000; n++) { const [x, z] = path[i]; if (i === path.length - 1 && Math.hypot(x - p.x, z - p.z) < 0.4) break; await D.advance(DT); if (g.state.mode !== 'explore') { result = g.state.mode; break; } if (n % 30 === 29) { if (Math.hypot(p.x - last[0], p.z - last[1]) < 0.3) stuck++; last = [p.x, p.z]; if (stuck > 1) { result = 'stuck'; break; } } }
+    for (let n = 0; n < 9000; n++) { const [x, z] = path[i]; if (i === path.length - 1 && Math.hypot(x - p.x, z - p.z) < 0.4) break; await D.advance(DT); if (g.state.mode !== 'explore') { await D.begun(); result = g.state.mode; break; } if (n % 30 === 29) { if (Math.hypot(p.x - last[0], p.z - last[1]) < 0.3) stuck++; last = [p.x, p.z]; if (stuck > 1) { result = 'stuck'; break; } } }
     D.steer = null; D.key('keyup', 'KeyW'); D.key('keyup', 'ShiftLeft'); return result === 'stuck' && tries > 0 ? D.walk(tx, ty, tz, near, false, tries - 1) : result;
   };
 
@@ -46,7 +54,7 @@
   const say = (m) => g.tellFriend({ k: 'test', ...m }), hear = wire.onTell; let answers = 0; const replies = new Map();
   wire.onTell = (m) => {
     if (m.t !== 'peer' || m.m?.k !== 'test') return hear(m); const q = m.m; if (q.reply !== undefined) { replies.get(q.reply)?.(q.result); replies.delete(q.reply); return; }
-    void (async () => { let result; D.busy = true; try { result = await (q.f ? new Function(`return (${q.f})`)()(...(q.a ?? [])) : null); } catch (e) { result = `error: ${e.message}`; } D.busy = !!D.held; say({ reply: q.id, result }); })();
+    void (async () => { let result; D.busy = true; const was = D.alone; try { result = await (q.f ? new Function(`return (${q.f})`)()(...(q.a ?? [])) : null); } catch (e) { result = `error: ${e.message}`; } D.busy = !!D.held; D.alone = was; say({ reply: q.id, result }); })();
   };
   /** Runs something on the friend's page, and brings back the answer. */
   D.friend = (f, ...a) => new Promise((r) => { const id = ++answers; replies.set(id, r); say({ id, f: String(f), a }); });
@@ -66,6 +74,34 @@
     const spend = Object.getOwnPropertyDescriptor(g.stats, 'attributePoints'); Object.defineProperty(g.stats, 'attributePoints', { configurable: true, get: () => 0 }); try { return await settle(policy); } finally { if (spend) Object.defineProperty(g.stats, 'attributePoints', spend); else delete g.stats.attributePoints; }
   };
 
+  // --- For the runs of the one-player game (playthrough.mjs), which begin at its menu --------
+  /** While something is being prepared on this page only, nothing goes out and the clock stands. `commit` hands it to both, as a saved game. */
+  D.prepare = () => {
+  if (D.desk) return; const desk = D.desk = { on: false, title: null, wanted: 1 }, out = wire.say.bind(wire), base = Object.getPrototypeOf(Object.getPrototypeOf(g)), wait = D.advance, WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  wire.say = (m) => { if (!desk.on || m.t === 'save' || m.t === 'back' || m.t === 'difficulty' || m.t === 'peer' && m.m.k === 'test') out(m); };
+  const prepare = (f) => (...a) => { desk.on = D.halt = true; return f(...a); };
+  g.startChapter = prepare((c, own) => base.startChapter.call(g, c, own)); g.startNew = prepare(() => base.startNew.call(g)); const begin = g.begin.bind(g); let loading = false; const tell = wire.onTell;
+  wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading) desk.on = D.halt = true; begin(data, keep); };
+  g.toMenu = prepare(() => { desk.title?.remove(); desk.title = document.createElement('div'); desk.title.className = 'menu on coop'; desk.title.style.display = 'none'; desk.title.innerText = 'Title'; const sub = document.createElement('p'); sub.className = 'sub'; desk.title.append(sub); document.body.append(desk.title); }); g.pause = () => {};
+  desk.commit = async () => {
+    desk.title?.remove(); desk.title = null; const { epoch } = pact, data = structuredClone(g.state.data); out({ t: 'save', epoch, data }); out({ t: 'back', on: true }); void D.friend(() => { wire.say({ t: 'back', on: true }); });
+    for (let i = 0; i < 400 && (pact.epoch === epoch || !wire.playing); i++) await D.real(20); await D.real(60);
+  };
+  D.advance = async (seconds) => { if (desk.title) return D.real(0); if (desk.on) await desk.commit(); return wait(seconds); };
+  // What a run puts into the bag, or sets, with its own hands has to happen on the other page too. The game's own calls come from its files, and are left alone.
+  for (const [owner, path, names] of [[g.inventory, 'inventory', ['add', 'remove', 'equip', 'unequip']], [g.stats, 'stats', ['spendPoint']], [g.state, 'state', ['set']]]) for (const name of names) {
+    const own = owner[name]; owner[name] = function (...x) { if (!desk.on && !/\/assets\/|\/src\//.test(new Error().stack.split('\n')[2] ?? '')) void D.friend((where, what, y) => { game[where][what](...y); }, path, name, x); return own.apply(this, x); };
+  }
+  const click = window.click; window.chapter = async (word) => { desk.wanted = WORDS.indexOf(word) + 1; return 'ok'; };
+  window.click = async (text) => {
+    if (text === 'Start this puzzle again') { g.propose('again'); await D.settled(); return 'ok'; } if (text === 'Resume') return 'ok';
+    if (!desk.title) { await D.friend((t) => { D.page = t; }, text); const r = await click(text); for (let i = 0; i < 100 && document.querySelector('.menu.on:not(.coop)'); i++) await D.real(20); return r; }
+    if (text === 'Continue campaign') { const last = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((c) => g.saves.load(c)).find(Boolean); begin(last); await desk.commit(); return 'ok'; }
+    if (text === 'Start new campaign') { desk.wanted = 1; desk.own = false; } if (text === 'Bring my own Kael') desk.own = true; if (text === 'Start with a ready-made Kael') desk.own = false;
+    if (['Story', 'Normal', 'Hard'].includes(text)) { out({ t: 'difficulty', difficulty: text.toLowerCase() }); if (desk.wanted === 1) g.startNew(); else g.startChapter(desk.wanted, !!desk.own); await desk.commit(); } return 'ok';
+  };
+  };
+
   // --- Playing along ----------------------------------------------------------------
   D.playAlong = async () => {
     const seen = new WeakMap(), wait = (b, ms) => { const t = performance.now(); if (!seen.has(b)) seen.set(b, t); return t - seen.get(b) < ms; }; let far = 0;
@@ -74,7 +110,7 @@
       const page = [...document.querySelectorAll('.menu.on:not(.coop) button')]; if (page.length) { if (!wait(page[0], 60)) { (page.find((b) => D.page && b.innerText.includes(D.page)) ?? page[0]).click(); } continue; }
       const talk = [...document.querySelectorAll('.dialogue.on .choices button')]; if (talk.length) { if (wait(talk[0], 140)) continue; if (talk.length === 1) { if (!wait(talk[0], 200)) { talk[0].click(); seen.set(talk[0], performance.now() + 1500); } } else { const b = talk.find((x) => x.classList.contains('theirs') && !x.classList.contains('mine')); b?.click(); } continue; }
       if (g.state.mode === 'combat') { D.chooseIn(); continue; }
-      if (g.state.mode === 'explore' && !D.busy && !D.held && !g.deed && !g.together(9)) { if (++far > 12) { far = 0; g.goToFriend(); } } else far = 0;
+      if (g.state.mode === 'explore' && !D.busy && !D.held && g.slot === 1 && !g.deed && !g.together(9)) { if (++far > 12) { far = 0; g.goToFriend(); } } else far = 0;
     }
   };
 })();

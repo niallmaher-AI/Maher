@@ -28,8 +28,8 @@ import { Friend } from '../Friend';
 import { NAMES, pact, wire } from './link';
 import type { Act, Pose, Second, Tell, TwinSave, Who } from './Messages';
 import { Crowd, type CrowdNews } from './Crowd';
-import { newSecond, twoHeroes } from './SecondHero';
-import { gateFor, Plates } from './Together';
+import { newSecond, twoHeroes, umbraStays } from './SecondHero';
+import { apart, gateFor, Plates } from './Together';
 import type { Choice } from './TwinCombat';
 import { TwinCombatUI } from './TwinCombatUI';
 import { TwinDialogueUI } from './TwinDialogueUI';
@@ -119,9 +119,14 @@ export class TwinGame extends Game {
     a.stats.heal = (n) => { if (!fighting() && this.performed && !this.one) b.stats.heal(n); return heal(n); };
     a.stats.onLevelUp = (level) => { b.stats.restore(); grew(level); };
     // Umbra's step through the shadow takes Kael along, as long as she is near him.
-    const can = a.souls.canUse.bind(a.souls); a.souls.canUse = (id) => (id === 'umbra_dash' && !fighting() ? this.together(12) && this.all.canUse(id) : can(id));
+    const can = a.souls.canUse.bind(a.souls); a.souls.canUse = (id) => (id === 'umbra_dash' && !fighting() ? this.together(12) && !apart(this) && this.all.canUse(id) : can(id));
     const place = this.walkers[0].place.bind(this.walkers[0]); this.walkers[0].place = (x, y, z, yaw) => { place(x, y, z, yaw); if (this.sceneOn && !fighting() && !this.together(3.5)) this.bringUmbra(); };
-    const set = state.set.bind(state); state.set = (flag: string, value: FlagValue = true) => { const was = state.data.flags[flag]; set(flag, value); if (was !== value && this.resting && !LOCAL.test(flag)) this.propose(`flag:${flag}=${JSON.stringify(value)}`); };
+    // A flag set at rest is there at once for whoever asks, so that nothing happens twice. What follows from it, such as experience, waits for the deed.
+    const set = state.set.bind(state); state.set = (flag: string, value: FlagValue = true) => {
+      const { flags } = state.data, was = flags[flag];
+      if (this.resting && !LOCAL.test(flag)) { if (was === value) return; if (!this.early.has(flag)) this.early.set(flag, was); flags[flag] = value; this.propose(`flag:${flag}=${JSON.stringify(value)}`); return; }
+      if (this.early.has(flag)) { this.withoutEarly(flags, flag); this.early.delete(flag); } set(flag, value);
+    };
     const apply = consequences.apply.bind(consequences); consequences.apply = (effects: Effect[] | undefined) => { if (effects?.length && this.resting) this.propose(`fx:${JSON.stringify(effects)}`); else apply(effects); };
     this.build.request = (piece, remove) => this.propose(`build:${remove ? '-' : '+'}${JSON.stringify(piece)}`);
   }
@@ -166,7 +171,7 @@ export class TwinGame extends Game {
 
   /** Both begin at the same moment, from the same saved game. */
   private load(m: Extract<Tell, { t: 'load' }>): void {
-    pact.restart(m.epoch); (this.stage as TwinStage).drop(); this.deed = null; this.performed = false; this.asked.clear(); this.begun = true; this.waitFor(false);
+    pact.restart(m.epoch); (this.stage as TwinStage).drop(); this.deed = null; this.performed = false; this.asked.clear(); this.early.clear(); this.begun = true; this.waitFor(false);
     (this.saves as TwinSaves).fill(m.saves); const data = m.data ? parseSave(JSON.stringify(m.data)) as TwinSave | null : null;
     if (data) { this.restoring = true; this.begin(data); this.restoring = false; } else if (m.plan.kind === 'chapter') super.startChapter(m.plan.chapter, true); else { this.begin(newGame()); this.save(); }
     this.state.mode = 'explore'; if (m.why) this.hud.notice(m.why, 'story'); this.changed();
@@ -179,14 +184,18 @@ export class TwinGame extends Game {
     const now = performance.now(), last = this.asked.get(key); if (last !== undefined && now - last < 1500 || !this.begun) return;
     this.asked.set(key, now); pact.deed(key);
   }
+  /** Flags that were set here already, while the deed is still on its way, and what they were before. */
+  private readonly early = new Map<string, FlagValue | undefined>();
+  /** Puts back what these flags were before. */
+  private withoutEarly(flags: Record<string, FlagValue>, only?: string): Record<string, FlagValue> { for (const [k, was] of this.early) if (only === undefined || k === only) { if (was === undefined) delete flags[k]; else flags[k] = was; } return flags; }
   private get mode(): string { return this.state.mode; }
   private get digest(): string {
     const d = this.state.data as unknown as Record<string, unknown>, o: Record<string, unknown> = {}; for (const k of Object.keys(d)) if (!LOOSE.includes(k)) o[k] = d[k];
-    const { health: _h, energy: _e, ...stats } = this.state.data.stats; void _h; void _e; o.stats = stats; o.flags = Object.fromEntries(Object.entries(this.state.data.flags).filter(([k]) => !LOCAL.test(k))); return JSON.stringify(sorted(o));
+    const { health: _h, energy: _e, ...stats } = this.state.data.stats; void _h; void _e; o.stats = stats; o.flags = Object.fromEntries(Object.entries(this.withoutEarly({ ...this.state.data.flags })).filter(([k]) => !LOCAL.test(k))); return JSON.stringify(sorted(o));
   }
   private async carry(a: Act): Promise<void> {
     this.deed = a; this.performed = false; this.calm = 0; this.asked.delete(a.key); const { epoch } = pact, me = this.slot, p = this.walkers[me], { stats, energy } = this.heroes[me], digest = this.digest;
-    const mine: Meeting = { hash: hashOf(digest), health: stats.health, energy: energy.current, x: p.x, y: p.y, z: p.z, yaw: p.yaw, ...(this.leads ? { data: this.twin, ...this.judge(a) } : {}) };
+    const mine: Meeting = { hash: hashOf(digest), health: stats.health, energy: energy.current, x: p.x, y: p.y, z: p.z, yaw: p.yaw, ...(this.leads ? { data: { ...this.twin, flags: this.withoutEarly({ ...this.twin.flags }) }, ...this.judge(a) } : {}) };
     const r = await pact.meet('both', `deed ${a.n} ${a.key.slice(0, 80)}`, mine); if (epoch !== pact.epoch) return;
     const both = r.values as [Meeting, Meeting], [k, u] = both;
     Object.assign(this.state.data.stats, { health: k.health, energy: k.energy }); Object.assign(this.twin.second, { health: u.health, energy: u.energy });
@@ -208,12 +217,13 @@ export class TwinGame extends Game {
   private adopt(data: TwinSave, mine: string): void {
     const old = this.twin, theirs = structuredClone(data); console.warn('Put right from the other copy:', firstDifference(mine, (() => { this.state.data = theirs; return this.digest; })()));
     Object.assign(theirs, { explored: old.explored, discovered: old.discovered, sky: old.sky, playSeconds: old.playSeconds, second: old.second }); Object.assign(theirs.flags, Object.fromEntries(Object.entries(old.flags).filter(([k]) => LOCAL.test(k))));
-    this.world.sync(false); this.gathering.restore(); this.build.match(theirs.built); this.story.refresh();
+    this.early.clear(); this.world.sync(false); this.gathering.restore(); this.build.match(theirs.built); this.story.refresh();
   }
   private async perform(a: Act): Promise<void> {
     const story = this.story as TwinStory, at = a.key.indexOf(':'), kind = at < 0 ? a.key : a.key.slice(0, at), id = at < 0 ? '' : a.key.slice(at + 1);
     switch (kind) {
-      case 'i': case 'p': case 'o': story.offered(a.key)?.use(); return;
+      // Something here may still be moving for a moment longer than on the other side.
+      case 'i': case 'p': case 'o': { let o = story.offered(a.key); for (let n = 0; !o && n < 150; n++) { await new Promise((r) => setTimeout(r, 20)); o = story.offered(a.key); } if (!o) throw new Error('not offered here'); o.use(); return; }
       case 'q': { const q = story.patrol(id); if (q) story.confront(q); return; }
       case 't': story.trigger(id); return;
       case 'g': this.gathering.gather(id); return;
@@ -278,7 +288,7 @@ export class TwinGame extends Game {
 
   protected override begin(data: SaveData, keepMenu = false): void {
     if (!this.ready) { super.begin(data, keepMenu); return; }
-    this.scenes++; this.nested.length = this.sudden.length = 0; this.wear(0); const next = data as TwinSave, own = this.slot; (this.stage as TwinStage).drop(); this.waitFor(false);
+    this.scenes++; this.nested.length = this.sudden.length = 0; this.wear(0); const next = data as TwinSave, own = this.slot; umbraStays(next); (this.stage as TwinStage).drop(); this.waitFor(false);
     super.begin(data, keepMenu); if (!next.second) newSecond(this.state, this.inventory);
     const s = this.twin.second; for (const m of this.figures) { m.clear(); m.guard = false; m.drawWeapons(false); }
     if (this.restoring && [s.x, s.y, s.z].every(Number.isFinite) && Math.hypot(s.x - data.player.x, s.z - data.player.z) < 200) this.walkers[1].place(s.x, s.y, s.z, s.yaw); else this.bringUmbra();

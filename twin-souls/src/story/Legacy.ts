@@ -9,4 +9,4 @@ export const hopes = (d: SaveData): (Hope & { met: boolean })[] => HOPES.filter(
 /** Points for each sword. A tie means that he has been fair to both. */
 export function leaning(d: SaveData): Record<Sword, number> { const n = { solara: 0, umbra: 0 }; for (const l of LEANINGS) if (l.if.every((c) => holds(d, c))) n[l.to]++; return n; }
 /** Which sword leaves Kael at the end of Chapter Six: the one he has listened to less. If he has been fair to both, the one whose advice he has just refused. */
-export function whoLeaves(d: SaveData): Sword { const n = leaning(d); return n.solara === n.umbra ? (d.flags.truth_out === 'published' ? 'solara' : 'umbra') : n.solara < n.umbra ? 'solara' : 'umbra'; }
+export function whoLeaves(d: SaveData): Sword { if (d.flags.umbra_walks) return 'solara'; /* With two players Umbra is one of them. */ const n = leaning(d); return n.solara === n.umbra ? (d.flags.truth_out === 'published' ? 'solara' : 'umbra') : n.solara < n.umbra ? 'solara' : 'umbra'; }

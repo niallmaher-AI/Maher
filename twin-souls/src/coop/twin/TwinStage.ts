@@ -5,6 +5,7 @@
 import type { CombatManager } from '../../combat/CombatManager';
 import { CombatStage, type FightOptions } from '../../combat/CombatStage';
 import type { CombatEvent, Outcome } from '../../combat/CombatTurn';
+import type { EncounterRule } from '../../combat/EncounterRules';
 import { chooseGround, type Point } from '../../combat/Staging';
 import type { TimingResult } from '../../combat/Timing';
 import type { Grade } from '../../data/balance';
@@ -26,7 +27,7 @@ export class TwinStage extends CombatStage {
 
   override async run(o: FightOptions): Promise<Outcome> {
     const g = this.twin, { ui } = this, { seed } = await pact.meet('both', `fight ${o.enemies.join()}`, 0), random = dice(seed), id = ++this.fight;
-    const combat = new TwinCombat(o.enemies, [{ name: NAMES[0], sword: 'solara', player: g.heroes[0] }, { name: NAMES[1], sword: 'umbra', player: g.heroes[1] }], o.rule, random, o.ally ?? undefined, () => wire.room.difficulty);
+    const combat = new TwinCombat(o.enemies, [{ name: NAMES[0], sword: 'solara', player: g.heroes[0] }, { name: NAMES[1], sword: 'umbra', player: g.heroes[1] }], o.enemies[0] === 'first_king' && o.rule ? withANameSaid(o.rule) : o.rule, random, o.ally ?? undefined, () => wire.room.difficulty);
     for (const w of [0, 1] as Who[]) if (g.heroes[w].stats.health <= 0) g.heroes[w].stats.heal(1); // Nobody begins on the ground.
     this.current = combat; this.wards = { sun: true, moon: true }; g.state.mode = 'combat'; g.walkers.forEach((p) => p.stop()); g.hud.setPrompt(null); g.audio.play('encounter');
     g.wear(0); await this.takePositions(o.actors, o); ui.begin(combat); if (o.enemies.includes('guardian')) ui.setWards(this.wards);
@@ -99,4 +100,15 @@ export class TwinStage extends CombatStage {
   }
   /** The fight belongs to a game that has been left. */
   drop(): void { this.fight++; this.current = null; this.wantTwin = null; }
+}
+
+/** Two are strong enough to beat the First King without ever saying a name. That would leave the point of the fight out, so he stands until they have said one. */
+function withANameSaid(rule: EncounterRule): EncounterRule {
+  let said = false; const { perform, modifyDamage, endOfRound } = rule;
+  return {
+    ...rule,
+    perform: (c, action) => { const done = perform?.(c, action) ?? false; if (action === 'name' && done) said = true; return done; },
+    modifyDamage: (c, target, damage, kind) => { const n = modifyDamage?.(c, target, damage, kind) ?? damage; return said ? n : Math.min(n, Math.max(0, c.enemies[0].health - 1)); },
+    endOfRound: (c) => { endOfRound?.(c); if (!said && c.enemies[0].health <= 1) c.say('He ought to have fallen. Behind him somebody is holding him up. Say a name.'); },
+  };
 }

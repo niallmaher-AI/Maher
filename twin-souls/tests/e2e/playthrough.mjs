@@ -29,15 +29,19 @@ import { preview } from 'vite';
 const { chromium } = await import('playwright').catch(() => createRequire(join(process.execPath, '../../lib/node_modules/x.js'))('playwright'));
 const root = fileURLToPath(new URL('../..', import.meta.url)), shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const server = process.env.URL ? null : await preview({ root, preview: { port: 4179 }, logLevel: 'error' });
+/** TWINS=1 plays the same runs with two browsers and the real server between them (see two.mjs). The checks about menus are then not meant. */
+const twins = process.env.TWINS ? await import('./two.mjs') : null;
+const server = process.env.URL || twins ? null : await preview({ root, preview: { port: 4179 }, logLevel: 'error' });
 // Ask the server for its address: when several runs start together, each gets its own port.
-const url = process.env.URL ?? server.resolvedUrls.local[0];
+const url = process.env.URL ?? server?.resolvedUrls.local[0];
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 const results = [], errors = [];
 const check = (run, id, name, ok, detail = '') => { results.push({ run, id, name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  [${run}] ${id}. ${name}${detail ? `  (${detail})` : ''}`); };
 
+let begun = false;
 async function open(run, profile) {
+  if (twins) { if (!begun) await twins.begin(1); begun = true; await twins.ev(() => { D.prepare(); game.toMenu(); }); return { context: { close: async () => {} }, page: twins.a, ev: twins.ev, shot: async (name) => { await twins.shot(twins.a, `${run}-${name}-kael`); await twins.shot(twins.b, `${run}-${name}-umbra`); } }; }
   const context = await chromium.launchPersistentContext(profile, { args, viewport: { width: 1280, height: 720 } }), page = context.pages()[0] ?? await context.newPage();
   page.on('pageerror', (e) => errors.push(`[${run}] ${e.stack?.slice(0, 500)}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${run}] ${m.text().slice(0, 300)} ${m.location().url}`); });
@@ -1662,6 +1666,7 @@ function filmWatch() {
 const only = process.argv[2], runs = { saved, defeated, side, features, pad, quiet, building, crossing, mountain, fortress, finale, city, under, beneath, camp, dawn, ashes, island, archive, ink, wax, dark, bright, sunny, moth, lamp, lace, served, duel, stood, guest, relief, home, stranger, judged, spared, daughter, late, early, freed, held, crowned, weather };
 const done = await Promise.allSettled(Object.entries(runs).filter(([k]) => !only || k === only).map(([, f]) => f()));
 done.forEach((d) => { if (d.status === 'rejected') errors.push(String(d.reason?.stack ?? d.reason).slice(0, 900)); });
+if (twins) { console.log(`Put right: ${await twins.ev(() => JSON.stringify(game.mended))}`); errors.push(...twins.errors.filter((e) => !/Put right/.test(e))); await twins.finish(); }
 await server?.close?.(); server?.httpServer?.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed} of ${results.length} checks passed. ${errors.length} errors.`); errors.forEach((e) => console.log(e));
