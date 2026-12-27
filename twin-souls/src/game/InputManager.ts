@@ -14,6 +14,7 @@ export class InputManager {
   private lookY = 0;
   private dragging = false;
   private releasing = false;
+  private captured = false;
   private clicked = false;
   private pressedAt: { x: number; y: number } | null = null;
   private wheel = 0;
@@ -54,8 +55,10 @@ export class InputManager {
       if (this.locked || this.dragging) { this.lookX += e.movementX; this.lookY += e.movementY; }
     });
     document.addEventListener('pointerlockchange', () => {
-      if (!this.locked && !this.releasing) this.onLockLost();
-      this.releasing = false;
+      if (this.locked) { this.captured = true; return; }
+      // Two reports can arrive together when the mouse is taken and let go again quickly. Only a mouse that we had can be lost.
+      const lost = this.captured && !this.releasing; this.captured = this.releasing = false;
+      if (lost) this.onLockLost();
     });
   }
 
