@@ -7,6 +7,7 @@ import { LIFE_CLEAR } from '../data/life';
 import { CORIN_ROUTE, HOUSES, KEEP_CLEAR } from '../data/village';
 import type { Game } from '../game/Game';
 import { MeshBatch } from '../world/MeshBatch';
+import { MOUNTAIN_EDGE } from '../world/MountainShape';
 import { randomFrom } from '../world/Noise';
 import type { Tree } from '../world/Terrain';
 import type { Area } from './BuildPlan';
@@ -27,7 +28,7 @@ export class Gathering {
     const stone = shape('stone-pile', (b) => { for (const [x, y, z, r] of [[-0.3, 0, 0, 0.2], [0.18, 0, 0.16, -0.3], [0.1, 0, -0.3, 0.9], [-0.2, 0, 0.42, 1.2], [-0.08, 0.24, 0, 0.5], [0.42, 0, -0.1, 0.1]]) b.box('masonry', x, y, z, 0.42, 0.24, 0.3, { ry: r, tint: 1.15, rough: 0.02, tile: 1.1 }); });
     const put = (id: string, x: number, z: number, material: MaterialId) => {
       const y = world.collision.groundAt(x, z, world.collision.terrain(x, z), 1), mesh = (material === 'timber' ? timber : stone).createInstance(`pile:${id}`); mesh.position.set(x, y, z); mesh.rotation.y = random() * 6; mesh.isPickable = false;
-      if (y < 1) mesh.parent = world.surface; this.piles.push({ id, x, y, z, material, mesh });
+      if (x < MOUNTAIN_EDGE && y < 1) mesh.parent = world.surface; this.piles.push({ id, x, y, z, material, mesh });
     };
     const spoken = [...INTERACTIONS.filter((i) => i.at[1] > -1).map((i) => [i.at[0], i.at[2]]), ...KEEP_CLEAR, ...LIFE_CLEAR, ...CORIN_ROUTE];
     for (const h of HOUSES) for (const material of ['timber', 'stone'] as const) for (let tries = 0; tries < 30; tries++) {

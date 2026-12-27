@@ -1,5 +1,5 @@
 /**
- * The special rules of Chapter Two's great fights. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two and Three. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -12,6 +12,12 @@ export const BOSS = {
   recallAt: 0.5, recallWith: 0.25,
   /** What is left of an attack that General Thrale has just seen, and the share of health at which he stops being polite. */
   seenBefore: 0.35, inEarnest: 0.5, earnestPower: 1.3,
+  /** A fallen warden is rung up again after this many rounds, with this share of its health, and no more than this many times in all. */
+  tollAfter: 2, tollWith: 0.4, tolls: 3,
+  /** What is left of the power of a sword that the Herald has just called by name, and how much the other one gains. */
+  called: 0.2, uncalled: 1.35,
+  /** Below this share of his health the Herald uses every voice at once. */
+  chorusAt: 0.45, chorusPower: 1.2,
 };
 
 /**
@@ -54,5 +60,40 @@ export function captainRule(captain = 1): EncounterRule {
   return {
     status: (c) => c.enemies.some((e, i) => i !== captain && e.health > 0) ? 'His men fight because he is watching. If the captain falls, they will stop.' : 'He is alone now, and he will not run.',
     outcome: (c) => (c.enemies[captain].health <= 0 ? 'victory' : null),
+  };
+}
+
+/** THE WARDENS OF THE ROPES. One thing in two halves: if one stands two rounds longer than the other, it rings its partner up again. */
+export function wardensRule(): EncounterRule {
+  const down = [0, 0]; let tolls = 0;
+  return {
+    status: (c) => {
+      const i = c.enemies.findIndex((e) => e.health <= 0); if (i < 0) return 'They are one thing in two halves. Wear them down together, so that they fall close to one another.';
+      return tolls >= BOSS.tolls ? 'The rope has frayed through. It cannot be rung up again.' : down[i] + 1 >= BOSS.tollAfter ? 'It is reaching for the rope. Finish it now, or the other will rise.' : 'One is down. The other will ring it up again if you give it time.';
+    },
+    endOfRound: (c) => {
+      c.enemies.forEach((e, i) => {
+        if (e.health > 0) { down[i] = 0; return; }
+        if (!c.alive(1 - i) || tolls >= BOSS.tolls || ++down[i] < BOSS.tollAfter) return;
+        down[i] = 0; tolls++; e.health = Math.round(e.maxHealth * BOSS.tollWith); e.interrupted = undefined;
+        c.say('The one still standing hauls on the rope. Far above, something swings, and makes no sound.'); c.push({ t: 'enemyRises', enemy: i, health: e.health });
+      });
+    },
+  };
+}
+
+/** THE KING'S HERALD. Every round he calls one of the swords by name, and she has to listen: only the other one works as she should. */
+export function heraldRule(): EncounterRule {
+  let chorus = false;
+  /** Umbra is called in odd rounds and Solara in even ones. */
+  const umbra = (c: CombatManager) => c.round % 2 === 1;
+  return {
+    status: (c) => (umbra(c) ? 'He has called Umbra by name. Shadow hardly answers you this round. Trust Solara, or plain steel.' : 'He has called Solara by name. Her light hardly burns this round. Trust Umbra, or plain steel.'),
+    modifyDamage: (c, _t, damage, kind) => (kind !== 'light' && kind !== 'shadow' ? damage : damage * ((kind === 'shadow') === umbra(c) ? BOSS.called : BOSS.uncalled)),
+    endOfRound: (c) => {
+      const e = c.enemies[0]; if (e.health <= 0) return;
+      if (!chorus && e.health <= e.maxHealth * BOSS.chorusAt) { chorus = true; c.power[0] = BOSS.chorusPower; c.say('"Stand easy." "Is it time to come in?" "Kael." Every voice he has ever taken comes out of him together.'); }
+      else c.say(umbra(c) ? '"Solara," he says, very gently, in the voice of somebody she once failed to save.' : '"Umbra," he says, in the voice of the man who made her.');
+    },
   };
 }

@@ -75,4 +75,35 @@ const thrale: Film = {
   end: (s) => { s.plantSword([-0.42, 0, 0.75]); s.hide(); },
 };
 
-export const FILMS = { guardian, thrale };
+/** Sir Ambrose Quill, who had only other people's voices left. They leave one at a time, and the last thing in him is his own. */
+const herald: Film = {
+  seconds: 24, kael: 2.4,
+  shots: [
+    { at: 0, eye: [2.5, 1.5, 3.2], toEye: [2.1, 1.45, 2.8], look: [0, 1.3, 0.2] },
+    { at: 3.2, eye: [-1.7, 1.0, 2.2], toEye: [-1.45, 1.0, 1.95], look: [0, 1.1, 0], lens: 0.66 },
+    { at: 7.2, eye: [2.8, 0.5, 3.8], toEye: [3.2, 0.5, 4.2], look: [0, 1.4, 0], toLook: [0, 4.4, 0] },
+    { at: 12.4, eye: [0.7, 1.35, 2.3], toEye: [0.55, 1.25, 1.95], look: [-0.05, 1.0, 0], lens: 0.6 },
+    { at: 17.6, eye: [-2.6, 1.0, 3.6], toEye: [-3.0, 2.2, 5.2], look: [0, 0.8, 0.5] },
+  ],
+  captions: [
+    { at: 3.6, until: 7.0, who: 'The Herald', text: 'Stand easy. Is it time to come in? Kael. Kael. Is it time' },
+    { at: 12.8, until: 15.0, who: 'Ambrose Quill', text: 'Oh.' },
+    { at: 15.2, until: 17.5, who: 'Ambrose Quill', text: 'That one is mine. How thin it is.' },
+  ],
+  cues: [
+    { at: 0, do: (s) => { s.pose('stagger'); s.kael(null, true); s.sound('hit'); s.shake(0.07); s.lamp([1.6, 3, 2.4], new Color3(1, 0.86, 0.68), 7); } },
+    { at: 1.8, do: (s) => { s.pose('kneel', false); s.sound('knock'); } },
+    { at: 3.4, do: (s) => { s.kael(null); s.sound('whisper'); } },
+    { at: 7.2, do: (s) => { s.sound('light'); s.soul(FREED, [[0, 1.3, 0.2], [0.9, 2.2, 0.5], [0.5, 6, -0.5], [0.8, 12, -2]], 5); } },
+    { at: 8.0, do: (s) => { s.sound('whisper'); s.soul(EMBER, [[0, 1.3, 0.2], [-1.0, 2.0, 0.6], [-0.7, 5.5, 0], [-1.2, 12, -1]], 5); } },
+    { at: 8.8, do: (s) => { s.soul(new Color3(0.8, 1, 0.8), [[0, 1.3, 0.2], [0.2, 2.4, 1.0], [1.4, 6, 0.6], [1.6, 12, 0]], 5); } },
+    { at: 9.6, do: (s) => { s.sound('light'); s.soul(new Color3(1, 0.82, 0.86), [[0, 1.3, 0.2], [-0.4, 2.2, -0.6], [-1.6, 6, -1], [-1.5, 12, -2]], 5); } },
+    { at: 12.4, do: (s) => { s.pose('gaze', false); } },
+    { at: 16.6, do: (s) => { s.eyes(0, 1.0); } },
+    { at: 17.6, do: (s) => { s.pose('kneel', false); s.shatter('ash', 380, 0.4); s.sound('whisper'); s.burst([0, 0.6, 0], EMBER, 40, true); } },
+    { at: 18.6, do: (s) => { s.kael('kneel'); s.sound('bell'); } },
+  ],
+  end: (s) => { s.hide(); },
+};
+
+export const FILMS = { guardian, thrale, herald };

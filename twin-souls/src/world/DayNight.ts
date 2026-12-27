@@ -7,7 +7,7 @@
 import { clamp, lerp } from './Noise';
 
 export type Rgb = [number, number, number];
-export type Climate = 'village' | 'mountain';
+export type Climate = 'village' | 'mountain' | 'city';
 
 /** How the light looks at one moment. */
 export interface Look {
@@ -82,4 +82,4 @@ export const darkness = (hour: number): number => clamp((3 - sunAt(hour).height)
 
 /** Real seconds for one hour of the game. Dawn and dusk are the finest light, so they last longer. A whole day is about 25 minutes. */
 export function secondsPerHour(hour: number): number { const h = wrap(hour); return (h > 4.5 && h < 7.5) || (h > 17.5 && h < 21) ? 90 : h > 7.5 && h < 17.5 ? 55 : 48; }
-export const START_HOUR = { village: 17.6, mountain: 15 } as const;
+export const START_HOUR = { village: 17.6, mountain: 15, city: 18 } as const;

@@ -38,7 +38,7 @@ export const MOUNTAIN_QUEST: QuestStep[] = [
   { id: 'm_yard', done: 'm_arrived', objective: 'Go in through the gate', target: [1001, 54, 74], xp: 0 },
   ...CAIRNHOLD_QUEST,
   ...FINALE_QUEST,
-  { id: 'm_free', done: 'never', objective: 'The army has gone down the mountain. The next chapter follows it. Cairnhold and the pass are yours to explore', xp: 0 },
+  { id: 'm_free', done: 'never', objective: 'The army has gone down the mountain. Follow it down the King\'s road when you are ready', target: [roadX(-83), roadHeight(-83), -83], xp: 0 },
 ];
 
 export const MOUNTAIN_STORIES: SideStory[] = [
@@ -63,6 +63,7 @@ export const MOUNTAIN_PILES: { id: string; x: number; z: number; material: Mater
 ];
 
 export const MOUNTAIN_INTERACTIONS: InteractionDef[] = [
+  { id: 'set_out_city', at: [roadX(-83), roadHeight(-83), -83], radius: 2.6, prompt: 'Set out for the King\'s city', repeat: true, if: [{ flag: 'chapter_two_complete' }], do: [{ run: 'set_out' }] },
   { id: 'milestone', at: [roadX(-46) + 3.4, roadHeight(-46), -46], radius: 2.2, prompt: 'Read the milestone', repeat: true,
     read: { title: 'A royal milestone', body: 'CAIRNHOLD, ONE LEAGUE\nHELD FOR THE KING BY THRALE\n\nThe last word has been chiselled away, and then, by a different and much less steady hand, scratched back in.' } },
   { id: 'bridge_end', at: [996.4, 50, 0.4], radius: 2, prompt: 'Look at the fallen bridge', repeat: true,

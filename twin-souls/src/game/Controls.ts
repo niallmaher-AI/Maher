@@ -111,8 +111,10 @@ export class Controls {
   reset(): void { this.setDefaults(); this.store(); }
   private store(): void { try { localStorage.setItem(STORAGE, JSON.stringify(this.bindings)); } catch { /* kept until the page closes */ } this.onChange(); }
 
-  /** Replaces {inventory}, {dash} and so on in a sentence with the player's own key. */
-  fill(text: string): string { return text.replace(/\{(\w+)\}/g, (whole, id) => (id in this.bindings ? this.label(id as Action) : whole)); }
+  /** Other words that can stand in a sentence, such as the name that the player gave the cat. */
+  readonly words: Record<string, string> = { cat: 'the cat' };
+  /** Replaces {inventory}, {dash} and so on in a sentence with the player's own key, and {cat} with the cat's name. */
+  fill(text: string): string { return text.replace(/\{(\w+)\}/g, (whole, id) => (id in this.bindings ? this.label(id as Action) : Object.hasOwn(this.words, id) ? this.words[id] : whole)); }
 }
 /** There is one keyboard, so there is one of these. */
 export const controls = new Controls();

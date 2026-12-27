@@ -16,6 +16,7 @@ import { Actor } from '../world/Actor';
 import { WARD } from '../world/CairnholdShape';
 import { mountainHeight } from '../world/MountainShape';
 import { HALL, HALL_X, VAULT_Y } from '../world/VaultShape';
+import type { Onward } from '../ui/PauseMenu';
 import type { StoryManager } from './StoryManager';
 
 const COLD_LIGHT = new Color3(0.35, 0.6, 1);
@@ -100,14 +101,14 @@ export class Finale {
 
   /** From the choice to the end of the chapter. */
   async run(): Promise<void> {
-    const g = this.game, s = g.state; if (!s.has('m_choice') || s.has('chapter_two_complete')) return;
+    const g = this.game, s = g.state; if (!s.has('m_choice') || s.has('chapter_two_complete')) return; let next: Onward = 'stay';
     await g.playScene(async () => {
       if (!s.has('m_battle_won')) { if (s.data.flags.m_choice === 'refuse') await this.duel(); else await this.vanguard(); s.set('m_battle_won'); }
       if (s.data.flags.m_choice === 'accept' && !s.has('vanguard_fate')) await g.dialogue.run('vanguard_done');
       await this.march();
-      s.set('chapter_two_complete'); g.save(); await g.menu.partEnd();
+      s.set('chapter_two_complete'); g.save(); next = await g.menu.partEnd();
     });
-    g.save();
+    g.save(); this.story.leaveFor(next);
   }
 
   private async duel(): Promise<void> {

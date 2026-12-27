@@ -34,7 +34,10 @@ const EMBER: Rgb = [1, 0.32, 0.06];
 /** The dead who remember who they were have a steadier light in their eyes. */
 const HEARTH: Rgb = [1, 0.45, 0.15];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison', Look> = {
+/** Those who have answered the voice beneath Ostrey have a violet light. */
+const PALE: Rgb = [0.62, 0.42, 1];
+
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -56,6 +59,11 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   ansel: { model: 'ansel', scale: 0.92, eyes: HEARTH },
   lowrie: { model: 'lowrie', scale: 1.03, eyes: HEARTH },
   garrison: { model: 'garrison', eyes: HEARTH, cloak: [0.30, 0.33, 0.38] },
+  risenWatch: { model: 'garrison', scale: 1.05, hunch: 0.16, dead: true, eyes: PALE, weapon: 'sword', cloak: [0.10, 0.14, 0.13] },
+  warden: { model: 'spearman', scale: 1.2, hunch: 0.06, dead: true, eyes: PALE, weapon: 'hammer', cloak: [0.26, 0.19, 0.08] },
+  herald: { model: 'captain', scale: 1.16, dead: true, eyes: PALE, weapon: 'greatsword', cloak: [0.42, 0.30, 0.06] },
+  idony: { model: 'kerrow', scale: 1.0, cloak: [0.16, 0.22, 0.30] },
+  king: { model: 'thrale', scale: 1.4, weapon: 'greatsword', stone: true },
   shadeOfLight: { model: 'maren', scale: 1.35, spirit: 'light' },
   shadeOfWrath: { model: 'kael', scale: 1.12, cloak: [0.06, 0.02, 0.1], weapon: 'twin', spirit: 'shadow' },
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },

@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald';
 
 export interface EnemyDef {
   id: string;
@@ -98,6 +98,47 @@ const list: EnemyDef[] = [
       { name: 'Left and right', power: 28, blows: 2, telegraph: 'crosses his sword from one side to the other. Block twice' },
       { name: 'By order of the King', power: 60, heavy: true, telegraph: 'shouts for his men to stand clear, and swings with everything' },
     ], pattern: [0, 1, 2] },
+
+  // --- Chapter Three ------------------------------------------------------
+  { id: 'looter', name: 'Deserter', appearance: 'kingsman', health: 96, armour: 3, weakness: 'shadow', xp: 46, gold: 14,
+    lore: 'He is wearing three coats, none of them his. He came back for the silver, and now he cannot sleep.',
+    moves: [
+      { name: 'Hurried thrust', power: 31, weight: 3, telegraph: 'looks at your purse, and then at your throat' },
+      { name: 'Everything at once', power: 48, heavy: true, weight: 1, telegraph: 'shuts his eyes and lifts his sword' },
+    ] },
+  { id: 'deserter_sergeant', name: 'Deserter Sergeant', appearance: 'captain', health: 132, armour: 4, weakness: 'shadow', xp: 70, gold: 30,
+    lore: 'He kept the red cloak. It is easier to give orders in, and there is nobody left to ask him whose they are.',
+    moves: [
+      { name: 'Left and right', power: 21, blows: 2, weight: 3, telegraph: 'crosses his sword from one side to the other. Block twice' },
+      { name: 'Parade-ground cut', power: 52, heavy: true, weight: 2, telegraph: 'plants his feet, and roars at a line of men who are not there' },
+    ] },
+  { id: 'risen_townsman', name: 'Risen Citizen', appearance: 'forsakenVillager', health: 92, armour: 0, weakness: 'light', xp: 42, gold: 3,
+    lore: 'Somebody has called this one out of a very quiet churchyard. It is still in its best clothes.',
+    moves: [
+      { name: 'Take your arm', power: 30, weight: 3, telegraph: 'puts out a hand, as if to steady itself on you' },
+      { name: 'Answer the call', power: 49, heavy: true, weight: 2, telegraph: 'tips back its head to listen, and then looks at you' },
+    ] },
+  { id: 'risen_watch', name: 'Risen Watchman', appearance: 'risenWatch', health: 118, armour: 3, weakness: 'light', xp: 56, gold: 8,
+    lore: 'He walked this beat for thirty years. Being dead has made very little difference to it.',
+    moves: [
+      { name: 'Move along', power: 34, uneven: 0.6, weight: 3, telegraph: 'raises his blade, and waits for you to give him a reason. Wait for it' },
+      { name: 'Curfew', power: 54, heavy: true, weight: 2, telegraph: 'lifts his blade in both hands and calls out the hour' },
+    ] },
+  { id: 'bell_warden', name: 'Warden of the Ropes', appearance: 'warden', health: 158, armour: 3, weakness: 'light', xp: 110, gold: 0,
+    lore: 'There are always two of them. One to ring, and one to say when.',
+    moves: [
+      { name: 'Two strokes', power: 23, blows: 2, telegraph: 'swings his hammer out and back, like a bell. Block twice' },
+      { name: 'Hold', power: 38, uneven: 0.6, telegraph: 'lets the hammer hang at the top of its swing. Wait for it' },
+      { name: 'Tenor', power: 60, heavy: true, telegraph: 'takes hold with both hands, and leans his whole weight back' },
+    ], pattern: [0, 1, 2] },
+  { id: 'herald', name: 'Sir Ambrose Quill, the King\'s Herald', appearance: 'herald', health: 430, armour: 4, xp: 320, gold: 0,
+    lore: 'He had the finest voice in the kingdom. When something under the palace began to call, he was the first to answer it, because it had asked so nicely.',
+    moves: [
+      { name: 'By your leave', power: 40, uneven: 0.5, telegraph: 'bows, and does not come up again when he should. Wait for it' },
+      { name: 'Hear ye, hear ye', power: 29, blows: 2, telegraph: 'opens his mouth, and two voices come out of it. Block twice' },
+      { name: 'Roll of the dead', power: 26, blows: 3, telegraph: 'begins to read a list of names. Block three times' },
+      { name: 'In the King\'s own voice', power: 74, heavy: true, telegraph: 'draws himself up, and speaks with a voice that you have knelt to' },
+    ], pattern: [0, 1, 3, 0, 2, 3] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

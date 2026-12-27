@@ -29,4 +29,12 @@ export const RECAP: RecapLine[] = [
   { chapter: 2, flag: 'watch_called', text: 'In the vault he called Dunn and Ferris back by their names.' },
   { chapter: 2, flag: 'm_rank_stilled', text: 'He broke the First Rank, and the nameless dead beneath Cairnhold sat down to rest.' },
   { chapter: 2, flag: 'thrale_met', text: 'General Thrale told him who had sealed the pass, with four hundred and twelve people inside it.' },
+
+  { chapter: 3, flag: 'ch3_canal', text: 'Kael came to Ostrey, the King\'s city, and found it empty. The King had sent everybody away.' },
+  { chapter: 3, flag: 'ch3_crossed', text: 'He read the lock-keeper\'s board, set the water to rights, and crossed the canal on a grain barge.' },
+  { chapter: 3, flag: 'idony_met', text: 'In the almshouse he found Dame Idony Marsh, who once read the charge at his trial, watching over forty people who cannot be woken.' },
+  { chapter: 3, flag: 'ch3_wardens', text: 'He laid the two wardens of the bell tower to rest.' },
+  { chapter: 3, flag: 'ch3_bell', text: 'He stood before the great bell of Ostrey, and made his choice.' },
+  { chapter: 3, flag: 'ch3_kings', text: 'He set four stone kings looking the right way, and the palace opened.' },
+  { chapter: 3, flag: 'ch3_herald', text: 'The King\'s Herald, who had been the first to answer the voice beneath the throne, was given his silence back.' },
 ];

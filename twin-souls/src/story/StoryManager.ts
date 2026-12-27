@@ -2,11 +2,12 @@
  * The director. It owns the people in the world, notices when Kael reaches something important, and runs the scenes that
  * data alone cannot describe: the Lost Villager, Corin's walk to the tunnels, and the three stages of the trial.
  */
+import { CHAPTERS } from '../data/chapters';
 import { ENEMIES, PATROLS, type PatrolDef } from '../data/enemies';
-import { INTERACTIONS, TRIGGERS, type InteractionDef } from '../data/interactions';
+import type { InteractionDef } from '../data/interactions';
 import { ITEMS } from '../data/items';
 import { KERROW_FIRE, RESIDENTS } from '../data/cairnhold';
-import { KERROW, MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_TRIGGERS } from '../data/mountain';
+import { KERROW, MOUNTAIN_PATROLS } from '../data/mountain';
 import { AT_REST, PARLEY } from '../data/parley';
 import { SNEAK } from '../data/balance';
 import { CORIN_ROUTE } from '../data/village';
@@ -17,7 +18,9 @@ import { giveSpear } from '../player/Extras';
 import { createCharacter, type LookId } from '../player/PersonModel';
 import type { Outcome } from '../combat/CombatTurn';
 import { Actor } from '../world/Actor';
+import type { Chapter } from '../game/GameState';
 import type { Onward } from '../ui/PauseMenu';
+import { CityFinale } from './CityFinale';
 import { Finale, MARCHERS } from './Finale';
 import { WARD } from '../world/CairnholdShape';
 import { HALL_Y, TUNNEL_Y } from '../world/Underground';
@@ -38,7 +41,8 @@ export class StoryManager {
   private obeliskTimer = 0;
   private corinTalked = false;
   private readonly finale: Finale;
-  constructor(private readonly game: Game) { this.finale = new Finale(game, this); }
+  private readonly city: CityFinale;
+  constructor(private readonly game: Game) { this.finale = new Finale(game, this); this.city = new CityFinale(game, this); }
 
   // --- Setting the scene from the story flags ------------------------------
 
@@ -54,13 +58,14 @@ export class StoryManager {
   private remove(a: Actor): void { this.game.world.atmosphere.removeCasters(a.model.root.getChildMeshes()); a.model.dispose(); }
 
   /** What can be used and set off in this chapter. */
-  private get interactions() { return this.game.chapter === 2 ? MOUNTAIN_INTERACTIONS : INTERACTIONS; }
-  private get triggers() { return this.game.chapter === 2 ? MOUNTAIN_TRIGGERS : TRIGGERS; }
+  private get interactions() { return CHAPTERS[this.game.chapter].interactions; }
+  private get triggers() { return CHAPTERS[this.game.chapter].triggers; }
 
   /** Called for a new game and after loading. Everyone is placed where the flags say they should be. */
   reset(): void {
     this.people.forEach((p) => this.remove(p.actor)); this.patrols.forEach((p) => p.actors.forEach((a) => this.remove(a))); if (this.corin) this.remove(this.corin);
     this.people.length = 0; this.patrols = []; this.corin = null; this.obeliskTimer = 0; this.corinTalked = false;
+    if (this.game.chapter === 3) { this.city.populate(); this.placePatrols(CHAPTERS[3].patrols); return; }
     if (this.game.chapter === 2) {
       const gone = this.game.state.has('chapter_two_complete') ? MARCHERS : [];
       if (!gone.includes('kerrow')) this.people.push({ id: 'kerrow', name: 'Sergeant Kerrow', talk: 'kerrow', actor: this.person('kerrow', ...KERROW) });
@@ -101,6 +106,7 @@ export class StoryManager {
   refresh(): void {
     const s = this.game.state;
     for (const p of [...this.patrols]) if (p.def.skipIf && s.has(p.def.skipIf)) { if (this.game.chapter === 1) this.earn(p.def, 'You were spared a fight'); /* Brannoc called them off. On the mountain they only move on. */ p.actors.forEach((a) => this.remove(a)); this.patrols.splice(this.patrols.indexOf(p), 1); }
+    if (this.game.chapter === 3) return;
     if (this.game.chapter === 2) { if (this.game.player.z < 100 || Math.abs(this.game.player.y - KERROW_FIRE[1]) > 3) this.settle(); return; } // Not while Kael could see her arrive
     if (s.has('wren_freed') && !this.people.some((p) => p.id === 'wren')) this.addWren(false);
     // Tam slips away while Kael is not looking, and is at the healer's house from then on.
@@ -269,7 +275,7 @@ export class StoryManager {
     for (const q of this.people) if (q.talk) offer(q.actor.x, q.actor.y, q.actor.z, 2.2, `Talk to ${q.name}`, () => { void g.playScene(async () => { g.focusOn(q.actor); await g.dialogue.run(q.talk); if (q.id === 'brannoc' && g.state.has('brannoc_helped')) q.actor.model.clear(); }); });
     for (const q of this.patrols) if (PARLEY[`parley_${q.def.id}`] && !q.alert && q.calm <= 0) offer(q.actors[0].x, q.actors[0].y, q.actors[0].z, 4.5, 'Speak to them', () => { void this.fightPatrol(q); });
     if (this.corin && g.state.has('corin_saved')) offer(this.corin.x, this.corin.y, this.corin.z, 1.5, 'Talk to Corin', () => { void g.playScene(async () => { g.focusOn(this.corin!); await g.dialogue.run('corin_walk'); }); });
-    for (const o of g.life.offers()) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
+    for (const o of [...g.life.offers(), ...g.cityLife.offers()]) if (!o.quiet || !best) offer(o.x, o.y, o.z, o.radius, o.prompt, o.use, o.quiet);
     return best;
   }
   available(i: InteractionDef): boolean { return !(this.game.state.has(`used_${i.id}`) && !i.repeat) && this.game.consequences.allowed(i.if); }
@@ -294,6 +300,9 @@ export class StoryManager {
     if (kind === 'rune') return this.touchRune(id);
     if (kind === 'mirror') { g.audio.play('stone'); if (g.world.turnMirror(Number(id))) void this.lightSolved(); return; }
     if (kind === 'obelisk') return this.breakObelisk(Number(id));
+    if (kind === 'sluice') return g.cityLife.turnWheel(Number(id));
+    if (kind === 'pull') return g.cityLife.pullRope(Number(id));
+    if (kind === 'king') return g.cityLife.turnKing(Number(id));
     const actions: Record<string, () => void> = {
       meet_corin: () => { void this.meetCorin(); },
       corin_vents: () => { void g.playScene(() => g.dialogue.run('corin_vents')); },
@@ -313,6 +322,10 @@ export class StoryManager {
       first_rank: () => { void this.finale.firstRank(); },
       offer: () => { void this.finale.offer(); },
       finale: () => { void this.finale.run(); },
+      cat_choice: () => { void this.city.cat(false); }, cat_last: () => { void this.city.cat(true); }, cat_purr: () => g.cityLife.purr(), cat_rename: () => g.cityLife.renameSoon(), grating: () => g.cityLife.grating(),
+      home_mended: () => { g.audio.play('stone'); g.build.keepDry(); }, home_rest: () => { void this.restAtHome(); },
+      wardens: () => { void this.city.wardens(); }, climb_up: () => this.city.climbUp(), climb_down: () => this.city.climbDown(), bell_choice: () => { void this.city.bellChoice(); }, bell_rings: () => this.city.bellRings(),
+      herald: () => { void this.city.herald(); }, city_end: () => { void this.city.end(); },
       mountain_arrival: () => { void this.mountainArrival(); },
     };
     if (!actions[action]) throw new Error(`Unknown story action "${action}"`);
@@ -456,14 +469,23 @@ export class StoryManager {
     });
     this.leaveFor(next);
   }
-  /** From the north road, for those who stayed in Harrowmere. */
+  /** From the road, for those who stayed to explore. */
   private async onward(ask: () => Promise<Onward>): Promise<void> {
     const g = this.game; let next: Onward = 'stay';
     await g.playScene(async () => { next = await ask(); g.save(); });
     this.leaveFor(next);
   }
-  /** Chapter One runs straight on into Chapter Two, with the Kael who finished it. */
-  private leaveFor(next: Onward): void { if (next === 'begin') this.game.startChapterTwo(true); else if (next === 'return') this.game.continueGame(2); }
+  /** Each chapter runs straight on into the next, with the Kael who finished it. */
+  leaveFor(next: Onward): void { const to = Math.min(3, this.game.chapter + 1) as Chapter; if (next === 'begin') this.game.startChapter(to, true); else if (next === 'return') this.game.continueGame(to); }
+
+  // --- Chapter Three ---------------------------------------------------------
+
+  /** A night in Kael's own bed: everything is restored, and six hours go by outside. */
+  private async restAtHome(): Promise<void> {
+    const g = this.game;
+    await g.playScene(async () => { await g.fade(async () => { g.passHours(6); g.stats.restore(); g.energy.fill(); g.audio.play('heal'); await g.clock.wait(0.6); }); });
+    g.hud.think('I slept, and nothing called me. It might be the walls.'); g.save();
+  }
 
   // --- Chapter Two -----------------------------------------------------------
 

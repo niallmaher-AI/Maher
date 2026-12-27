@@ -9,6 +9,7 @@ export const BOSS_FILMS: Partial<Record<string, { film: Film; mark?: { x: number
   // In the middle of the floor, between the gold light and the violet one.
   guardian: { film: FILMS.guardian, mark: { x: 51, z: 42, yaw: -Math.PI / 2 } },
   thrale: { film: FILMS.thrale },
+  herald: { film: FILMS.herald },
 };
 
 /**

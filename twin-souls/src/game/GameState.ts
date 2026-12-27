@@ -20,7 +20,7 @@ export type FlagValue = boolean | number | string;
 /** A choice the player made, kept in words so that it can be shown back to them. */
 export interface Decision { id: string; text: string }
 
-export type Chapter = 1 | 2;
+export type Chapter = 1 | 2 | 3;
 
 export interface SaveData {
   version: 1;

@@ -11,8 +11,9 @@ import { CombatStage, type FightOptions } from '../combat/CombatStage';
 import type { Outcome } from '../combat/CombatTurn';
 import { DIFFICULTY, TIMING_HELP } from '../data/balance';
 import { ENEMIES } from '../data/enemies';
-import { INTERACTIONS } from '../data/interactions';
-import { MOUNTAIN_INTERACTIONS } from '../data/mountain';
+import { ALL_CHAPTERS, CHAPTERS } from '../data/chapters';
+import { CITY_START } from '../data/city';
+import type { InteractionDef } from '../data/interactions';
 import { MANNERS, type Manner } from '../data/reputation';
 import { Cinema } from '../cinema/Cinema';
 import { Inventory } from '../inventory/Inventory';
@@ -25,6 +26,7 @@ import { PlayerController } from '../player/PlayerController';
 import { PlayerStats } from '../player/PlayerStats';
 import { ConsequenceManager } from '../story/ConsequenceManager';
 import { DialogueManager } from '../story/DialogueManager';
+import { CityLife } from '../story/CityLife';
 import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
 import { knownFor } from '../story/Reputation';
@@ -78,6 +80,7 @@ export class Game {
   readonly story: StoryManager;
   readonly life: VillageLife;
   readonly mountainLife: MountainLife;
+  readonly cityLife: CityLife;
   private readonly wardrobe: Wardrobe;
   private readonly pull = new SwordsPull(this);
   private readonly gamepad = new Gamepad(this);
@@ -97,7 +100,7 @@ export class Game {
   readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
   private readonly curtain = el('div', { class: 'fade' });
-  private readonly glints: { id: string; mesh: InstancedMesh }[] = [];
+  private readonly glints: { def: InteractionDef; chapter: Chapter; mesh: InstancedMesh }[] = [];
   private pausedFrom: 'explore' | 'dialogue' | 'combat' | 'scripted' | 'panel' = 'explore';
   private autosaveIn = 30;
   private burnCooldown = 0;
@@ -118,7 +121,7 @@ export class Game {
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
-    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
+    this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
     this.buildGlints();
     this.connect();
@@ -127,8 +130,8 @@ export class Game {
   }
 
   get chapter(): Chapter { return this.state.data.chapter; }
-  /** Gathering and building belong to Chapter Two. Houses in older Chapter One saves still stand, but nothing can be added or taken down there. */
-  get canBuild(): boolean { return this.chapter === 2 || this.buildAnywhere; }
+  /** Gathering and building begin in Chapter Two. Houses in older Chapter One saves still stand, but nothing can be added or taken down there. */
+  get canBuild(): boolean { return CHAPTERS[this.chapter].building || this.buildAnywhere; }
   private buildAnywhere = false;
   /** Only for the automated tests: they use Harrowmere as a flat building site. Nothing in the game calls this. */
   useAsBuildingSite(): void { this.buildAnywhere = true; this.gathering.restore(); }
@@ -150,7 +153,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(); };
     this.player.onStep = () => this.audio.play('step'); this.player.onJump = () => this.audio.play('jump'); this.player.onLand = () => this.audio.play('step');
     this.player.onDash = () => { this.audio.play('shadow'); this.world.atmosphere.burst(this.player.x, this.player.y + 1, this.player.z, new Color3(0.45, 0.12, 1), 30); };
-    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
+    this.player.onBoundary = () => { if (this.edgeCooldown <= 0) { this.edgeCooldown = 12; this.hud.think(this.chapter === 3 ? 'That is the city wall. What I came for is inside it.' : this.chapter === 2 ? (this.player.z < -88 ? 'Down there is only smoke. The lights went the other way.' : 'Ice on bare rock. Nobody is climbing that.') : 'The woods close up ahead. What I came for is behind me.'); } };
     this.dialogueUI.listening = this.combatUI.listening = () => this.state.mode !== 'paused';
     window.addEventListener('resize', () => this.engine.resize());
     window.addEventListener('keydown', (e) => this.hotkeys(e)); window.addEventListener('pointerdown', () => this.audio.start());
@@ -189,12 +192,14 @@ export class Game {
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
     this.gathering.restore(); this.build.restore();
-    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.refreshPeople = false; this.burnCooldown = 1;
+    this.world.sync(true); this.story.reset(); this.life.reset(); this.mountainLife.reset(); this.cityLife.reset(); this.refreshPeople = false; this.burnCooldown = 1;
     if (this.state.has('trial_light') && !this.state.has('shadow_solved')) this.souls.lend(['umbra_dash']);
   }
+  /** Moves the sun and the moon on, when Kael sleeps. Nothing but the light changes. */
+  passHours(hours: number): void { const { sky } = this.state.data; sky.hour = (sky.hour + hours) % 24; }
   startNew(): void { this.saves.clear(1); this.begin(newGame()); this.state.mode = 'explore'; }
-  /** Chapter Two, with the Kael who finished Chapter One or with a ready-made one. Chapter One's own save stays as it is. */
-  startChapterTwo(own: boolean): void { const old = this.saves.load(1); this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade()); this.save(); this.state.mode = 'explore'; }
+  /** A later chapter, with the Kael who finished the one before or with a ready-made one. The earlier chapter's own save stays as it is. */
+  startChapter(chapter: Chapter, own: boolean): void { const old = chapter > 1 ? this.saves.load((chapter - 1) as Chapter) : null; this.begin(own && canCarryOver(old) ? carryOver(old) : readyMade(chapter)); this.save(); this.state.mode = 'explore'; }
   continueGame(chapter: Chapter = this.chapter): void { const data = this.saves.load(chapter); if (!data) return; this.begin(data); this.state.mode = 'explore'; this.hud.notice('Game loaded');
     if (Date.now() - data.savedAt > RECAP_AFTER) { this.pausedFrom = 'explore'; this.state.mode = 'paused'; this.menu.storySoFar('Carry on', () => this.resume()); }
   }
@@ -233,7 +238,7 @@ export class Game {
     this.input.endFrame(); // The key that closed the conversation must not start another.
   }
   async fight(o: FightOptions): Promise<Outcome> {
-    this.life.clearTheWay();
+    this.life.clearTheWay(); this.cityLife.clearTheWay();
     const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : undefined;
     const outcome = await this.stage.run({ ...o, ally: o.ally ?? companion }); this.state.mode = 'dialogue'; return outcome;
   }
@@ -274,7 +279,7 @@ export class Game {
   private buildGlints(): void {
     const m = this.world.materials.drawn('glint', 64, (c, s) => { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.15, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }, { emissive: new Color3(1, 0.8, 0.5), additive: true });
     const base = CreatePlane('glint', { size: 0.32 }, this.scene); base.material = m; base.isVisible = false;
-    for (const i of [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS]) if (i.glint) { const mesh = base.createInstance(`glint:${i.id}`); mesh.position.set(i.at[0], i.at[1] + 0.95, i.at[2]); mesh.billboardMode = Mesh.BILLBOARDMODE_ALL; mesh.isPickable = false; this.glints.push({ id: i.id, mesh }); }
+    for (const chapter of ALL_CHAPTERS) for (const i of CHAPTERS[chapter].interactions) if (i.glint) { const mesh = base.createInstance(`glint:${i.id}`); mesh.position.set(i.at[0], i.at[1] + 0.95, i.at[2]); mesh.billboardMode = Mesh.BILLBOARDMODE_ALL; mesh.isPickable = false; this.glints.push({ def: i, chapter, mesh }); }
   }
 
   // --- The loop --------------------------------------------------------------
@@ -308,7 +313,7 @@ export class Game {
       p.update(dt, this.camera.yaw, this.souls.canUse('umbra_dash') && !this.mountainLife.dashBlocked);
       this.energy.whileExploring(dt);
       this.mapUI.explore();
-      this.story.update(dt); this.life.update(dt); this.mountainLife.update(dt);
+      this.story.update(dt); this.life.update(dt); this.mountainLife.update(dt); this.cityLife.update(dt);
       if (state.mode === 'explore') {
         this.build.update(); this.pull.update(dt);
         const story = this.story.nearest(), near = this.build.active ? null : story && !story.quiet ? story : this.gathering.nearest() ?? story; // The dog waits her turn
@@ -316,17 +321,17 @@ export class Game {
         if (near && input.wasPressed('interact')) near.use();
       }
       this.edgeCooldown -= dt; this.autosaveIn -= dt; if (this.autosaveIn <= 0 && this.canSave) this.save();
-      if (p.y < -60) p.place(0, 0, -4.5); // Safety net: never fall forever.
+      if (p.y < -60) p.place(this.chapter === 3 ? CITY_START.x : 0, 0, this.chapter === 3 ? CITY_START.z : -4.5); // Safety net: never fall forever.
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
     if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
-    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.wardrobe.show(this.state.data.equipment);
+    this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.wardrobe.show(this.state.data.equipment);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;
     if (burning && state.mode === 'explore' && this.burnCooldown <= 0) { this.burnCooldown = 0.9; this.stats.damage(16); this.hud.hurt(); this.audio.play('hurt'); this.camera.bump(0.12); if (this.stats.health <= 0) this.story.collapse(); }
-    this.glints.forEach((g, i) => { const def = [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS].find((x) => x.id === g.id)!; const on = this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
+    this.glints.forEach((g, i) => { const { def } = g, on = g.chapter === this.chapter && this.story.available(def) && Math.abs(p.y - def.at[1]) < 3; g.mesh.setEnabled(on); if (on) g.mesh.scaling.setAll(0.75 + Math.sin(this.clock.now * 2.4 + i) * 0.35); });
     this.camera.update(dt, p.x, p.y, p.z);
-    this.audio.setPlace(this.chapter, this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
+    this.audio.setPlace(this.chapter, this.chapter === 3 ? (p.z > 67 ? 'palace' : 'city') : this.chapter === 2 && !isBelow(p.y) ? 'mountain' : p.y < -12 ? 'sanctuary' : p.y < -3 ? 'tunnels' : state.has('chapter_complete') ? 'peace' : 'surface', state.mode === 'combat');
     this.audio.setWeather(state.mode === 'menu' ? null : this.world.atmosphere.weather);
     this.hud.update(); this.buildUI.update(); input.endFrame();
   }

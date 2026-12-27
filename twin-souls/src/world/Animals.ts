@@ -7,12 +7,12 @@ import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { MeshBatch } from './MeshBatch';
 
-export type AnimalKind = 'dog' | 'ewe' | 'deer' | 'hen' | 'crow';
+export type AnimalKind = 'dog' | 'ewe' | 'deer' | 'hen' | 'crow' | 'cat';
 type Rgb = [number, number, number];
 
-interface Shape { /** Shoulder height, which is where the legs hang from. */ hip: number; legs?: { x: number; front: number; back: number; thick: number; tint: Rgb }; stride: number; body: (b: MeshBatch) => void }
+interface Shape { /** Shoulder height, which is where the legs hang from. */ hip: number; legs?: { x: number; front: number; back: number; thick: number; tint: Rgb; /** Colour of the feet, if they differ. */ feet?: Rgb }; stride: number; body: (b: MeshBatch) => void }
 
-const DOG: Rgb = [0.2, 0.13, 0.075], DOG_DARK: Rgb = [0.075, 0.055, 0.045], WOOL: Rgb = [0.5, 0.46, 0.39], FACE: Rgb = [0.09, 0.075, 0.065], DEER: Rgb = [0.27, 0.165, 0.09], HEN: Rgb = [0.33, 0.17, 0.08], CROW: Rgb = [0.022, 0.022, 0.03];
+const DOG: Rgb = [0.2, 0.13, 0.075], DOG_DARK: Rgb = [0.075, 0.055, 0.045], WOOL: Rgb = [0.5, 0.46, 0.39], FACE: Rgb = [0.09, 0.075, 0.065], DEER: Rgb = [0.27, 0.165, 0.09], HEN: Rgb = [0.33, 0.17, 0.08], CROW: Rgb = [0.022, 0.022, 0.03], CAT: Rgb = [0.028, 0.027, 0.03], CAT_WHITE: Rgb = [0.82, 0.79, 0.74];
 const SHAPES: Record<AnimalKind, Shape> = {
   dog: { hip: 0.4, stride: 9, legs: { x: 0.09, front: 0.2, back: -0.2, thick: 0.07, tint: DOG_DARK }, body: (b) => {
     b.ball('cloth', 0, 0.47, 0.12, 0.27, 0.31, 0.44, { tint: DOG }); b.ball('cloth', 0, 0.47, -0.16, 0.23, 0.26, 0.42, { tint: DOG }); b.ball('cloth', 0, 0.43, 0.2, 0.2, 0.26, 0.24, { tint: [0.34, 0.28, 0.2] });
@@ -33,6 +33,16 @@ const SHAPES: Record<AnimalKind, Shape> = {
   hen: { hip: 0.12, stride: 14, body: (b) => {
     b.ball('cloth', 0, 0.2, 0, 0.17, 0.18, 0.27, { tint: HEN }); b.box('cloth', 0, 0.22, -0.14, 0.05, 0.13, 0.09, { rx: -0.5, tint: [0.14, 0.08, 0.05] }); b.ball('cloth', 0, 0.33, 0.12, 0.085, 0.13, 0.085, { tint: HEN });
     b.box('cloth', 0, 0.38, 0.12, 0.014, 0.045, 0.07, { tint: [0.5, 0.03, 0.02] }); b.box('gold', 0, 0.325, 0.18, 0.02, 0.02, 0.045, { tint: 0.8 }); for (const s of [-1, 1]) b.box('gold', s * 0.04, 0, 0, 0.014, 0.13, 0.014, { tint: 0.7 });
+  } },
+  // Black, with a white face, chest and feet.
+  cat: { hip: 0.17, stride: 13, legs: { x: 0.042, front: 0.105, back: -0.115, thick: 0.034, tint: CAT, feet: CAT_WHITE }, body: (b) => {
+    b.ball('cloth', 0, 0.205, 0.06, 0.125, 0.145, 0.21, { tint: CAT }); b.ball('cloth', 0, 0.205, -0.09, 0.13, 0.145, 0.22, { tint: CAT }); b.ball('cloth', 0, 0.19, 0.135, 0.085, 0.125, 0.09, { tint: CAT_WHITE }); b.ball('cloth', 0, 0.15, 0.02, 0.085, 0.06, 0.2, { tint: CAT_WHITE });
+    b.beam('cloth', [0, 0.23, 0.12], [0, 0.31, 0.175], 0.075, { tint: CAT }); b.ball('cloth', 0, 0.335, 0.195, 0.118, 0.105, 0.11, { tint: CAT }); b.ball('cloth', 0, 0.312, 0.238, 0.062, 0.05, 0.05, { tint: CAT_WHITE }); b.ball('cloth', 0, 0.35, 0.236, 0.022, 0.07, 0.03, { tint: CAT_WHITE }); b.ball('black', 0, 0.322, 0.263, 0.014, 0.01, 0.01);
+    for (const s of [-1, 1]) {
+      b.cylinder('cloth', s * 0.036, 0.37, 0.185, 0.026, 0.055, { sides: 4, top: 0.05, rz: s * -0.18, tint: CAT }); b.ball('gold', s * 0.03, 0.346, 0.242, 0.02, 0.018, 0.012, { tint: [0.75, 1, 0.3] }); b.ball('black', s * 0.03, 0.346, 0.2475, 0.007, 0.016, 0.006);
+      for (let i = -1; i <= 1; i++) b.beam('paper', [s * 0.028, 0.31 + i * 0.005, 0.25], [s * 0.095, 0.314 + i * 0.014, 0.24], 0.0025, { tint: 1.2 });
+    }
+    b.beam('cloth', [0, 0.24, -0.18], [0, 0.31, -0.27], 0.032, { tint: CAT }); b.beam('cloth', [0, 0.305, -0.265], [0.015, 0.42, -0.29], 0.028, { tint: CAT }); b.beam('cloth', [0.015, 0.415, -0.29], [0.03, 0.47, -0.25], 0.026, { tint: CAT_WHITE });
   } },
   crow: { hip: 0.1, stride: 14, body: (b) => {
     b.ball('cloth', 0, 0.14, 0, 0.11, 0.12, 0.25, { tint: CROW }); b.ball('cloth', 0, 0.22, 0.11, 0.08, 0.08, 0.09, { tint: CROW }); b.box('black', 0, 0.205, 0.18, 0.02, 0.024, 0.07); b.box('cloth', 0, 0.12, -0.17, 0.07, 0.02, 0.14, { rx: -0.15, tint: CROW });
@@ -62,7 +72,7 @@ export class Animal {
     const { legs, hip } = this.shape;
     if (legs) for (const [s, z, phase] of [[-1, legs.front, 0], [1, legs.front, Math.PI], [-1, legs.back, Math.PI], [1, legs.back, 0]] as const) {
       const node = new TransformNode(`${kind}:leg`, scene); node.parent = this.body; node.position.set(s * legs.x, hip, z);
-      part(node, (b) => b.cylinder('cloth', 0, -hip, 0, legs.thick * 0.75, hip + 0.08, { sides: 7, top: 1.6, tint: legs.tint })); this.limbs.push({ node, phase });
+      part(node, (b) => { b.cylinder('cloth', 0, -hip, 0, legs.thick * 0.75, hip + Math.min(0.08, hip * 0.25), { sides: 7, top: 1.6, tint: legs.tint }); if (legs.feet) b.ball('cloth', 0, -hip + 0.018, 0.012, legs.thick * 1.25, 0.05, legs.thick * 1.7, { tint: legs.feet }); }); this.limbs.push({ node, phase });
     }
     if (kind === 'crow') for (const side of [-1, 1]) {
       const node = new TransformNode('crow:wing', scene); node.parent = this.body; node.position.set(side * 0.04, 0.17, 0.01);

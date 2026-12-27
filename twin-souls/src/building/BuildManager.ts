@@ -207,7 +207,7 @@ export class BuildManager {
     const f = this.fires.get(p); if (f) { this.game.world.atmosphere.removeFlame(f); this.fires.delete(p); }
   }
   /** Rain and snow stop at the roofs. */
-  private keepDry(): void { this.game.world.shelter(this.plan.pieces.filter((p) => p.kind === 'roof' || (p.kind === 'floor' && p.level > 0)).map((p) => ({ x: p.x, z: p.z, w: 1.1, d: 1.1, turn: 0, top: heightOf(p) + (p.kind === 'roof' ? 0.8 : 0.1) }))); }
+  keepDry(): void { this.game.world.shelter(this.plan.pieces.filter((p) => p.kind === 'roof' || (p.kind === 'floor' && p.level > 0)).map((p) => ({ x: p.x, z: p.z, w: 1.1, d: 1.1, turn: 0, top: heightOf(p) + (p.kind === 'roof' ? 0.8 : 0.1) }))); }
   private clearGrass(): void { this.game.world.vegetation.clearGrass(this.plan.pieces.filter((p) => p.level === 0 && (p.kind === 'floor' || p.kind === 'campfire')).map((p) => ({ minX: p.x - 1, maxX: p.x + 1, minZ: p.z - 1, maxZ: p.z + 1 }))); }
 
   /** Neighbours share corner posts and roof ends, so everything within a cell of a change is redrawn too. */

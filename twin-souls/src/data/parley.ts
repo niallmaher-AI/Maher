@@ -6,10 +6,12 @@
  * Each patrol can be moved by mercy, by fear or by a lie, and people hear about it (see data/reputation.ts).
  */
 import type { Conversation } from './dialogue';
+import { CITY_PARLEY } from './cityTalk';
 
 export const FIGHT = 'Draw both swords.';
 
 export const PARLEY: Record<string, Conversation> = {
+  ...CITY_PARLEY,
   parley_kings_patrol: {
     start: [{ node: 'a' }],
     nodes: {
@@ -101,4 +103,4 @@ export const PARLEY: Record<string, Conversation> = {
   },
 };
 /** With this flag set, the dead of that patrol lie down where they are. Otherwise a patrol that has been talked round walks away. */
-export const AT_REST: Record<string, string> = { field_forsaken: 'field_mercy', lone_soldier: 'soldier_mercy', road_soldiers: 'road_mercy' };
+export const AT_REST: Record<string, string> = { field_forsaken: 'field_mercy', lone_soldier: 'soldier_mercy', road_soldiers: 'road_mercy', c_lantern: 'lantern_mercy', c_square: 'square_mercy' };

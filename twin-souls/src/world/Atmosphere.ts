@@ -89,7 +89,7 @@ export class Atmosphere {
   /** Says where we are. Ash and sparks belong to the burned village. */
   setClimate(climate: Climate): void {
     this.skyLook.setFloat('cold', climate === 'mountain' ? 1 : 0);
-    if (climate === 'mountain') { this.ash.stop(); this.embers.stop(); } else { this.ash.start(); this.embers.start(); }
+    if (climate !== 'village') { this.ash.stop(); this.embers.stop(); } else { this.ash.start(); this.embers.start(); }
     this.shine();
   }
 

@@ -30,6 +30,8 @@ export interface CityParts {
   pounds: Mesh[];
   barge: { node: TransformNode; deck: Floor };
   cistern: { water: Mesh; box: TransformNode };
+  /** The people asleep in the almshouse, who may get up. */
+  sleepers: TransformNode;
   /** The four ropes in the ringing hall, and the great bell above. */
   ropes: TransformNode[];
   greatBell: TransformNode;
@@ -43,7 +45,7 @@ export function buildCity(scene: Scene, materials: Materials, collision: Collisi
   const home = lodging(b, scene, materials, root), house = almshouse(b, scene, materials, root);
   const tower = bellTower(b, scene, materials, root); square(b);
   const court = kingsCourt(b, scene, materials, root); throneHall(b, scene, materials, root); skyline(b);
-  return { root, movables: [...house, ...tower.movables, ...court], shown: home, pounds: canal.pounds, barge: canal.barge, cistern, ropes: tower.ropes, greatBell: tower.greatBell };
+  return { root, movables: [...house.movables, ...tower.movables, ...court], shown: home, pounds: canal.pounds, barge: canal.barge, cistern, sleepers: house.sleepers, ropes: tower.ropes, greatBell: tower.greatBell };
 }
 
 /** Still, dark water. The sky does most of the work. */
@@ -278,7 +280,7 @@ function shell(b: Builder, r: Rect, thick: number, high: number, doors: { west?:
 }
 
 /** Forty people asleep, and one awake. */
-function almshouse(b: Builder, scene: Scene, materials: Materials, root: TransformNode): Movable[] {
+function almshouse(b: Builder, scene: Scene, materials: Materials, root: TransformNode): { movables: Movable[]; sleepers: TransformNode } {
   const { minX, maxX, minZ, maxZ, high, door } = ALMSHOUSE, x = (minX + maxX) / 2, z = (minZ + maxZ) / 2, w = maxX - minX, d = maxZ - minZ;
   shell(b, ALMSHOUSE, ALMSHOUSE.wall, high, { west: door, east: door }, 1.1, stone(0.95));
   b.box('planks', x, -0.45, z, w, 0.46, d, { tint: 0.5, tile: 2.6 });
@@ -290,11 +292,13 @@ function almshouse(b: Builder, scene: Scene, materials: Materials, root: Transfo
   b.collision.addBox(x, z, w, d, 0, high + 1, high + 1.2, true);
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const wx = minX + 3 + i * 4.6, wz = z + s * (d / 2 - 0.02); b.box('black', wx, 1.9, wz, 0.7, 2.2, 0.08); b.box('masonry', wx, 1.72, wz, 1, 0.16, 0.3, { tint: stone(1.1) }); b.box('metal', wx, 1.9, wz + s * 0.03, 0.05, 2.2, 0.06, { tint: 0.2 }); }
   // Pallets in rows, with the way between the two doors left clear.
+  const sleepers = new TransformNode('sleepers', scene), who = new Builder(scene, materials, b.collision, b.atmosphere, sleepers); sleepers.parent = root; who.random = randomFrom(40);
   SLEEPERS.forEach(([sx, sz], i) => {
     const small = i % 5 === 3; b.box('thatch', sx, 0, sz, 0.95, 0.2, 2, { tint: 0.8, rough: 0.04 }); b.box('cloth', sx, 0.19, sz, 0.98, 0.05, 1.9, { tint: [0.34, 0.31, 0.27], rough: 0.02 });
-    const long = small ? 1 : 1.35; b.ball('cloth', sx, 0.34, sz - 0.12, 0.62, 0.38, long, { tint: SHUTTERS[i % 4].map((c) => c * 1.3 + 0.06) as Rgb, rough: 0.02 }); b.ball('skin', sx, 0.38, sz + 0.72, 0.2, 0.22, 0.24, { tint: [0.8, 0.62, 0.52] }); b.ball('hair', sx, 0.4, sz + 0.79, 0.23, 0.22, 0.22, { tint: i % 3 ? [0.1, 0.07, 0.05] : [0.4, 0.38, 0.35] });
+    const long = small ? 1 : 1.35; who.ball('cloth', sx, 0.34, sz - 0.12, 0.62, 0.38, long, { tint: SHUTTERS[i % 4].map((c) => c * 1.3 + 0.06) as Rgb, rough: 0.02 }); who.ball('skin', sx, 0.38, sz + 0.72, 0.2, 0.22, 0.24, { tint: [0.8, 0.62, 0.52] }); who.ball('hair', sx, 0.4, sz + 0.79, 0.23, 0.22, 0.22, { tint: i % 3 ? [0.1, 0.07, 0.05] : [0.4, 0.38, 0.35] });
     b.blocker(sx, 0, sz, 0.95, 0.75, 2);
   });
+  b.atmosphere.castShadow(who.build('sleepers', scene, materials, sleepers));
   table(b, minX + 2.2, maxZ - 1.6, 1.6, 0.7); b.box('paper', minX + 2.1, 0.8, maxZ - 1.6, 0.5, 0.04, 0.34, { ry: 0.2 }); bench(b, minX + 4.6, maxZ - 1.2, 1.6);
   brazier(b, minX + 6.2, door + 1.7, 0, 0.8); brazier(b, minX + 13.8, door - 1.7, 0, 0.8); torch(b, minX + 0.75, 2.4, door + 2.3); torch(b, maxX - 0.75, 2.4, door - 2.3);
   b.finish('almshouse', true);
@@ -303,7 +307,7 @@ function almshouse(b: Builder, scene: Scene, materials: Materials, root: Transfo
   crate(b, LANE.maxX - 0.8, 25.4, 0.8); barrel(b, LANE.maxX - 0.7, 26.6); chest(b, LANE.minX + 1.4, 0, 28.9, Math.PI); b.solid('masonry', LANE.maxX - 0.2, -0.4, LANE.minZ + 0.3, 1.6, 4, 0.7, { tint: stone(0.8) }); b.box('masonry', (LANE.minX + LANE.maxX) / 2, 2.6, LANE.minZ + 0.3, LANE.maxX - LANE.minX, 1, 0.7, { tint: stone(0.8) }); b.blocker((LANE.minX + LANE.maxX) / 2, 2.6, LANE.minZ + 0.3, 5, 1, 0.7);
   b.finish('lane', true);
   const grating = new Movable(scene, root, 'ch3_grating', new Vector3(0, 2.5, 0), 1.8), g = new Builder(scene, materials, b.collision, b.atmosphere, grating.node), mid = LANE.minX + 2; for (let i = 0; i < 9; i++) g.box('metal', LANE.minX + 0.1 + i * 0.48, 0.05, LANE.minZ + 0.3, 0.07, 2.55, 0.07, { tint: 0.3 }); for (const y of [0.45, 1.4, 2.3]) g.box('metal', mid, y, LANE.minZ + 0.3, 4.1, 0.08, 0.05, { tint: 0.3 });
-  g.build('grating', scene, materials, grating.node, false); grating.closed.push(b.collision.addBox(mid + 0.05, LANE.minZ + 0.3, 4.2, 0.3, 0, -0.2, 3)); return [grating];
+  g.build('grating', scene, materials, grating.node, false); grating.closed.push(b.collision.addBox(mid + 0.05, LANE.minZ + 0.3, 4.2, 0.3, 0, -0.2, 3)); return { movables: [grating], sleepers };
 }
 /** The pallets: the middle of each, with the head to the north. */
 export const SLEEPERS: [number, number][] = [14.4, 17.4, 25, 28].flatMap((z) => Array.from({ length: 8 }, (_, i): [number, number] => [ALMSHOUSE.minX + 5.4 + i * 1.75, z]));

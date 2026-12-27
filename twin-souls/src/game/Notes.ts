@@ -2,6 +2,8 @@
  * Notes that a tester writes while playing. Each one remembers where Kael was and what was going on, so that whoever reads
  * it can go to the same spot. They are kept in the browser, apart from the saved game, until they are saved to one file.
  */
+import { CHAPTERS } from '../data/chapters';
+import type { Chapter } from './GameState';
 import type { Game } from './Game';
 
 export type NoteKind = 'bug' | 'idea' | 'confusing';
@@ -40,7 +42,7 @@ export function notesFile(notes: readonly Note[], browser: string): string {
   for (const kind of NOTE_KINDS) {
     const some = notes.filter((n) => n.kind === kind.id); if (!some.length) continue;
     lines.push('', `## ${kind.name} (${some.length})`);
-    some.forEach((n, i) => lines.push('', `${i + 1}. ${n.text.replace(/\s*\n\s*/g, '\n   ')}`, `   - Where: Chapter ${n.chapter === 1 ? 'One' : 'Two'}, ${n.place} (${n.spot.join(', ')}), ${n.doing}`, `   - Objective: ${n.objective}`, `   - Level ${n.level}, ${n.minutes} minutes played, ${n.difficulty} difficulty, ${n.graphics} graphics, written ${n.at.slice(0, 16).replace('T', ' ')} UTC`));
+    some.forEach((n, i) => lines.push('', `${i + 1}. ${n.text.replace(/\s*\n\s*/g, '\n   ')}`, `   - Where: Chapter ${CHAPTERS[n.chapter as Chapter]?.word ?? n.chapter}, ${n.place} (${n.spot.join(', ')}), ${n.doing}`, `   - Objective: ${n.objective}`, `   - Level ${n.level}, ${n.minutes} minutes played, ${n.difficulty} difficulty, ${n.graphics} graphics, written ${n.at.slice(0, 16).replace('T', ' ')} UTC`));
   }
   return `${lines.join('\n')}\n`;
 }

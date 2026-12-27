@@ -11,10 +11,10 @@ import { FAIR, Soundscape, type Skies } from './Soundscape';
 import { pieceFor, sceneFor } from './scores';
 import type { Place } from './scores/types';
 
-export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings' | 'crumble';
+export type SoundName = 'step' | 'swing' | 'hit' | 'block' | 'hurt' | 'light' | 'shadow' | 'stone' | 'pickup' | 'click' | 'page' | 'level' | 'jump' | 'shatter' | 'encounter' | 'heal' | 'good' | 'perfect' | 'parry' | 'tick' | 'crow' | 'bark' | 'growl' | 'cluck' | 'bleat' | 'bell' | 'horn' | 'knock' | 'bird' | 'whisper' | 'wings' | 'crumble' | 'mew' | 'purr' | 'greatBell' | 'deepDrum';
 
 /** Places where the weather can be heard. */
-const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain']);
+const OPEN_AIR = new Set<Place>(['surface', 'peace', 'mountain', 'city']);
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -108,6 +108,11 @@ export class AudioManager {
       case 'cluck': [0, 0.13, 0.31].forEach((at) => this.tone(720, 0.09, 0.26, 'triangle', 0.65, at)); break;
       case 'bleat': [0, 0.09, 0.18, 0.27, 0.36, 0.45].forEach((at) => this.tone(470, 0.1, 0.24, 'sawtooth', 0.9, at)); break;
       case 'bell': for (const [h, v] of [[196, 0.2], [392, 0.17], [466, 0.13], [588, 0.12], [784, 0.07]]) this.tone(h, 4, v); break;
+      // Very low and long, with a slow beat between two of its notes, as a great bell has. The higher notes carry it on small speakers.
+      case 'greatBell': for (const [h, v, long] of [[98, 0.3, 7], [196, 0.2, 6.5], [197.4, 0.16, 6.5], [235, 0.15, 5], [294, 0.13, 4.5], [392, 0.12, 4], [588, 0.05, 2.5]]) this.tone(h, long, v, 'sine', 1); this.burst(0.12, 700, 0.8, 0.7, 'bandpass', 0.6); break;
+      case 'deepDrum': this.tone(62, 0.7, 0.5, 'sine', 0.7); this.tone(124, 0.4, 0.22, 'triangle', 0.7); this.burst(0.14, 330, 1, 0.6, 'bandpass', 0.6); break;
+      case 'mew': this.tone(610, 0.16, 0.12, 'triangle', 1.32); this.tone(800, 0.34, 0.14, 'triangle', 0.72, 0.13); this.burst(0.3, 1700, 3, 0.12, 'bandpass', 0.8, 0.1); break;
+      case 'purr': for (let i = 0; i < 26; i++) this.burst(0.034, 300 + (i % 13 < 7 ? 70 : 0), 1.6, i % 13 === 7 ? 0.25 : 0.75, 'bandpass', 0.8, i * 0.046); break;
       case 'horn': this.tone(294, 1.7, 0.13, 'sawtooth', 0.99); this.tone(440, 1.4, 0.1, 'sawtooth', 0.99, 0.5); break;
       case 'knock': [0, 0.26, 0.52].forEach((at) => { this.tone(310, 0.1, 0.4, 'triangle', 0.7, at); this.burst(0.06, 900, 1, 0.6, 'bandpass', 0.6, at); }); break;
       case 'bird': [2300, 2750, 2450, 3100].forEach((h, i) => this.tone(h, 0.14, 0.16, 'sine', 1.12, i * 0.15)); break;

@@ -3,6 +3,8 @@ import { Color3, TransformNode, type Scene } from '@babylonjs/core';
 import type { GameState } from '../game/GameState';
 import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
+import { buildCity, type CityParts } from './City';
+import { CITY_EDGE, CITY_ROOFS, CX, cityHeight, keepInCity, LODGING_ROOF } from './CityShape';
 import { buildFinds } from './Finds';
 import { buildMountain, type MountainParts } from './Mountain';
 import { keepInPass, MOUNTAIN_EDGE, mountainHeight } from './MountainShape';
@@ -16,6 +18,7 @@ import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
 import { isBelow } from './VaultShape';
 import { buildVillage, SHAFT_LIGHT, type VillageParts } from './Village';
 import type { Camera, PBRMaterial } from '@babylonjs/core';
+import { climateOf } from '../data/climates';
 
 /** Mirror angles 0 to 3 are 0, 45, 90 and 135 degrees. These are the ones that carry the light to the seal. */
 export const MIRROR_START = [0, 0, 2];
@@ -39,6 +42,7 @@ export class World {
 
   /** Built the first time it is needed. */
   mountain: MountainParts | null = null;
+  city: CityParts | null = null;
 
   constructor(private readonly scene: Scene, camera: Camera, private readonly state: GameState) {
     this.materials = new Materials(scene);
@@ -46,8 +50,8 @@ export class World {
     this.surface = new TransformNode('surface', scene); this.below = new TransformNode('below', scene);
     this.vegetation = buildTerrain(scene, this.materials, this.collision, this.atmosphere, this.surface);
     const village = this.collision.terrain;
-    this.collision.terrain = (x, z) => (x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
-    this.collision.limit = (x, y, z) => { if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
+    this.collision.terrain = (x, z) => (x > CITY_EDGE ? cityHeight(x, z) : x > MOUNTAIN_EDGE ? mountainHeight(x, z) : village(x, z));
+    this.collision.limit = (x, y, z) => { if (x > CITY_EDGE) return keepInCity(x, z); if (x > MOUNTAIN_EDGE) return isBelow(y) ? null : keepInPass(x, z); const d = Math.hypot(x, z); return y > -3 && d > VILLAGE_RADIUS ? { x: x * VILLAGE_RADIUS / d, z: z * VILLAGE_RADIUS / d } : null; };
     this.village = buildVillage(scene, this.materials, this.collision, this.atmosphere, this.surface);
     this.under = buildUnderground(scene, this.materials, this.collision, this.atmosphere, this.below);
     buildFinds(scene, this.materials, this.collision, this.atmosphere, this.surface, this.below);
@@ -55,21 +59,23 @@ export class World {
   }
 
   /** What a building at this place belongs to, so that it is drawn only while that place is. */
-  landAt(x: number): TransformNode { return x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
-  private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? [])]; }
+  landAt(x: number): TransformNode { return x > CITY_EDGE && this.city ? this.city.root : x > MOUNTAIN_EDGE && this.mountain ? this.mountain.root : this.surface; }
+  private get movables() { return [...this.village.movables, ...this.under.movables, ...(this.mountain?.movables ?? []), ...(this.city?.movables ?? [])]; }
 
   private chapter = 1;
   /** Shows the part of the world a chapter is set in, and hides the other. */
   enter(chapter: number): void {
     this.chapter = chapter;
     if (chapter === 2) this.mountain ??= buildMountain(this.scene, this.materials, this.collision, this.atmosphere);
-    const climate = chapter === 2 ? 'mountain' : 'village';
-    this.mountain?.root.setEnabled(chapter === 2); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
+    if (chapter === 3) this.city ??= buildCity(this.scene, this.materials, this.collision, this.atmosphere);
+    const climate = climateOf(chapter);
+    this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
   }
 
-  /** Tells the rain and snow where the roofs are: those of the village that still have a roof, and those Kael has built. */
+  /** Tells the rain and snow where the roofs are: those that still stand, and those Kael has built. */
   shelter(built: Roof[]): void {
     const mountain = this.chapter === 2, half = GROUND_SIZE / 2;
+    if (this.chapter === 3) { this.atmosphere.falling.setRoofs([...CITY_ROOFS, ...(this.state.has('home_roof') ? [LODGING_ROOF] : []), ...built], { minX: CX - half, minZ: 8 - half, size: GROUND_SIZE }, 0); return; }
     const old = mountain ? CAIRNHOLD_ROOFS : ALL_BUILDINGS.filter((h) => h.damage < 0.6).map((h): Roof => ({ x: h.x, z: h.z, w: h.width / 2 + 0.2, d: h.depth / 2 + 0.2, turn: h.faces * Math.PI / 180, top: (h.wall ?? 2.9) + 1.2 }));
     this.atmosphere.falling.setRoofs([...old, ...built], { minX: (mountain ? 1000 : 0) - half, minZ: (mountain ? 20 : 0) - half, size: GROUND_SIZE }, mountain ? 30 : 0);
   }
@@ -78,6 +84,8 @@ export class World {
   sync(instantly: boolean): void {
     const s = this.state;
     for (const m of this.movables) m.set(s.has(m.flag), instantly);
+    for (const p of this.city?.shown ?? []) p.node.setEnabled(s.has(p.flag));
+    this.city?.sleepers.setEnabled(s.data.flags.ch3_bell !== 'silent' || s.has('ch3_herald'));
     const awake = s.has('swords_stirred'), open = s.has('altar_open'), touched = String(s.data.flags.altar_order ?? '').split(',');
     const light = (glyph: Glyph, colour: Color3, on: number) => { (this.village.glyphs[glyph].material as PBRMaterial).emissiveColor = awake ? colour.scale(open || touched.includes(glyph) ? on : 0.35) : new Color3(0.07, 0.065, 0.06); };
     light('sun', SOLARA_COLOUR, 1.9); light('moon', UMBRA_COLOUR, 3); light('blades', new Color3(0.85, 0.6, 1), 2); light('crown', new Color3(0.75, 0.1, 0.08), 1);

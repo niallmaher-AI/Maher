@@ -3,17 +3,19 @@ import type { Game } from '../game/Game';
 import { PIECES } from '../data/buildables';
 import { ALL_BUILDINGS, PLACES, ROADS, VILLAGE_RADIUS } from '../data/village';
 import { MOUNTAIN_PLACES } from '../data/mountain';
+import { CITY_PLACES } from '../data/city';
+import { ALMSHOUSE, BARGE, CANAL, CISTERN, CITY, COURT, CX, LODGING, rowBase, ROWS, SQUARE, STATUES, THRONE, THRONE_HALL, TOWER, type Rect } from '../world/CityShape';
 import { GATE, halfWidth, LEDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
 import { CAIRNHOLD } from '../world/CairnholdShape';
 import { HALL, HALL_X, regionAt, VAULT } from '../world/VaultShape';
 import { ROOMS } from '../world/Underground';
 import { el, keycap } from './dom';
 
-type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall';
+type Level = 'surface' | 'under' | 'mountain' | 'vault' | 'hall' | 'city';
 /** How each map is drawn: pixels for a metre, the point in the middle, and the name. */
 const SHEETS: Record<Level, { scale: number; x: number; z: number; name: string }> = {
   surface: { scale: 4.55, x: 0, z: -2, name: 'Harrowmere' }, under: { scale: 9.6, x: 10, z: 36, name: 'Beneath Harrowmere' }, mountain: { scale: 3.6, x: 1001, z: 24, name: 'Cairn Pass and Cairnhold' },
-  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' },
+  vault: { scale: 8.4, x: 1100, z: 46, name: 'Beneath Cairnhold' }, hall: { scale: 24, x: HALL_X, z: 13, name: 'The Hall of the Banner' }, city: { scale: 4.1, x: CX, z: 8, name: 'Ostrey' },
 };
 const SHEET_OF = { above: 'mountain', vault: 'vault', hall: 'hall' } as const;
 const CELL = 8;
@@ -38,7 +40,7 @@ export class MapUI {
   open(): void { this.level = this.here; this.root.classList.add('on'); this.draw(); }
   close(): void { this.root.classList.remove('on'); }
 
-  private get here(): Level { return this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
+  private get here(): Level { return this.game.chapter === 3 ? 'city' : this.game.chapter === 2 ? SHEET_OF[regionAt(this.game.player.x, this.game.player.y)] : this.game.player.y < -3 ? 'under' : 'surface'; }
 
   /** Remember the squares around Kael, and any named place he is standing in. */
   explore(): void {
@@ -52,10 +54,10 @@ export class MapUI {
     const p = this.game.player, near = this.places(this.here).map((x) => ({ x, d: Math.hypot(x.x - p.x, x.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     return near ? `${near.d < near.x.radius ? '' : 'near '}${near.x.name}` : 'somewhere unnamed';
   }
-  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
+  private places(level: Level): { id: string; name: string; x: number; z: number; radius: number }[] { return level === 'city' ? CITY_PLACES : level === 'mountain' ? MOUNTAIN_PLACES.filter((p) => p.x < 1080) : level === 'vault' ? MOUNTAIN_PLACES.filter((p) => p.x > 1080 && p.x < 1130) : level === 'hall' ? MOUNTAIN_PLACES.filter((p) => p.x > 1130) : PLACES.filter((p) => p.level === level); }
 
   private draw(): void {
-    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', mountain = this.level === 'mountain', deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
+    const c = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height, data = this.game.state.data, p = this.game.player, under = this.level === 'under', city = this.level === 'city', mountain = this.level === 'mountain' || city, deep = this.level === 'vault' ? VAULT : this.level === 'hall' ? [HALL] : null, { scale, x: ox, z: oz, name } = SHEETS[this.level];
     this.title.textContent = name;
     this.swap.textContent = under ? 'Show the village' : 'Show below ground'; this.swap.style.display = !mountain && !deep && data.explored.some((k) => k.startsWith('under')) ? '' : 'none';
     const X = (x: number) => W / 2 + (x - ox) * scale, Y = (z: number) => H / 2 - (z - oz) * scale;
@@ -65,7 +67,7 @@ export class MapUI {
     for (const k of data.explored) { const [l, i, j] = k.split(':'); if (l === this.level) c.rect(X(+i * CELL) - 0.5, Y((+j + 1) * CELL) - 0.5, CELL * scale + 1, CELL * scale + 1); }
     c.clip(); c.fillStyle = '#dccba3'; c.fillRect(0, 0, W, H);
     c.strokeStyle = '#3a2a1c'; c.lineWidth = 2;
-    if (mountain) this.drawPass(c, X, Y, scale);
+    if (city) this.drawCity(c, X, Y, scale); else if (mountain) this.drawPass(c, X, Y, scale);
     else if (deep) for (const r of [...deep].sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)) { c.fillStyle = '#9a8fa8'; c.fillRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); c.strokeRect(X(r.x0), Y(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale); }
     else if (!under) {
       c.lineCap = 'round';
@@ -93,6 +95,16 @@ export class MapUI {
 
   private drawBuilt(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (z: number) => number, scale: number): void {
     c.fillStyle = '#a5622f'; for (const b of this.game.build.plan.pieces) if (PIECES[b.kind].fits === 'cell') c.fillRect(X(b.x - 1), Y(b.z + 1), 2 * scale, 2 * scale); else { const s = b.turn % 2 !== 0; c.fillRect(X(b.x - (s ? 0.2 : 1)), Y(b.z + (s ? 1 : 0.2)), (s ? 0.4 : 2) * scale, (s ? 2 : 0.4) * scale); }
+  }
+  /** The city, from the same numbers that build it. */
+  private drawCity(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (z: number) => number, scale: number): void {
+    const box = (r: Rect, fill: string, line = true) => { c.fillStyle = fill; c.fillRect(X(r.minX), Y(r.maxZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale); if (line) c.strokeRect(X(r.minX), Y(r.maxZ), (r.maxX - r.minX) * scale, (r.maxZ - r.minZ) * scale); };
+    box(CITY, '#cdb98d'); box({ minX: CITY.minX, maxX: CITY.maxX, minZ: CANAL.south, maxZ: CANAL.north }, '#7f95a0'); if (this.game.state.has('ch3_level')) box(BARGE, '#8d6a3c');
+    box(SQUARE, '#dcc99b'); box(COURT, '#dcc99b'); box(CISTERN, '#7f95a0'); for (const r of ROWS) box(rowBase(r), '#8d7650');
+    this.drawBuilt(c, X, Y, scale);
+    box({ minX: LODGING.x - LODGING.width / 2, maxX: LODGING.x + LODGING.width / 2, minZ: LODGING.z - LODGING.depth / 2, maxZ: LODGING.z + LODGING.depth / 2 }, '#a5622f');
+    for (const r of [TOWER, ALMSHOUSE, THRONE_HALL]) box(r, '#7d6a4d');
+    c.fillStyle = '#5b5044'; for (const s of [...STATUES, THRONE]) { c.beginPath(); c.arc(X(s.x), Y(s.z), 5, 0, 7); c.fill(); }
   }
   /** The pass, from the same functions that shape the ground. */
   private drawPass(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (z: number) => number, scale: number): void {

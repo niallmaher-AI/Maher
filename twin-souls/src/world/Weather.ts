@@ -1,6 +1,6 @@
 /**
  * What the weather is doing. It chooses what comes next, and eases from one kind to another over about half a minute.
- * Rain falls in the village and snow on the mountain. Like the time of day, it is for atmosphere only.
+ * Rain falls in the village and the city, and snow on the mountain. Like the time of day, it is for atmosphere only.
  */
 import { clamp, lerp } from './Noise';
 import { darkness, lookAt, mix, secondsPerHour, START_HOUR, type Climate, type Look, type Rgb } from './DayNight';
@@ -16,7 +16,7 @@ const AIR: Record<WeatherKind, Air> = {
   rain: { cloud: 1, mist: 0.3, rain: 1, snow: 0, wind: 0.75 }, snow: { cloud: 0.92, mist: 0.35, rain: 0, snow: 1, wind: 0.6 },
 };
 /** How often each kind comes, as shares. */
-const CHANCE: Record<Climate, Partial<Record<WeatherKind, number>>> = { village: { clear: 3, cloud: 2, mist: 1.5, rain: 2.5 }, mountain: { clear: 2, cloud: 2, mist: 1.5, snow: 3.5 } };
+const CHANCE: Record<Climate, Partial<Record<WeatherKind, number>>> = { village: { clear: 3, cloud: 2, mist: 1.5, rain: 2.5 }, mountain: { clear: 2, cloud: 2, mist: 1.5, snow: 3.5 }, city: { clear: 3, cloud: 2.5, mist: 1.5, rain: 2 } };
 const LASTS = { least: 130, most: 250 };
 
 export const newSky = (climate: Climate): SkySave => ({ hour: START_HOUR[climate], weather: climate === 'mountain' ? 'snow' : 'clear', left: 170 });

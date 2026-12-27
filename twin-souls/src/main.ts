@@ -6,8 +6,7 @@ import '@fontsource/eb-garamond/400-italic.css';
 import '@fontsource/eb-garamond/600.css';
 import './ui/style.css';
 import { playBossDeath } from './cinema/bossDeaths';
-import { INTERACTIONS } from './data/interactions';
-import { MOUNTAIN_INTERACTIONS } from './data/mountain';
+import { CHAPTERS } from './data/chapters';
 import { Game } from './game/Game';
 import { loadPeople } from './player/People';
 import { el } from './ui/dom';
@@ -24,7 +23,7 @@ requestAnimationFrame(() => setTimeout(async () => {
     const game = new Game(canvas, layer);
     // Add ?debug to the address to inspect the game from the browser console, as the automated tests do.
     const debug = new URLSearchParams(location.search).has('debug');
-    if (debug) Object.assign(window, { game, playBossDeath, interactions: [...INTERACTIONS, ...MOUNTAIN_INTERACTIONS] });
+    if (debug) Object.assign(window, { game, playBossDeath, interactions: Object.values(CHAPTERS).flatMap((c) => c.interactions) });
     game.update(0.016);
     // Wait for the shaders, but never for longer than a few seconds: anything late simply appears when it is ready.
     if (!debug) await Promise.race([game.scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 6000))]);

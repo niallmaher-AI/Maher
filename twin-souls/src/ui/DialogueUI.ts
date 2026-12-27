@@ -60,6 +60,26 @@ export class DialogueUI {
     setTimeout(() => { if (this.root.firstChild === shown) { this.options = answers.map((a) => a.act); this.goBack = back; this.skip = skip; } }, 120);
   }
 
+  /**
+   * Asks the player to type a short answer, such as a name. `suggestions` are for anyone who would sooner not type, or who
+   * is playing with a controller. While the box is in use, no key reaches the game except Escape.
+   */
+  ask(question: string, already: string, suggestions: string[], tidy: (typed: string) => string, longest: number): Promise<string> {
+    return new Promise((resolve) => {
+      const box = el('input', { class: 'name-box' }), send = el('button', { class: 'next' }, el('span', { text: 'That is the name' }));
+      box.type = 'text'; box.maxLength = longest; box.value = already; box.autocomplete = 'off'; box.spellcheck = false; box.setAttribute('aria-label', question);
+      const finish = (typed: string) => { const name = tidy(typed); if (!name) { box.focus(); return; } this.options = []; this.root.className = 'dialogue'; this.root.replaceChildren(); resolve(name); };
+      const check = () => { send.disabled = !tidy(box.value); };
+      for (const type of ['keydown', 'keyup'] as const) box.addEventListener(type, (e) => { if (e.code === 'Escape') return; e.stopPropagation(); if (type === 'keydown' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(box.value); } });
+      box.addEventListener('input', check); send.onclick = () => finish(box.value); check();
+      this.root.className = 'dialogue on narration';
+      this.root.replaceChildren(el('div', { class: 'box' }, el('p', { text: question }), el('div', { class: 'name-row' }, box, send),
+        el('div', { class: 'choices' }, ...suggestions.map((s, i) => el('button', { onclick: () => finish(s) }, fixedKey(String(i + 1)), el('span', { text: s }))))));
+      this.options = []; this.goBack = this.skip = null; const shown = this.root.firstChild;
+      setTimeout(() => { if (this.root.firstChild !== shown) return; this.options = suggestions.map((s) => () => finish(s)); box.focus(); }, 120);
+    });
+  }
+
   hide(): void { this.options = []; this.goBack = this.skip = null; this.history = []; this.root.className = 'dialogue'; this.root.replaceChildren(); this.paper.classList.remove('on'); }
 
   read(title: string, body: string): Promise<void> {

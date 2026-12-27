@@ -27,7 +27,7 @@ export interface InteractionDef {
 }
 
 const U = -7, H = -20;
-/** Chapter One. The mountain has its own list, in mountain.ts. */
+/** Chapter One. The mountain and the city have lists of their own, in mountain.ts and city.ts. */
 export const INTERACTIONS: InteractionDef[] = [
   { id: 'set_out', at: [15, 0, 49], radius: 2.4, prompt: 'Set out for the mountain', repeat: true, if: [{ flag: 'chapter_complete' }], do: [{ run: 'set_out' }] },
   // --- The square and the streets ------------------------------------------

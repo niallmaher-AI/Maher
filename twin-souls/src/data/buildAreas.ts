@@ -5,9 +5,11 @@
 import type { MaterialId } from './buildables';
 import { PATROLS } from './enemies';
 import { CAIRNHOLD_INTERACTIONS, CAIRNHOLD_PATROLS, CAIRNHOLD_PILES, KERROW_FIRE, RESIDENTS } from './cairnhold';
+import { CITY_INTERACTIONS, CITY_PATROLS, CITY_PILES } from './city';
 import { INTERACTIONS } from './interactions';
 import { LIFE_CLEAR } from './life';
 import { MOUNTAIN_INTERACTIONS, MOUNTAIN_PATROLS, MOUNTAIN_PILES, MOUNTAIN_START } from './mountain';
+import { CX } from '../world/CityShape';
 import { CAIRNHOLD, STAIR, WARD } from '../world/CairnholdShape';
 import { VAULT_Y } from '../world/VaultShape';
 import { halfWidth, MOUNTAIN_EDGE, PASS, RAVINE, roadX } from '../world/MountainShape';
@@ -77,5 +79,13 @@ const VAULT_HALL: BuildArea = {
   reserved: along([[1100, 36], [1100, 58]], 1.2), shut: [], piles: [],
 };
 
-export const BUILD_AREAS: BuildArea[] = [HARROWMERE, VAULT_HALL, CAIRN_PASS, FORTRESS];
+/** Only Lantern Street, so that nothing can be built across the canal. The road itself, the doors and Kael's own house stay clear. */
+const LANTERN_STREET: BuildArea = {
+  id: 'ostrey',
+  inside: (x, z, y) => y > -0.5 && x > CX - 45.5 && x < CX - 12.5 && z > -51.6 && z < -44.4,
+  reserved: [...CITY_INTERACTIONS.filter((i) => i.at[1] < 1).map((i): Circle => [i.at[0], i.at[2], 1.1]), ...along([[CX - 12, -48], [CX - 37, -48.4], [CX - 37, -53]], 1), ...CITY_PATROLS.flatMap((p) => along([...p.route, p.route[0]], 0.8))],
+  shut: [], piles: CITY_PILES,
+};
+
+export const BUILD_AREAS: BuildArea[] = [HARROWMERE, VAULT_HALL, CAIRN_PASS, FORTRESS, LANTERN_STREET];
 export const buildAreaAt = (x: number, z: number, y: number): BuildArea | undefined => BUILD_AREAS.find((a) => a.inside(x, z, y));

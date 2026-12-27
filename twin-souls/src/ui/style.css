@@ -99,3 +99,6 @@ p { margin: 0; }
 .film-skip { position: absolute; z-index: 1; right: 28px; bottom: 3vh; background: none; border-color: transparent; color: var(--dim); font-size: .9em; } .cinema.ending .film-skip { display: none; }
 /* Tester's notes */
 textarea { font: inherit; color: inherit; width: 100%; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); padding: .5em .7em; resize: vertical; pointer-events: auto; } textarea:focus { outline: 2px solid var(--gold); } .notes li { margin-bottom: .5em; } .notes small { color: var(--dim); } .menu-box button.small { display: inline; width: auto; padding: 0 .5em; font-size: .8em; }
+
+/* The box in which the player types a name. */
+.name-row { display: flex; gap: 12px; margin-top: .8em; } .name-box { font: inherit; font-size: 1.2em; color: inherit; width: min(18em, 60vw); padding: .4em .7em; background: rgba(0, 0, 0, .55); border: 1px solid var(--gold); pointer-events: auto; } .name-box:focus { outline: 2px solid var(--gold); } .name-row button:disabled { opacity: .45; }
