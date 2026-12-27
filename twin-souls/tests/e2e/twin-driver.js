@@ -42,7 +42,7 @@
   // --- Fighting ------------------------------------------------------------------
   D.policy = 'plain'; const asked = new Set();
   D.chooseIn = () => {
-    const c = g.stage.current, box = document.querySelector('.combat.on .actions:not(.waiting)'); if (!c || !box?.querySelector('button')) return false; const mark = `${pact.epoch} ${c.round} ${D.fights}`; if (D.last === c && D.lastRound === c.round) return false;
+    const c = g.stage.current, box = document.querySelector('.combat.on .actions:not(.waiting)'); if (!c || !box?.querySelector('button')) return false; const joint = g.slot === 1 && box.querySelector('button.asked:not(.chosen):not(.blocked)'); if (joint) { joint.click(); return true; } const mark = `${pact.epoch} ${c.round} ${D.fights}`; if (D.last === c && D.lastRound === c.round) return false;
     const list = c.choices(g.slot), ids = list.filter((a) => !a.blocked).map((a) => a.id); if (!ids.length) return false; D.last = c; D.lastRound = c.round; asked.add(mark);
     const mine = g.heroes[g.slot], view = new Proxy(c, { get: (t, k) => (k === 'player' ? mine : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }), wish = D.policy === 'merciful' || D.policy === 'ruthless' ? P[D.policy](view, ids) : ids.includes('help') ? 'help' : ids.includes('twin') ? 'twin' : P[D.policy](view, ids), id = ids.includes(wish) ? wish : D.policy === 'merciful' ? 'defend' : 'attack';
     (D.used ??= new Set()).add(id); box.querySelector(`button[data-action="${id}"]`).click(); return true;
