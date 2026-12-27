@@ -29,7 +29,8 @@ const NEXT: Record<Bedtime, string> = { candle: 'Put out the candle first.', boo
 
 export class LastLife {
   private told: Partial<Record<Puzzle, number>> = {};
-  private busy = false;
+  /** Something here is still going on after it was asked for. */
+  busy = false;
   constructor(private readonly game: Game) {}
   private get here(): boolean { return this.game.chapter === 10; }
   private get called(): Called { return readCalled(this.game.state.data.flags); }

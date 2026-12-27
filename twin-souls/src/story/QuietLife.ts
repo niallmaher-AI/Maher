@@ -33,7 +33,8 @@ export class QuietLife {
   private dog: Animal | null = null;
   private ewe: Animal | null = null;
   /** The boat or the front rank is on the move, and nobody else may be asked for anything. */
-  private busy = false;
+  /** Something here is still going on after it was asked for. */
+  busy = false;
   private told: Partial<Record<Puzzle, number>> = {};
   private remind = 0;
   constructor(private readonly game: Game) {}

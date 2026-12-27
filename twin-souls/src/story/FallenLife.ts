@@ -27,7 +27,8 @@ export class FallenLife {
   private told: Partial<Record<Puzzle, number>> = {};
   /** How far from her Kael's last look was. */
   private was: number | null = null;
-  private busy = false;
+  /** Something here is still going on after it was asked for. */
+  busy = false;
   constructor(private readonly game: Game) {}
   private get here(): boolean { return this.game.chapter === 9; }
   private get posting(): Posting { return readPosting(this.game.state.data.flags.fk_posting); }

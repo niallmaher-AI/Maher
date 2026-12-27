@@ -188,6 +188,8 @@ export class TwinGame extends Game {
   private readonly early = new Map<string, FlagValue | undefined>();
   /** Puts back what these flags were before. */
   private withoutEarly(flags: Record<string, FlagValue>, only?: string): Record<string, FlagValue> { for (const [k, was] of this.early) if (only === undefined || k === only) { if (was === undefined) delete flags[k]; else flags[k] = was; } return flags; }
+  /** People may still be walking to their new places after a deed. The next one waits for that, or one side might miss it. */
+  private get unfinished(): boolean { return this.quietLife.busy || this.fallenLife.busy || this.lastLife.busy; }
   private get mode(): string { return this.state.mode; }
   private get digest(): string {
     const d = this.state.data as unknown as Record<string, unknown>, o: Record<string, unknown> = {}; for (const k of Object.keys(d)) if (!LOOSE.includes(k)) o[k] = d[k];
@@ -328,7 +330,7 @@ export class TwinGame extends Game {
     const now = performance.now(), quiet = !this.sceneOn && (this.mode === 'explore' || this.mode === 'panel');
     if (quiet) {
       if (!this.deed) { const a = pact.next(); if (a) void this.carry(a); }
-      else if (this.performed && !this.working && !this.nested.length && ++this.calm > 2) { pact.finished = this.deed.n; this.deed = null; this.performed = false; this.wear(this.slot); }
+      else if (this.performed && !this.working && !this.unfinished && !this.nested.length && ++this.calm > 2) { pact.finished = this.deed.n; this.deed = null; this.performed = false; this.wear(this.slot); }
     }
     if (!this.sceneOn) { this.showFriend(now / 1000); if (!this.leads) this.crowd.update(now / 1000); }
     this.inFrame = true; try { super.update(dt); } finally { this.inFrame = false; }
