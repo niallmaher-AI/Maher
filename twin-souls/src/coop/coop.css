@@ -12,3 +12,4 @@
 .menu.coop.cards { background: linear-gradient(90deg, rgba(8, 6, 5, .8), rgba(8, 6, 5, .55)); } .coop .cards button.sel { border-color: var(--gold); background: rgba(84, 62, 38, .92); } .coop .cards .who { color: var(--gold); }
 .coop-address { font: 600 1.7em var(--head); color: var(--gold); user-select: all; pointer-events: auto; } .coop-here { color: #cfe8c0; }
 .coop input[type=text] { background: #241b15; border: 1px solid var(--line); padding: .45em .8em; pointer-events: auto; user-select: text; } .coop button.first { border-color: var(--gold); } .coop small { display: block; color: var(--dim); font-size: .82em; }
+.menu.coop.pause { background: rgba(8, 6, 5, .9); } .menu.coop.story { background: rgba(8, 6, 5, .8); } .menu.coop { z-index: 9; }

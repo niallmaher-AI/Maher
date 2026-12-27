@@ -13,18 +13,20 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```bash
 cd twin-souls
 npm install
-npm run dev
+npm start
 ```
 
-Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy, Vite prints a different address. Stop the game with `Ctrl+C` in the terminal.
+Open **http://localhost:5173/** in Chrome. The main menu offers both campaigns: **Single Player** and **Two-Player Co-op**. Stop the game with `Ctrl+C` in the terminal.
 
 | Command | What it does |
 |---|---|
+| `npm start` | Builds the game, then serves both campaigns at http://localhost:5173/ and to the other Mac on the home network. See [Playing together](#playing-together) |
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
 | `npm test` | Runs 553 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
+| `npm run test:coop` | Plays the Beacon Night from beginning to end in two real browsers. Run `npm run build:all` first |
 | `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`), and two play Chapter Four in halves, with a journey back to every earlier place (`-- under` and `-- beneath`). Three play Chapter Five: the camp and its first two nights (`-- camp`), and its end, both ways (`-- dawn` and `-- ashes`). Four play Chapter Six: the island (`-- island`), the rooms and their puzzles (`-- archive`), and its end, both ways (`-- ink` and `-- wax`). Four play Chapter Seven: the moor and the quarry (`-- dark` and `-- bright`), and its end (`-- sunny` and `-- moth`), once for each sword. Seven play Chapter Eight: its first half, with a cat and without (`-- lamp` and `-- lace`), and its end, once for each way of meeting the main choice (`-- served`, `-- duel`, `-- stood`, `-- guest` and `-- relief`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
@@ -52,6 +54,25 @@ Every key above can be changed in **Controls**, on the main menu or the pause me
 **A game controller** works as well. Connect it by cable or Bluetooth and press any button. The names on the screen change to match an Xbox, PlayStation or Nintendo controller. **Controls** lists what each button does. They cannot be changed yet.
 
 **The yellow star** on the compass and the map shows where the story goes next. When it waits at one end of the compass, turn that way. Settings, under Reading and comfort, can hide it.
+
+## Playing together
+
+*The Broken Oath* is a campaign of its own for two players on two Macs on the same home network, with its own heroes, story and saved game. Its first chapter, the Beacon Night, is a **prototype**: the other three chapters are planned and not built. It has not been played on two real Macs yet.
+
+1. On the **host** Mac, run `npm start` and leave the Terminal window open. Open http://localhost:5173 in Chrome and choose **Host game**.
+2. On the **other** Mac, open Chrome and type the address that the host's screen shows, such as `192.168.1.20:5173`. Choose **Join game**. Nothing needs to be installed there.
+3. macOS may ask on the host whether to accept incoming connections, and Chrome may ask on the other Mac about devices on the local network. Choose **Allow** both times.
+4. Each player chooses a hero, a cloak and a difficulty, and then **Begin**.
+
+What to know:
+
+- The internet is not needed once `npm install` has run, and there are no accounts. Only computers on the home network can reach the game.
+- If a page is refreshed, a line drops or the host is restarted, the game waits and then goes on by itself. A fight goes on where it was, unless the host was restarted: then that wave begins again.
+- A pause stops both screens and says who paused.
+- The campaign is saved on the host in `~/Twin Souls Saves`, together with the copy before it, and old campaigns under their dates. Each browser keeps a copy too. The one-player saves are never touched.
+- Both players have to agree on a decision. If they differ three times, a coin decides, and whoever loses it has the last word the next time.
+- In this campaign **F** points at something for the friend, and **N** gives a hint for the stones.
+- Always open the one-player game at `localhost:5173`. Its saves belong to that address and are not seen from another one.
 
 ## Notes for testers
 
@@ -334,6 +355,7 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 - Bosses with rules of their own, and short films for the ends of most of them, which can be skipped.
 - An ally who fights beside Kael, and journeys back to places that have changed.
 - Building: thirteen kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, from Chapter Two on, kept in the saved game.
+- A prototype of a second campaign, for two players on two Macs: see [Playing together](#playing-together).
 - Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
 ## What is a placeholder or unfinished
@@ -354,6 +376,7 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 | **Chapter Six** | Complete from the landing stage to the last scene. The porters borrow Lowrie's figure, the copyists the nurse's, the drowned sailors a villager's, and the two shades Wren's. The books cannot be taken down, apart from the ones that offer to be read. The sword that leaves is won back in Chapter Seven |
 | **Chapter Seven** | Complete from the drove road to the last scene. The two sisters are glowing figures that borrow Wren's shape, Gran borrows the nurse's, the smith Brannoc's, and the drovers and the quarrymen those of the dead in earlier chapters. The hills, rocks and half-made people are simple shapes |
 | **Chapter Eight** | Complete from the quarry to the last scene. Everybody new in it borrows the figure of somebody from an earlier chapter, and the Gatekeeper is Lowrie's, half as large again. The soldiers behind the front rank, the trees, the hedges and the net are simple shapes. What the First King does with Kael's name waits for Chapter Nine |
+| **The Broken Oath** | Only the first of four chapters. Its two heroes borrow the figures of people from the one-player game, and the colour of the cloak is the only choice of looks. The names, words and choices are proposals. The hill, trees and graves are simple shapes. Controllers do not work in it |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
 | **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. In Chapter Five it decides how each night goes. Fires do not heal, and doorways have no door. Enemies walk past buildings, except at the wall in Chapter Five. Heaps and trees do not grow back, except in the camp |

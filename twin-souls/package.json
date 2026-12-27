@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:all": "vite build --logLevel warn && vite build --logLevel warn --config vite.server.config.ts",
-    "start": "npm run --silent build:all && node dist-server/main.js",
+    "start": "echo Building the game. This takes about half a minute... && npm run --silent build:all && node dist-server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "fights": "node tests/tools/run.mjs print-fights.ts",

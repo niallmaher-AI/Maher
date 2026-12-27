@@ -148,7 +148,9 @@ export class CoopGame {
     duoUI.listening = () => line.playing && !this.lobby.open; this.talk.listening = () => line.playing && !this.lobby.open;
     this.talk.pick = (pick) => { if (this.rec.talk) this.ask({ t: 'say', pick, at: this.rec.talk.at }); };
     input.wantsLock = () => this.state.mode === 'explore' && line.playing && !this.lobby.open;
-    input.onLockLost = () => { if (this.state.mode === 'explore') this.pause(true); };
+    // Esc lets go of the mouse, and pauses. When the game itself has just let go of it, for a page or a fight, nobody has paused.
+    let freed = 0; const unlock = input.unlock.bind(input); input.unlock = () => { freed = performance.now(); unlock(); };
+    input.onLockLost = () => { if (this.state.mode === 'explore' && line.playing && !this.lobby.open && performance.now() - freed > 400) this.pause(true); };
     player.onStep = () => this.audio.play('step'); player.onLand = () => this.audio.play('step');
     player.onJump = () => { this.audio.play('jump'); this.act('jump'); };
     player.onDash = () => { this.act('dash'); this.flare(player, this.rec.sides[this.slot] === 'flame', 30); };

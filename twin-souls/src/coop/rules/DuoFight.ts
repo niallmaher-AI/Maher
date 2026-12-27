@@ -209,7 +209,7 @@ export function actionsFor(who: Who, v: FightView): ActionView[] {
   const down = v.health[who === 0 ? 1 : 0] <= 0;
   return [...BOTH, ...(down ? [RAISE] : []), ...OWN[v.sides[who]], ...(down ? [] : [TWIN])].map((a) => {
     const cost = COST[a.id], tired = (a.id === 'guard' || a.id === 'feed') && v.last[who] === a.id && !down && !(a.id === 'feed' && v.embers);
-    const blocked = tired ? `you did that last time, so it is ${heroName(v.sides[who ? 0 : 1])}'s turn` : a.id === 'twin' && v.eclipsed ? 'the fire has given all that it can in this fight' : a.id === 'twin' && v.fuel <= DUO.twinFire ? 'the fire is too low' : v.energy[who] < cost ? `needs ${cost} Spirit Energy` : a.id === 'feed' && !v.embers && v.timber < FIRE.feedCost ? 'no timber left in the bag' : a.id === 'feed' && v.fuel >= FIRE.full ? 'it is burning as high as it can' : undefined;
+    const blocked = tired ? `you did that last time, so it is ${heroName(v.sides[who ? 0 : 1])}'s turn` : a.id === 'twin' && v.eclipsed ? 'the fire has given all that it can in this fight' : a.id === 'twin' && v.fuel <= DUO.twinFire ? 'the fire is too low' : a.id === 'twin' && v.energy[who ? 0 : 1] < cost ? `needs ${cost} Spirit Energy from each of you` : v.energy[who] < cost ? `needs ${cost} Spirit Energy` : a.id === 'feed' && !v.embers && v.timber < FIRE.feedCost ? 'no timber left in the bag' : a.id === 'feed' && v.fuel >= FIRE.full ? 'it is burning as high as it can' : undefined;
     return { ...a, cost, blocked };
   });
 }

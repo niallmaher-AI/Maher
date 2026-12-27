@@ -33,6 +33,7 @@ export class Lobby {
 
   private item(text: string, act: () => void, about?: string): HTMLButtonElement { const b = el('button', { text, onclick: () => { this.g.audio.start(); this.g.audio.play('click'); act(); } }); if (about) b.append(el('small', { text: about })); return b; }
   private page(key: string, kind: string, ...parts: (HTMLElement | null)[]): void {
+    this.g.input.unlock(); // Or there would be no pointer to click with.
     if (key === this.shown) return; const same = this.shown.split('|')[0] === key.split('|')[0]; this.shown = key; const top = this.root.firstElementChild?.scrollTop ?? 0;
     this.root.className = `menu on coop ${kind}`; const box = el('div', { class: 'menu-box' }, ...parts.filter((p) => p !== null)); this.root.replaceChildren(box); if (same) box.scrollTop = top; else box.querySelector<HTMLElement>('button.first')?.focus({ preventScroll: true });
   }

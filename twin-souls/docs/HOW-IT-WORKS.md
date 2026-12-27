@@ -190,6 +190,16 @@ The quiet country stands seven kilometres east. `src/world/QuietShape.ts` is the
 
 **Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
 
+### Two players: one truth, two pictures
+
+The game for two is a page of its own, `coop.html`, with its code in `src/coop/`. The one-player game never loads any of it, and a test makes sure of that. It borrows the engine, the camera, building, sound and timing from the one-player game, but none of its story.
+
+- **The server decides.** `npm start` runs a small program on the host Mac (`src/coop/server/`). It keeps one *record* of everything that is true: what was gathered, built and decided. When a player does something, the browser only *asks*. The server checks the request (is it in reach, is there enough timber, has it been asked before), changes the record and sends it to both. Two pictures of one record cannot drift apart.
+- **The rules know nothing of networks.** They are in `src/coop/rules/`, with no 3D and no messages, so that tests can play thousands of nights in a second. `Session.ts` is one step above: who is here, who is ready, whose turn it is. Only `HillRoom.ts` on the server and `Line.ts` in the browser know Colyseus, the library that carries the messages.
+- **There is one way back.** A refresh, a lost line and a restarted host are all mended in the same way: the browser joins again, says which tab it is, and is told how things stand.
+- **Fights go in step.** The server hands out one event at a time. Both browsers play it and say that they are done, and only then comes the next. A timed press is judged where it was made and only the result travels, so a slow network can make a fight wait but can never spoil somebody's timing.
+- **The friend is shown a tenth of a second late.** Positions arrive about twenty times a second and never quite evenly. Gliding between two known positions looks smooth, and guessing the next one would not.
+
 ### Collision uses simple shapes
 
 A detailed building is expensive to test for contact. The game uses invisible boxes instead, and treats Kael as a circle seen from above. `CollisionWorld.ts` answers three questions: how high is the floor here, is this spot inside a wall, and what does this line hit? A full physics engine would also work, but it is much larger and harder to control for a walking character.
