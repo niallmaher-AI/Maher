@@ -104,7 +104,7 @@ export class CoopGame {
     this.camera = new CameraManager(this.scene, collision);
     const materials = new Materials(this.scene), atmosphere = new Atmosphere(this.scene, this.camera.camera);
     this.hill = buildHill(this.scene, materials, collision, atmosphere); this.beamBox = collision.addBox(BEAM.x, BEAM.z, 5, 0.6, 0.35, 0, 0.6);
-    this.world = { materials, atmosphere, collision, landAt: () => this.hill.root, vegetation: { clearGrass: () => {} }, shelter: (roofs: Parameters<Atmosphere['falling']['setRoofs']>[0]) => atmosphere.falling.setRoofs(roofs, { minX: HX - 60, minZ: -60, size: 120 }, 0) };
+    this.world = { materials, atmosphere, collision, landAt: () => this.hill.root, clearGrass: () => {}, shelter: (roofs: Parameters<Atmosphere['falling']['setRoofs']>[0]) => atmosphere.falling.setRoofs(roofs, { minX: HX - 60, minZ: -60, size: 120 }, 0) };
     atmosphere.setClimate('city'); atmosphere.weather.begin({ hour: this.sky, weather: 'clear', left: 1e9 }, 'city'); atmosphere.running = true;
     const person = (look: Parameters<typeof createCharacter>[2]) => { const m = createCharacter(this.scene, materials, look); atmosphere.castShadow(m.root.getChildMeshes()); return m; };
     this.kael = person('kael'); this.player = new PlayerController(this.input, collision, this.kael);
