@@ -20,5 +20,5 @@ describe('the people\'s model files', () => {
       expect(low, name).toBeGreaterThan(-0.15); expect(low, name).toBeLessThan(0.1); expect(high, name).toBeGreaterThan(1.1); expect(high, name).toBeLessThan(2.4);
     }
     expect(size, 'Run node tools/art/squeeze.mjs').toBeLessThan(1.1e6);
-  });
+  }, 20000); // Reads every model in full, which takes a few seconds on a busy computer.
 });
