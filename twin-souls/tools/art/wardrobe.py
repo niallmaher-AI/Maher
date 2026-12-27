@@ -205,6 +205,12 @@ def kerrow(P):
     soldier(P, (0.34, 0.11, 0.11), (0.80, 0.81, 0.84), (0.21, 0.20, 0.21), helm=False); collar(P, 'cloth', (0.46, 0.47, 0.50), r=0.094, thick=0.05, height=0.03); mantle(P, 'cloth', (0.42, 0.45, 0.50), gap=0.040, drop=0.08)
     head(P, 'grey', 'eyebrow010', 'braid01', (0.62, 0.62, 0.63), (0.5, 0.5, 0.5)); P.skin('skin:middleage_caucasian_female', (0.43, 0.44, 0.46))
 
+def idony(P):
+    """Dame Idony Marsh: a knight out of her armour. A long grey coat over old mail, and sleeves rolled up for work."""
+    cloth = commoner(P, (0.60, 0.57, 0.50), (0.20, 0.19, 0.20), (0.30, 0.33, 0.38), skirt=0.62, sleeve_to=0.55); b = belt(P, cloth=cloth, gap=0.018, width=0.045); pouches(P, b, ((9, (0.07, 0.09, 0.05)), (37, (0.05, 0.08, 0.04))))
+    collar(P, 'cloth', (0.44, 0.20, 0.16), r=0.094, thick=0.045, height=0.03); mantle(P, 'cloth', (0.25, 0.28, 0.33), gap=0.036, drop=0.12)
+    head(P, 'brown', 'eyebrow010', 'short02', (0.20, 0.13, 0.10), (0.2, 0.14, 0.1)); P.skin('skin:middleage_caucasian_female', SKIN)
+
 PALE = (0.43, 0.44, 0.46)  # The skin of the dead who remember
 def pell(P):
     """Quartermaster Pell: a clerk's sleeves, a leather apron, and everything buttoned."""
@@ -264,6 +270,7 @@ LOOKS = {
     'kingsman': dict(shape=dict(age=0.15, muscle=0.8, weight=0.55), wear=kingsman),
     'spearman': dict(shape=dict(age=0.7, muscle=0.5, weight=0.2, face=GAUNT), wear=spearman),
     'kerrow': dict(shape=dict(sex='female', age=0.45, muscle=0.7, weight=0.5, face={'cheek/*-cheek-volume-decr': 0.5}), wear=kerrow),
+    'idony': dict(shape=dict(sex='female', age=0.4, muscle=0.7, weight=0.4, face={'cheek/*-cheek-volume-decr': 0.4, 'nose/nose-hump-incr': 0.3}), wear=idony),
     'pell': dict(shape=dict(age=0.75, muscle=0.35, weight=0.32, face={'nose/nose-hump-incr': 0.5, 'head/head-rectangular': 0.6}), wear=pell),
     'ansel': dict(shape=dict(age=0.0, muscle=0.35, weight=0.35), wear=ansel),
     'lowrie': dict(shape=dict(age=0.5, muscle=0.7, weight=0.8, face={'head/head-square': 0.5}), wear=lowrie),

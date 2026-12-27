@@ -62,7 +62,7 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   risenWatch: { model: 'garrison', scale: 1.05, hunch: 0.16, dead: true, eyes: PALE, weapon: 'sword', cloak: [0.10, 0.14, 0.13] },
   warden: { model: 'spearman', scale: 1.2, hunch: 0.06, dead: true, eyes: PALE, weapon: 'hammer', cloak: [0.26, 0.19, 0.08] },
   herald: { model: 'captain', scale: 1.16, dead: true, eyes: PALE, weapon: 'greatsword', cloak: [0.42, 0.30, 0.06] },
-  idony: { model: 'kerrow', scale: 1.0, cloak: [0.16, 0.22, 0.30] },
+  idony: { model: 'idony', scale: 0.99, cloak: [0.30, 0.31, 0.33] },
   king: { model: 'thrale', scale: 1.4, weapon: 'greatsword', stone: true },
   shadeOfLight: { model: 'maren', scale: 1.35, spirit: 'light' },
   shadeOfWrath: { model: 'kael', scale: 1.12, cloak: [0.06, 0.02, 0.1], weapon: 'twin', spirit: 'shadow' },

@@ -65,7 +65,7 @@ export class CityLife {
   }
   private placeCat(): void {
     const c = this.cat!, s = this.game.state; c.speed = 0;
-    if (!s.has('cat_fate')) { c.place(CX + 28.4, -1.47, -19.66, 0.2); c.resting = true; }
+    if (!s.has('cat_fate')) { c.place(CX + 28.4, -1.47, -19.66, 3.5); c.resting = true; }
     else if (s.has('cat_with')) this.bringCat();
     else { c.place(...CAT_HOME, 0.9); c.resting = true; }
   }

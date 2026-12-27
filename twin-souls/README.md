@@ -1,6 +1,6 @@
 # The Twin Souls
 
-A playable medieval fantasy RPG that runs in the browser: the whole of Chapters One and Two, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
+A playable medieval fantasy RPG that runs in the browser: Chapters One, Two and Three, which play as one continuous game. It is built with Babylon.js, TypeScript and Vite.
 
 ![The village square](docs/images/village.jpg)
 
@@ -23,9 +23,9 @@ Open **http://localhost:5173/** in Chrome, Edge or Firefox. If that port is busy
 | `npm run dev` | Runs the game and reloads it whenever a file changes |
 | `npm run build` | Checks the types, then writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` at http://localhost:4173/ |
-| `npm test` | Runs 211 fast tests of the rules, the timing, building, the collision, the story data and the model files |
+| `npm test` | Runs 261 fast tests of the rules, the timing, building, the collision, the story data and the model files |
 | `npm run fights` | Plays every fight with pretend players of three skills and prints how often each is won and what it costs. Run it after changing a number |
-| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
+| `npm run test:e2e` | Plays the chapter in a real browser: once for each of Corin's fates, once for the side stories, once to gather materials and build a house, once to bridge a ravine and climb a ledge, and three times on the mountain: the pass, the fortress, and the vault with both endings. One more plays Chapter Three from its menu to its last scene (`-- city`). Another run sneaks past patrols and talks to them (`-- quiet`). Add `-- saved`, `-- defeated`, `-- side`, `-- building`, `-- crossing`, `-- mountain`, `-- fortress`, `-- finale` or `-- weather` to run one of them. Run `npm run build` first. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium` |
 
 ## Controls
 
@@ -96,7 +96,7 @@ On **Story**, none of this applies.
 
 ## Building
 
-Building begins in Chapter Two, at the ravine on the mountain. Chapter One has no gathering and no building. If you built something in Harrowmere with an earlier version, it still stands and your materials are still in your bag, but nothing can be added or taken down there.
+Building begins in Chapter Two, at the ravine on the mountain, and goes on in Lantern Street in Chapter Three. Chapter One has no gathering and no building. If you built something in Harrowmere with an earlier version, it still stands and your materials are still in your bag, but nothing can be added or taken down there.
 
 1. **Gather.** Walk up to a heap of timber or stone and press E.
 2. **Press B.** Choose a piece with 1 to 9. A see-through copy shows where it will go: gold means it fits, red means it does not, and the reason is shown.
@@ -171,6 +171,27 @@ This part contains spoilers.
 
 ![The First Rank](docs/images/first-rank.jpg)
 
+## Chapter Three: What the City Left Behind
+
+Finish Chapter Two and choose **Follow the King's road into Chapter Three**, or walk to the south end of the pass later. To begin there directly with a ready-made Kael at level 8, choose **Start at Chapter Three** on the main menu. It has its own save.
+
+This part contains spoilers.
+
+1. Follow the King's Way into Ostrey. Everybody has gone.
+2. Kael's old lodging is at the far end of Lantern Street. Ten timber and five stone mend it, and then he can sleep there. This is optional.
+3. The bridge over the canal is up. Read the lock-keeper's board and float the barge level with the quay.
+4. **The cat** is in the old cistern beside the locks. Save it, or take the strongbox. If you save it, decide whether to keep it, and type its name. It finds hidden things and shortcuts, hides in fights and cannot be hurt. Everything can be done without it.
+5. Somebody has stayed in the almshouse on the square. She sends you to the bell tower.
+6. The two wardens of the tower are one thing in two halves. One that falls alone is rung up again.
+7. Ring the four ropes in the order of the ringers' rhyme, climb to the great bell, and choose.
+8. Turn the four statues of the kings to what each of them looked at. The palace opens.
+9. The King's Herald calls one of the swords by name each round. Use the other.
+10. Read the slab beside the throne. That begins the ending.
+
+**Hints:** press **F** beside a puzzle. The first press gives a small hint, the second a plainer one, and the third the next step. With the cat, the second comes at once, and the cat walks to the place.
+
+**Hidden places:** seven.
+
 ## What works
 
 - One continuous world: 23 buildings, the tunnels beneath them and the Sanctuary beneath those, with no loading screens.
@@ -180,8 +201,8 @@ This part contains spoilers.
 - Five survivors who move about and speak as Kael passes, a dog, hens, crows, deer and a lost ewe, and distant sounds that answer what he has done.
 - Ten side stories, fourteen hidden finds, eleven patrols, hidden treasure, readable documents and more than a dozen things to find.
 - Inventory and equipment, levels and attribute points, a map that uncovers as you explore, and quest objectives.
-- Five bosses with rules of their own, and short films for the deaths of the Guardian and General Thrale, which can be skipped.
-- Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, in Chapter Two only, kept in the saved game.
+- Seven bosses with rules of their own, and short films for the deaths of five of them, which can be skipped.
+- Building: twelve kinds of piece, including bridges, ramps and ladders, made from gathered timber and stone, from Chapter Two on, kept in the saved game.
 - Automatic saves, a manual save in the pause menu, and settings for music, nature sounds, sound effects, mouse and graphics.
 
 ## What is a placeholder or unfinished
@@ -194,11 +215,12 @@ This part contains spoilers.
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |
 | **Music and background sounds** | Original calm music for each chapter, with synthesised harp, flute, voices and bell, over wind, water and fire. Settings has a music switch, and separate volumes for music and nature sounds. [docs/SOUND.md](docs/SOUND.md) explains the choices |
 | **Eclipse, the combined ultimate** | Visible and deliberately locked. Its effect has not been written |
-| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris and Captain Verrin were invented to fill gaps in the brief. They can be changed in `src/data/` |
-| **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The First Rank and the King's captain have no death film yet. The cold is scenery and does no harm |
+| **Names and story detail** | Harrowmere, Corin, Wren, Maren, Brannoc, Tam, Hesper, Bramble, the names on the graves, Cairn Pass, Ostrey, Dame Idony Marsh, Sir Ambrose Quill, the scout Wick, Lowrie, Jem, Piers, Dunn, Ferris and Captain Verrin were invented to fill gaps in the brief. They can be changed in `src/data/` |
+| **Chapter Two** | Complete from the pass to the march. Rocks, trees, walls and the dead in the vault are simple shapes. The cold is scenery and does no harm |
+| **Chapter Three** | Complete from the south gate to the last scene. The houses cannot be entered, apart from Kael's lodging, the almshouse, the tower and the palace. The cat, the statues and the sleepers are simple shapes. The debt taken on with the General's army is still not paid: that waits for a later chapter |
 | **Saves** | One slot for each chapter, kept in this browser only |
 | **Shops, crafting, other regions** | Quartermaster Pell in Cairnhold sells supplies and rumours for gold, never weapons or armour. There is no crafting |
-| **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
+| **What building is for** | In Chapter One, only itself. In Chapter Two, a bridge opens the way and ladders reach a hidden place. In Chapter Three, timber and stone mend Kael's old lodging, and Lantern Street is free to build in. Later come uses for shelter, defending a camp and free building. Today fires do not heal, doorways have no door, and enemies ignore buildings. Heaps and trees do not grow back |
 | **Controller** | Tested with a pretend one only, not yet with a real one. Notes need a keyboard |
 | **Touch screens** | Not supported |
 

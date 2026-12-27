@@ -23,6 +23,8 @@ export type AfterDefeat = 'again' | 'leave';
 /** Gives the player a file. It goes to their downloads folder. */
 function download(text: string, type: string, name: string): void { const link = el('a'); link.href = URL.createObjectURL(new Blob([text], { type })); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 10000); }
 
+const minutes = (s: SaveData): string => { const n = Math.max(1, Math.round(s.playSeconds / 60)); return `${n} minute${n === 1 ? '' : 's'}`; };
+
 /** Where the player wants to go at the end of a chapter. */
 export type Onward = 'begin' | 'return' | 'stay';
 
@@ -75,7 +77,7 @@ export class PauseMenu {
   /** Saves to a file, and back from one. */
   private backup(message = ''): void {
     const g = this.game, text = g.saves.backup(), file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
-    const describe = (s: SaveData) => `Chapter ${CHAPTERS[s.chapter].word}, level ${s.stats.level}, ${Math.max(1, Math.round(s.playSeconds / 60))} minutes`;
+    const describe = (s: SaveData) => `Chapter ${CHAPTERS[s.chapter].word}, level ${s.stats.level}, ${minutes(s)}`;
     file.addEventListener('change', () => { void (async () => {
       const chosen = file.files?.[0]; if (!chosen) return;
       const saves = chosen.size < 4e6 ? parseBackup(await chosen.text()) : null;
@@ -199,7 +201,7 @@ export class PauseMenu {
   }
   /** What Kael did in this chapter, by the names of the decisions. */
   private deeds(ids: string[]): HTMLElement { return el('ul', { class: 'deeds' }, ...this.game.state.data.decisions.filter((x) => ids.includes(x.id)).map((x) => el('li', { text: controls.fill(x.text) }))); }
-  private tally(found: string): HTMLElement { const d = this.game.state.data; return el('p', { class: 'sub', text: `Level ${d.stats.level}. ${Math.max(1, Math.round(d.playSeconds / 60))} minutes. ${found}` }); }
+  private tally(found: string): HTMLElement { const d = this.game.state.data; return el('p', { class: 'sub', text: `Level ${d.stats.level}. ${minutes(d)}. ${found}` }); }
   private found(what: string): string { const { finds } = CHAPTERS[this.game.chapter], { flags } = this.game.state.data; return `${finds.filter((f) => flags[f]).length} of ${finds.length} ${what} found.`; }
   /** The end of Chapter Two, which leads on into the city. */
   partEnd(): Promise<Onward> {

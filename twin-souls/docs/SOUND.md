@@ -32,6 +32,8 @@ These are design choices, not findings.
 | Tunnels | Slow harp and voices on D | Dripping water, a low hum |
 | Sanctuary | Voices and a small bell on G | Running water, drips, a low hum |
 | The mountain | A Dorian, about 56 beats a minute. Voices, flute, harp | Wind, a far-off stream, a distant chime |
+| Ostrey, the King's city | E Aeolian, about 54 beats a minute, with long pauses. Harp, flute, voices and a small bell | Water in the canal, a slow wind, a distant chime. No birds |
+| The palace | Very slow voices and bell on E | A low hum, a little wind, drips |
 | Fights | A piece for each chapter, in the same mode as the rest of it | The same sounds, at half their level |
 
 ## What the weather and the night do

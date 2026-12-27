@@ -117,6 +117,18 @@ Each chapter has its own save under its own name. Beginning Chapter Two copies t
 
 The words are in `data/cairnhold.ts` and `data/finale.ts`. `story/Finale.ts` runs the scenes after the roll. Each part sets a flag when it is won, so if the page is closed, the ending carries on from the last part that was won.
 
+**Chapter Three works in the same way.** The city stands two kilometres east. `src/data/chapters.ts` lists what each chapter is made of (its objectives, patrols and things to find), and the rest of the game asks that table.
+
+| File | What it decides |
+|---|---|
+| `src/world/CityShape.ts`, `src/world/City.ts` | Where the streets, canal, tower and palace are, and what is built there |
+| `src/data/city.ts`, `src/data/cityTalk.ts` | The story: objectives, things to find, hints and every conversation |
+| `src/story/CityPuzzles.ts` | The locks, the ropes and the kings as plain rules. A test solves the locks from every state that a player can reach |
+| `src/story/CityLife.ts` | The cat, the water, the statues and the hints |
+| `src/story/CityFinale.ts` | The great scenes |
+
+The cat follows a trail of points that Kael has walked through. If it falls too far behind, it appears beside him again, so it can never be lost. Its name is kept in the save, and `{cat}` in any sentence is replaced by it, in the same way that `{jump}` is replaced by the player's key.
+
 **Bosses.** What makes a boss different is a rule, not a bigger number. The rules are in `combat/BossRules.ts`, with their settings at the top. Health and blows are in `data/enemies.ts`. After changing either, run `npm run fights`. On Normal, a skilled player should beat each boss more than eight times in ten, one with good timing more than half the time, and one with ordinary timing now and then. On Story, everybody should get through. What enemies do on each difficulty is in `DIFFICULTY` in `data/balance.ts`. A unit test fails if this stops being true.
 
 ### Collision uses simple shapes
@@ -206,6 +218,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | What each controller button does | `src/game/Gamepad.ts`, and its name on the screen in `src/game/Controls.ts` |
 | Objectives, and where the yellow star points | `target` in `src/data/quests.ts` and `src/data/mountain.ts` |
 | Anything said or found in Chapter Two | `src/data/mountain.ts` |
+| Anything said or found in Chapter Three | `src/data/city.ts` and `src/data/cityTalk.ts` |
 | Where buildings and roads stand | `src/data/village.ts` |
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small |
