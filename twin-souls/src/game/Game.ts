@@ -248,7 +248,7 @@ export class Game {
     this.input.endFrame(); // The key that closed the conversation must not start another.
   }
   async fight(o: FightOptions): Promise<Outcome> {
-    this.life.clearTheWay(); this.cityLife.clearTheWay();
+    this.life.clearTheWay(); this.cityLife.clearTheWay(o.actors[0]);
     const companion = this.chapter === 1 && this.story.corin && this.state.has('corin_saved') ? { name: 'Corin', power: 9 } : this.story.ally ? allyWith(this.state.data.flags) : undefined;
     const outcome = await this.stage.run({ ...o, ally: o.ally ?? companion }); this.state.mode = 'dialogue'; return outcome;
   }

@@ -14,7 +14,7 @@ import type { MaterialKey, Materials } from '../world/Materials';
 import { MoonEdgePlugin } from '../world/Shaders';
 import { MODEL_FILES } from './Appearance';
 
-interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array }
+export interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array }
 interface Packed { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string }
 interface Joint { name: string; parent: number; at: [number, number, number]; inverse: number[] }
 interface Model { pieces: Piece[]; joints: Joint[] }
@@ -24,8 +24,8 @@ const models = new Map<string, Model>();
 /** Downloads every model. Call once, before the game is built. */
 export async function loadPeople(): Promise<void> {
   await MeshoptDecoder.ready;
-  await Promise.all(MODEL_FILES.map(async (name) => {
-    const reply = await fetch(asset(`people/${name}.glb`));
+  await Promise.all([...MODEL_FILES.map((name) => ['people', name]), ['animals', 'cat']].map(async ([folder, name]) => {
+    const reply = await fetch(asset(`${folder}/${name}.glb`));
     if (!reply.ok) throw new Error(`Model ${name} could not be loaded (${reply.status}).`);
     models.set(name, read(await reply.arrayBuffer()));
   }));
@@ -64,8 +64,8 @@ export function read(file: ArrayBuffer): Model {
 
 export interface Figure { joints: Record<string, TransformNode>; meshes: Mesh[]; skeleton: Skeleton }
 
-/** Creates one person from a loaded model. The returned joints are ordinary nodes: turn them and the body follows. */
-export function createFigure(scene: Scene, materials: Materials, file: string, parent: TransformNode, look: { dead?: boolean; eyes?: [number, number, number] }): Figure {
+/** A loaded model and its joints, ready to have surfaces put on it. The joints are ordinary nodes: turn them and the body follows. */
+export function createSkeleton(scene: Scene, file: string, parent: TransformNode): { model: Model; joints: Record<string, TransformNode>; skeleton: Skeleton } {
   const model = models.get(file);
   if (!model) throw new Error(`Model ${file} has not been loaded.`);
   const skeleton = new Skeleton(file, file, scene), nodes: TransformNode[] = [], bones: Bone[] = [], bind: Matrix[] = [], joints: Record<string, TransformNode> = {};
@@ -75,6 +75,12 @@ export function createFigure(scene: Scene, materials: Materials, file: string, p
     const local = j.parent < 0 ? world : world.multiply(Matrix.Invert(bind[j.parent])), bone = new Bone(j.name, skeleton, j.parent < 0 ? null : bones[j.parent], Matrix.Translation(...j.at), null, local, i);
     bone.linkTransformNode(node); bones.push(bone);
   });
+  return { model, joints, skeleton };
+}
+
+/** Creates one person from a loaded model. */
+export function createFigure(scene: Scene, materials: Materials, file: string, parent: TransformNode, look: { dead?: boolean; eyes?: [number, number, number] }): Figure {
+  const { model, joints, skeleton } = createSkeleton(scene, file, parent);
   const meshes = model.pieces.map((p) => {
     const mesh = new Mesh(p.material, scene), data = new VertexData();
     data.positions = p.positions; data.normals = p.normals; data.uvs = p.uvs; data.colors = p.colours; data.indices = p.indices; data.matricesIndices = p.joints; data.matricesWeights = p.weights;

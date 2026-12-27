@@ -1,5 +1,5 @@
 /**
- * Animals. PLACEHOLDER models made of simple shapes, like the people. Each has one body and, for the larger ones, four legs
+ * Animals. PLACEHOLDER models made of simple shapes. The cat has a proper model, in Cat.ts. Each has one body and, for the larger ones, four legs
  * that swing. What an animal decides to do is in story/VillageLife.ts; this file only moves and draws it.
  */
 import { TransformNode, type AbstractMesh, type Scene } from '@babylonjs/core';
@@ -7,14 +7,12 @@ import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { MeshBatch } from './MeshBatch';
 
-/** How far back a sitting cat leans, in radians. */
-const SIT = 0.55;
-export type AnimalKind = 'dog' | 'ewe' | 'deer' | 'hen' | 'crow' | 'cat';
+export type AnimalKind = 'dog' | 'ewe' | 'deer' | 'hen' | 'crow';
 type Rgb = [number, number, number];
 
-interface Shape { /** Shoulder height, which is where the legs hang from. */ hip: number; legs?: { x: number; front: number; back: number; thick: number; tint: Rgb; /** Colour of the feet, if they differ. */ feet?: Rgb }; stride: number; body: (b: MeshBatch) => void }
+interface Shape { /** Shoulder height, which is where the legs hang from. */ hip: number; legs?: { x: number; front: number; back: number; thick: number; tint: Rgb }; stride: number; body: (b: MeshBatch) => void }
 
-const DOG: Rgb = [0.2, 0.13, 0.075], DOG_DARK: Rgb = [0.075, 0.055, 0.045], WOOL: Rgb = [0.5, 0.46, 0.39], FACE: Rgb = [0.09, 0.075, 0.065], DEER: Rgb = [0.27, 0.165, 0.09], HEN: Rgb = [0.33, 0.17, 0.08], CROW: Rgb = [0.022, 0.022, 0.03], CAT: Rgb = [0.028, 0.027, 0.03], CAT_WHITE: Rgb = [0.82, 0.79, 0.74];
+const DOG: Rgb = [0.2, 0.13, 0.075], DOG_DARK: Rgb = [0.075, 0.055, 0.045], WOOL: Rgb = [0.5, 0.46, 0.39], FACE: Rgb = [0.09, 0.075, 0.065], DEER: Rgb = [0.27, 0.165, 0.09], HEN: Rgb = [0.33, 0.17, 0.08], CROW: Rgb = [0.022, 0.022, 0.03];
 const SHAPES: Record<AnimalKind, Shape> = {
   dog: { hip: 0.4, stride: 9, legs: { x: 0.09, front: 0.2, back: -0.2, thick: 0.07, tint: DOG_DARK }, body: (b) => {
     b.ball('cloth', 0, 0.47, 0.12, 0.27, 0.31, 0.44, { tint: DOG }); b.ball('cloth', 0, 0.47, -0.16, 0.23, 0.26, 0.42, { tint: DOG }); b.ball('cloth', 0, 0.43, 0.2, 0.2, 0.26, 0.24, { tint: [0.34, 0.28, 0.2] });
@@ -36,54 +34,22 @@ const SHAPES: Record<AnimalKind, Shape> = {
     b.ball('cloth', 0, 0.2, 0, 0.17, 0.18, 0.27, { tint: HEN }); b.box('cloth', 0, 0.22, -0.14, 0.05, 0.13, 0.09, { rx: -0.5, tint: [0.14, 0.08, 0.05] }); b.ball('cloth', 0, 0.33, 0.12, 0.085, 0.13, 0.085, { tint: HEN });
     b.box('cloth', 0, 0.38, 0.12, 0.014, 0.045, 0.07, { tint: [0.5, 0.03, 0.02] }); b.box('gold', 0, 0.325, 0.18, 0.02, 0.02, 0.045, { tint: 0.8 }); for (const s of [-1, 1]) b.box('gold', s * 0.04, 0, 0, 0.014, 0.13, 0.014, { tint: 0.7 });
   } },
-  // Black, with a white face, chest and feet.
-  cat: { hip: 0.17, stride: 13, legs: { x: 0.042, front: 0.105, back: -0.115, thick: 0.042, tint: CAT, feet: CAT_WHITE }, body: (b) => {
-    b.ball('hair', 0, 0.205, 0.06, 0.125, 0.145, 0.21, { tint: CAT }); b.ball('hair', 0, 0.205, -0.09, 0.13, 0.145, 0.22, { tint: CAT }); b.ball('hair', 0, 0.19, 0.135, 0.085, 0.125, 0.09, { tint: CAT_WHITE }); b.ball('hair', 0, 0.15, 0.02, 0.085, 0.06, 0.2, { tint: CAT_WHITE });
-    b.beam('hair', [0, 0.22, 0.11], [0, 0.285, 0.165], 0.095, { tint: CAT }); b.ball('hair', 0, 0.305, 0.195, 0.142, 0.125, 0.128, { tint: CAT }); b.ball('hair', 0, 0.278, 0.243, 0.08, 0.062, 0.058, { tint: CAT_WHITE }); b.ball('hair', 0, 0.32, 0.243, 0.026, 0.08, 0.034, { tint: CAT_WHITE }); b.ball('black', 0, 0.29, 0.272, 0.016, 0.01, 0.01);
-    for (const s of [-1, 1]) {
-      b.cylinder('hair', s * 0.045, 0.35, 0.185, 0.032, 0.062, { sides: 4, top: 0.05, rz: s * -0.18, tint: CAT }); b.ball('gold', s * 0.036, 0.318, 0.25, 0.026, 0.023, 0.014, { tint: [0.75, 1, 0.3] }); b.ball('black', s * 0.036, 0.318, 0.2565, 0.009, 0.02, 0.006);
-      for (let i = -1; i <= 1; i++) b.beam('paper', [s * 0.034, 0.276 + i * 0.006, 0.26], [s * 0.115, 0.28 + i * 0.016, 0.25], 0.0025, { tint: 1.2 });
-    }
-    b.beam('hair', [0, 0.24, -0.18], [0, 0.31, -0.27], 0.032, { tint: CAT }); b.beam('hair', [0, 0.305, -0.265], [0.015, 0.42, -0.29], 0.028, { tint: CAT }); b.beam('hair', [0.015, 0.415, -0.29], [0.03, 0.47, -0.25], 0.026, { tint: CAT_WHITE });
-  } },
   crow: { hip: 0.1, stride: 14, body: (b) => {
     b.ball('cloth', 0, 0.14, 0, 0.11, 0.12, 0.25, { tint: CROW }); b.ball('cloth', 0, 0.22, 0.11, 0.08, 0.08, 0.09, { tint: CROW }); b.box('black', 0, 0.205, 0.18, 0.02, 0.024, 0.07); b.box('cloth', 0, 0.12, -0.17, 0.07, 0.02, 0.14, { rx: -0.15, tint: CROW });
     for (const s of [-1, 1]) b.box('black', s * 0.025, 0, 0.01, 0.01, 0.09, 0.01);
   } },
 };
 
-export class Animal {
+/** Something on four legs, or two, with a place in the world. Knows how to walk about, but not what it looks like. */
+export abstract class Creature {
   readonly root: TransformNode;
   readonly meshes: AbstractMesh[] = [];
-  private readonly body: TransformNode;
-  private readonly limbs: { node: TransformNode; phase: number }[] = [];
-  private readonly wings: { node: TransformNode; side: number }[] = [];
-  private readonly shape: Shape;
-  private time = Math.random() * 9;
-  private stride = 0;
   speed = 0;
   /** Lying or sitting down. */
   resting = false;
-  flying = false;
-
-  constructor(scene: Scene, materials: Materials, readonly kind: AnimalKind, public x: number, public y: number, public z: number, public yaw = Math.random() * 6) {
-    this.shape = SHAPES[kind];
-    this.root = new TransformNode(`animal:${kind}`, scene); this.body = new TransformNode(`${kind}:body`, scene); this.body.parent = this.root;
-    const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); this.meshes.push(...b.build(kind, scene, materials, parent, false)); };
-    part(this.body, this.shape.body);
-    const { legs, hip } = this.shape;
-    if (legs) for (const [s, z, phase] of [[-1, legs.front, 0], [1, legs.front, Math.PI], [-1, legs.back, Math.PI], [1, legs.back, 0]] as const) {
-      const node = new TransformNode(`${kind}:leg`, scene); node.parent = this.body; node.position.set(s * legs.x, hip, z);
-      part(node, (b) => { b.cylinder(legs.feet ? 'hair' : 'cloth', 0, -hip, 0, legs.thick * 0.75, hip + Math.min(0.08, hip * 0.25), { sides: 7, top: 1.6, tint: legs.tint }); if (legs.feet) b.ball('hair', 0, -hip + 0.018, 0.012, legs.thick * 1.25, 0.05, legs.thick * 1.7, { tint: legs.feet }); }); this.limbs.push({ node, phase });
-    }
-    if (kind === 'crow') for (const side of [-1, 1]) {
-      const node = new TransformNode('crow:wing', scene); node.parent = this.body; node.position.set(side * 0.04, 0.17, 0.01);
-      part(node, (b) => b.box('cloth', side * 0.15, 0, -0.02, 0.3, 0.014, 0.14, { tint: CROW })); this.wings.push({ node, side });
-    }
-    this.meshes.forEach((m) => { m.isPickable = false; });
-    if (kind === 'cat') this.root.scaling.setAll(1.25); // A big cat, so that the player can find it in a street.
-    this.show();
-  }
+  constructor(name: string, scene: Scene, public x: number, public y: number, public z: number, public yaw: number) { this.root = new TransformNode(name, scene); }
+  /** Moves the body. Called in every mode. */
+  abstract update(dt: number): void;
 
   /** Takes a step towards a point, sliding along walls. Returns the distance left. */
   walk(x: number, z: number, speed: number, dt: number, collision: CollisionWorld): number {
@@ -98,21 +64,47 @@ export class Animal {
   place(x: number, y: number, z: number, yaw = this.yaw): void { this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.show(); }
   distanceTo(x: number, z: number): number { return Math.hypot(this.x - x, this.z - z); }
   show(): void { this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.yaw; }
+  setVisible(on: boolean): void { if (this.root.isEnabled() !== on) this.root.setEnabled(on); }
+  dispose(): void { this.root.dispose(); }
+}
+
+export class Animal extends Creature {
+  private readonly body: TransformNode;
+  private readonly limbs: { node: TransformNode; phase: number }[] = [];
+  private readonly wings: { node: TransformNode; side: number }[] = [];
+  private readonly shape: Shape;
+  private time = Math.random() * 9;
+  private stride = 0;
+  flying = false;
+
+  constructor(scene: Scene, materials: Materials, readonly kind: AnimalKind, x: number, y: number, z: number, yaw = Math.random() * 6) {
+    super(`animal:${kind}`, scene, x, y, z, yaw); this.shape = SHAPES[kind];
+    this.body = new TransformNode(`${kind}:body`, scene); this.body.parent = this.root;
+    const part = (parent: TransformNode, build: (b: MeshBatch) => void) => { const b = new MeshBatch(); build(b); this.meshes.push(...b.build(kind, scene, materials, parent, false)); };
+    part(this.body, this.shape.body);
+    const { legs, hip } = this.shape;
+    if (legs) for (const [s, z, phase] of [[-1, legs.front, 0], [1, legs.front, Math.PI], [-1, legs.back, Math.PI], [1, legs.back, 0]] as const) {
+      const node = new TransformNode(`${kind}:leg`, scene); node.parent = this.body; node.position.set(s * legs.x, hip, z);
+      part(node, (b) => { b.cylinder('cloth', 0, -hip, 0, legs.thick * 0.75, hip + Math.min(0.08, hip * 0.25), { sides: 7, top: 1.6, tint: legs.tint }); }); this.limbs.push({ node, phase });
+    }
+    if (kind === 'crow') for (const side of [-1, 1]) {
+      const node = new TransformNode('crow:wing', scene); node.parent = this.body; node.position.set(side * 0.04, 0.17, 0.01);
+      part(node, (b) => b.box('cloth', side * 0.15, 0, -0.02, 0.3, 0.014, 0.14, { tint: CROW })); this.wings.push({ node, side });
+    }
+    this.meshes.forEach((m) => { m.isPickable = false; });
+    this.show();
+  }
 
   /** Moves legs, wings and breathing. Called in every mode. */
   update(dt: number): void {
     this.time += dt; this.stride += dt * this.shape.stride * Math.min(1.6, this.speed / 2.4);
     const moving = this.speed > 0.1, swing = moving ? Math.min(0.75, 0.25 + this.speed * 0.09) : 0;
-    // A cat sits up, with its hind legs folded under it. The others lie down.
-    const sits = this.resting && this.kind === 'cat';
-    for (const l of this.limbs) { const front = l.node.position.z > 0, want = sits ? (front ? SIT : SIT - 1.45) : this.resting ? (front ? -1.35 : 1.35) : Math.sin(this.stride + l.phase) * swing; l.node.rotation.x += (want - l.node.rotation.x) * Math.min(1, dt * 12); }
-    const low = sits ? -0.035 : this.resting ? -this.shape.hip * 0.72 : moving ? Math.abs(Math.sin(this.stride)) * 0.03 : Math.sin(this.time * 2) * 0.004;
+    for (const l of this.limbs) { const front = l.node.position.z > 0, want = this.resting ? (front ? -1.35 : 1.35) : Math.sin(this.stride + l.phase) * swing; l.node.rotation.x += (want - l.node.rotation.x) * Math.min(1, dt * 12); }
+    const low = this.resting ? -this.shape.hip * 0.72 : moving ? Math.abs(Math.sin(this.stride)) * 0.03 : Math.sin(this.time * 2) * 0.004;
     this.body.position.y += (low - this.body.position.y) * Math.min(1, dt * 8);
     // Small birds dip to peck when they are standing still.
     const peck = !this.limbs.length && !moving && !this.flying && Math.sin(this.time * 0.9) > 0.55 ? 0.5 + Math.sin(this.time * 9) * 0.25 : 0;
-    this.body.rotation.x += ((sits ? -SIT : peck) - this.body.rotation.x) * Math.min(1, dt * 10);
+    this.body.rotation.x += (peck - this.body.rotation.x) * Math.min(1, dt * 10);
     for (const w of this.wings) { w.node.rotation.z = this.flying ? w.side * Math.sin(this.time * 24) * 0.9 : w.side * -1.25; w.node.scaling.x = this.flying ? 1.25 : 0.6; }
   }
-  setVisible(on: boolean): void { if (this.root.isEnabled() !== on) this.root.setEnabled(on); }
-  dispose(): void { this.root.dispose(); }
 }

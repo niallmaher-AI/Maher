@@ -348,7 +348,7 @@ export class StoryManager {
     if (kind === 'sluice') return g.cityLife.turnWheel(Number(id));
     if (kind === 'pull') return g.cityLife.pullRope(Number(id));
     if (kind === 'tap') return g.underLife.turnTap(Number(id));
-    if (kind === 'king') return g.cityLife.turnKing(Number(id));
+    if (kind === 'king' && Number(id) >= 0) return g.cityLife.turnKing(Number(id));
     const actions: Record<string, () => void> = {
       meet_corin: () => { void this.meetCorin(); },
       corin_vents: () => { void g.playScene(() => g.dialogue.run('corin_vents')); },

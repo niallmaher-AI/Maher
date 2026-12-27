@@ -8,7 +8,7 @@ import { controls } from '../game/Controls';
 import type { Game } from '../game/Game';
 import type { InteractionDef } from '../data/interactions';
 import { Actor } from '../world/Actor';
-import { Animal } from '../world/Animals';
+import { Cat } from '../world/Cat';
 import { HEARTH, ROPES, WHEELS } from '../world/City';
 import { BARGE, CANAL, CISTERN, COURT, CX, deckAt, LANE, LODGING, STATUES, TOWER, waterAt, within } from '../world/CityShape';
 import { bargeFloat, bargeFree, FACING, KINGS, KINGS_ANSWER, KINGS_START, kingsSolved, locksSolved, LOCKS_START, nextWheel, PLATES, pull, readKings, readMarks, readRung, RINGING, turnKing, turnWheel } from './CityPuzzles';
@@ -22,8 +22,12 @@ export const tidyName = (typed: string): string => typed.replace(/[{}<>\s]+/g, '
 
 type Puzzle = keyof typeof CITY_HINTS;
 
+interface Spot { x: number; z: number; yaw: number }
+/** Seconds until the cat is under Kael's hand, and until he has finished. */
+const COME = 0.7, STROKED = 3.9;
+
 export class CityLife {
-  cat: Animal | null = null;
+  cat: Cat | null = null;
   private kings: Actor[] = [];
   private hearth: { light: { enabled: boolean } | null; mesh: { isVisible: boolean } } | null = null;
   /** The height of the water in each pound, and of the barge, as they are drawn. */
@@ -40,6 +44,10 @@ export class CityLife {
   private mewIn = 4;
   private lookIn = 0;
   private renaming = false;
+  /** Being stroked: where the cat and Kael were, and where she walks to, so as to be under his hand. */
+  private petting: { time: number; stood: { x: number; z: number }; from: Spot; to: Spot } | null = null;
+  /** Running from a fight: which way, and for how much longer she can still be seen. */
+  private slipping: { x: number; z: number; left: number } | null = null;
   constructor(private readonly game: Game) {}
   /** Is Kael in Ostrey? The locks, the ropes and the statues are only there. */
   private get here(): boolean { return this.game.chapter === 3; }
@@ -55,8 +63,8 @@ export class CityLife {
   reset(): void {
     controls.words.cat = this.catName; if (!this.here && !this.follows) { this.cat?.setVisible(false); return; }
     const g = this.game, s = g.state;
-    if (!this.cat) { this.cat = new Animal(g.scene, g.world.materials, 'cat', ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes); }
-    this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false;
+    if (!this.cat) { this.cat = new Cat(g.scene, ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes.filter((m) => m.name !== 'catWhisker')); }
+    this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false; this.petting = this.slipping = null; this.cat.scared = false;
     if (!this.here) { this.bringCat(); return; }
     if (!this.kings.length) {
       const { root } = g.world.city!;
@@ -73,6 +81,7 @@ export class CityLife {
     if (!s.has('cat_fate')) { c.place(CX + 28.4, -1.47, -19.66, 3.5); c.resting = true; }
     else if (s.has('cat_with')) this.bringCat();
     else { c.place(...CAT_HOME, 0.9); c.resting = true; }
+    c.asleep = s.data.flags.cat_fate === 'saved' && !s.has('cat_with');
   }
   /** Out of the cistern and on to the quay, beside Kael. */
   landCat(): void { const p = this.game.player; this.cat!.place(p.x + 0.9, 0, p.z + 0.5, 2.6); this.cat!.resting = false; }
@@ -91,28 +100,52 @@ export class CityLife {
   purr(): void { this.game.audio.play('purr'); }
 
   offers(): { x: number; y: number; z: number; radius: number; prompt: string; use: () => void; quiet: boolean }[] {
-    const g = this.game, s = g.state, c = this.cat; if (!(this.here || this.follows) || !c || s.data.flags.cat_fate !== 'saved') return [];
+    const g = this.game, s = g.state, c = this.cat; if (!(this.here || this.follows) || !c || s.data.flags.cat_fate !== 'saved' || this.petting) return [];
     const talk = (id: string) => () => { void g.playScene(async () => { await g.dialogue.run(id); if (this.renaming || (s.has('cat_with') && !s.has('cat_name'))) { this.renaming = false; await this.nameCat(); } }).then(() => { if (!s.has('cat_with')) this.placeCat(); g.save(); }); }, at = { x: c.x, y: c.y, z: c.z };
     if (!s.has('cat_with')) return [{ ...at, radius: 1.8, prompt: s.has('cat_name') ? `Greet ${this.catName}` : 'Greet the cat', use: talk('cat_home'), quiet: false }];
     const home = this.here && within({ minX: LODGING.x - 4.5, maxX: LODGING.x + 4.5, minZ: LODGING.z - 4.2, maxZ: LODGING.z + 4.2 }, g.player.x, g.player.z);
     return [{ ...at, radius: 1.3, prompt: home ? `Settle ${this.catName}` : `Stroke ${this.catName}`, use: home ? talk('cat_wait') : () => this.stroke(), quiet: true }];
   }
-  private stroke(): void { const p = this.game.player, c = this.cat!; this.game.kael.play('reach'); this.purr(); c.turn(Math.atan2(p.x - c.x, p.z - c.z), 1); c.resting = true; this.catStuck = 0; }
+  /** The cat comes and stands sideways in front of Kael, and he goes down on one knee. Walking away ends it. */
+  private stroke(): void {
+    if (this.petting) return;
+    const g = this.game, p = g.player, c = this.cat!, yaw = Math.atan2(c.x - p.x, c.z - p.z), x = p.x + Math.sin(yaw) * 0.6, z = p.z + Math.cos(yaw) * 0.6, there = g.world.collision, clear = !there.push(x, z, p.y, 0.2).hit && Math.abs(there.groundAt(x, z, p.y, 0.6) - p.y) < 0.15;
+    // Whichever side is the smaller turn for her.
+    const side = Math.sin(c.yaw - yaw) >= 0 ? 1 : -1, from = { x: c.x, z: c.z, yaw: c.yaw };
+    this.petting = { time: 0, stood: { x: p.x, z: p.z }, from, to: { ...(clear ? { x, z } : from), yaw: yaw + side * Math.PI / 2 } }; p.place(p.x, p.y, p.z, yaw); c.resting = false; c.stroke(0); this.purr(); this.catStuck = 0; g.kael.play('reach');
+  }
+  private strokeCat(dt: number): void {
+    const g = this.game, p = g.player, c = this.cat!, now = this.petting!, before = now.time; now.time += dt; c.speed = 0; this.catStuck = 0;
+    if (Math.hypot(p.x - now.stood.x, p.z - now.stood.z) > 0.08 || now.time > STROKED) { if (now.time <= STROKED) g.kael.clear(); c.stroke(0); this.petting = null; return; }
+    if (before < COME) { const k = Math.min(1, now.time / COME), { from, to } = now; c.place(from.x + (to.x - from.x) * k, c.y, from.z + (to.z - from.z) * k); c.turn(to.yaw, dt * 1.3); } else c.turn(now.to.yaw, dt);
+    if (before < 0.35 && now.time >= 0.35) g.kael.play('stroke');
+    if (before < COME && now.time >= COME) c.stroke(STROKED - COME);
+  }
 
   /** The cat catches up, just behind Kael. */
-  private bringCat(): void {
+  private bringCat(farthest = 1.8): void {
     const { player: p, world } = this.game, c = world.collision;
-    for (const turn of [Math.PI, 2.4, -2.4, 1.6, -1.6, 0]) for (const far of [1.8, 1.1]) {
+    for (const far of [6, 4, 1.8, 1.1]) for (const turn of [Math.PI, 2.4, -2.4, 1.6, -1.6, 0]) {
+      if (far > farthest) continue;
       const x = p.x + Math.sin(p.yaw + turn) * far, z = p.z + Math.cos(p.yaw + turn) * far, y = c.groundAt(x, z, p.y, 0.6);
-      if (!c.push(x, z, y, 0.2).hit && Math.abs(y - p.y) < 0.7) { this.cat!.place(x, y, z, p.yaw); this.catStuck = 0; this.trail = []; return; }
+      if (!c.push(x, z, y, 0.2).hit && Math.abs(y - p.y) < 0.7 && (far < 2 || c.ray(x, y + 0.35, z, p.x, p.y + 0.35, p.z) === 1)) { this.cat!.place(x, y, z, p.yaw); this.catStuck = 0; this.trail = []; return; }
     }
   }
-  /** Before the first blow. The cat is out of sight until the fight is over, and nothing can hurt it. */
-  clearTheWay(): void { if (this.withKael) { this.cat!.speed = 0; this.catStuck = 99; } }
+  /** Before the first blow. The cat runs from the danger, is out of sight until the fight is over, and nothing can hurt it. */
+  clearTheWay(danger?: { x: number; z: number }): void {
+    if (!this.withKael) return;
+    const c = this.cat!, p = this.game.player, ray = this.game.world.collision, from = danger ?? p; this.petting = null; c.stroke(0); c.speed = 0; this.catStuck = 99;
+    // The longest clear way out, preferring those that lead away.
+    let best = 0, way = 0; const away = Math.atan2(c.x - from.x, c.z - from.z);
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, room = ray.ray(c.x, c.y + 0.35, c.z, c.x + Math.sin(a) * 12, c.y + 0.35, c.z + Math.cos(a) * 12) * (1.3 + Math.cos(a - away)); if (room > best) { best = room; way = a; } }
+    this.slipping = c.distanceTo(p.x, p.z) < 14 ? { x: c.x + Math.sin(way) * 12, z: c.z + Math.cos(way) * 12, left: 1.5 } : null; c.scared = true;
+  }
+  private slipAway(dt: number): void { const s = this.slipping!, c = this.cat!; if ((s.left -= dt) < 0 || c.walk(s.x, s.z, 7.6, dt, this.game.world.collision) < 0.5) { this.slipping = null; c.speed = 0; } }
 
   private moveCat(dt: number): void {
     const g = this.game, c = this.cat!, p = g.player, collision = g.world.collision; if (!g.state.has('cat_with')) return;
-    if (this.catStuck > 90) { this.bringCat(); return; }
+    if (this.catStuck > 90) { c.scared = false; this.slipping = null; this.bringCat(6); return; } // Back from wherever it hid.
+    if (this.petting) { this.strokeCat(dt); return; }
     const away = c.distanceTo(p.x, p.z), find = this.scent();
     let to: { x: number; z: number } | null = null;
     if (this.guide && (this.guide.left -= dt) > 0) to = this.guide; else { this.guide = null; if (find) to = { x: find.at[0], z: find.at[2] }; }
@@ -130,7 +163,7 @@ export class CityLife {
     if (away > 2.1 || (away > 1.5 && c.speed > 0)) {
       const sees = (x: number, z: number) => collision.ray(c.x, c.y + 0.35, c.z, x, c.y + 0.35, z) === 1;
       const goal = sees(p.x, p.z) ? [p.x, p.z] : [...this.trail].reverse().find(([x, z]) => sees(x, z)) ?? [p.x, p.z];
-      c.walk(goal[0], goal[1], away > 6 ? 8.4 : away > 3.4 ? 5.2 : 2.6, dt, collision);
+      c.walk(goal[0], goal[1], away > 6 ? 8.4 : away > 3.4 ? 5.2 : p.speed > 0.5 ? 2.6 : 1.3, dt, collision);
     } else c.speed = 0;
   }
   /** The nearest hidden thing that Kael has not found, or the way behind the almshouse. */
@@ -146,7 +179,7 @@ export class CityLife {
   grating(): void {
     const g = this.game; if (!this.withKael) { g.hud.think('Barred, and the catch is on the inside. A person could not get through that. A smaller sort of person might.'); return; }
     void g.playScene(async () => {
-      const c = this.cat!, x = LANE.minX + 2; g.hud.hush(); c.place(x, 0, LANE.minZ - 1); await g.clock.tween(1.1, (k) => { c.speed = 2; c.place(x, 0, LANE.minZ - 1 + k * 2.4, 0); }); c.speed = 0;
+      const c = this.cat!, x = LANE.minX + 2; g.hud.hush(); c.place(x, 0, LANE.minZ - 1); await g.clock.tween(1.1, (k) => { c.resting = false; c.place(x, 0, LANE.minZ - 1 + k * 2.4, 0); });
       await g.clock.wait(0.5); g.audio.play('knock'); await g.clock.wait(0.7); g.state.set('ch3_grating'); g.audio.play('stone'); await g.clock.wait(1.2);
       g.consequences.apply([{ xp: 20 }]); g.hud.think(`${this.catName} sat on the catch. I am choosing to believe that it was on purpose.`);
     }).then(() => g.save());
@@ -238,8 +271,10 @@ export class CityLife {
     if (!this.cat || !(this.here || this.follows)) return;
     if (this.here) this.moveThings(dt);
     const g = this.game, s = g.state, p = g.player, fate = s.data.flags.cat_fate;
-    const fighting = s.mode === 'combat' || this.catStuck > 90, seen = fate !== 'lost' && !(fighting && s.has('cat_with')) && !g.cinema.playing && this.cat.distanceTo(p.x, p.z) < 60 && Math.abs(this.cat.y - p.y) < 8;
-    this.cat.setVisible(seen); if (seen) this.cat.update(dt);
+    const fighting = s.mode === 'combat' || this.catStuck > 90, seen = fate !== 'lost' && !(fighting && s.has('cat_with') && !this.slipping) && !g.cinema.playing && this.cat.distanceTo(p.x, p.z) < 60 && Math.abs(this.cat.y - p.y) < 8;
+    if (this.slipping && !g.cinema.playing) this.slipAway(dt);
+    this.cat.watching = s.mode === 'dialogue' || p.speed < 0.5 ? { x: p.x, y: p.y + 1.6, z: p.z } : null;
+    this.cat.setVisible(seen); if (seen) { this.cat.update(dt); const eye = g.scene.activeCamera!.globalPosition; this.cat.groom(Math.hypot(eye.x - this.cat.x, eye.y - this.cat.y, eye.z - this.cat.z)); }
   }
   /** The water, the barge, the statues and the fire in Kael's own hearth. */
   private moveThings(dt: number): void {

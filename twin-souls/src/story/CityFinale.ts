@@ -45,7 +45,7 @@ export class CityFinale {
       await g.dialogue.run('cat_meet');
       if (s.data.flags.cat_fate === 'saved') {
         g.audio.play('stone'); g.audio.play('crumble');
-        await g.fade(async () => { this.arrive(CX + 21.6, 0, -21.6, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; c.turn(-0.4, 1); c.resting = true; g.camera.frame(new Vector3(c.x + 0.75, 0.62, c.z + 1.25), new Vector3(c.x - 0.12, 0.3, c.z)); });
+        await g.fade(async () => { this.arrive(CX + 21.6, 0, -21.6, 0.9); g.cityLife.landCat(); const c = g.cityLife.cat!; c.turn(-0.4, 1); c.resting = true; c.wash(6); g.camera.frame(new Vector3(c.x + 0.8, 0.66, c.z + 1.3), new Vector3(c.x - 0.12, 0.06, c.z)); });
         g.cityLife.purr(); await g.dialogue.run('cat_keep');
         if (s.has('cat_with')) await g.cityLife.nameCat(); else await g.fade(async () => { g.cityLife.reset(); });
       } else if (s.data.flags.cat_fate === 'lost') { await g.fade(async () => { this.arrive(last ? CX + 6.8 : CX + 27, 0, last ? -16 : CISTERN.minZ - 2, last ? 0 : Math.PI); }); }
@@ -110,11 +110,11 @@ export class CityFinale {
       g.audio.play('page'); await g.dialogue.run('city_slab'); g.save();
       await this.march(); await g.fade(async () => {
         this.dismiss('column'); g.world.city!.root.setEnabled(true); this.arrive(CX - 3.6, 0, 105.5, Math.PI / 2);
-        if (g.cityLife.withKael) g.cityLife.cat!.place(CX - 2.75, 0, 104.4, 1.1);
+        if (g.cityLife.withKael) { const c = g.cityLife.cat!; c.place(CX - 1.9, g.world.collision.groundAt(CX - 1.9, 103.55, 1, 0.6), 103.55, -0.55); c.resting = false; c.scared = true; }
         g.camera.frame(new Vector3(CX - 5.3, 2.5, 103.2), new Vector3(CX + 0.6, -0.9, 105.7));
       });
       let beating = true; void (async () => { while (beating) { g.audio.play('deepDrum'); await g.clock.wait(1.5); } })();
-      await g.dialogue.run('city_call'); beating = false;
+      await g.dialogue.run('city_call'); beating = false; if (g.cityLife.cat) g.cityLife.cat.scared = false;
       await g.fade(async () => { s.set('chapter_three_complete'); this.story.reset(); this.arrive(CX, 0, 80, Math.PI); });
       g.save(); next = await g.menu.cityEnd();
     });

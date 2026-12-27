@@ -2,6 +2,7 @@
  * Makes the people's .glb files smaller, so that the game downloads faster. Run it after people.py:
  *
  *   node tools/art/squeeze.mjs            (every file in public/assets/people that is not squeezed yet)
+ *   node tools/art/squeeze.mjs animals    (the same for public/assets/animals)
  *
  * It uses meshoptimizer, a free (MIT) library, and the standard EXT_meshopt_compression extension, so other tools can still
  * open the files. Points move by less than a tenth of a millimetre. The game unpacks them in src/player/People.ts.
@@ -10,7 +11,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MeshoptEncoder as M } from 'meshoptimizer/encoder';
 
-const EXT = 'EXT_meshopt_compression', folder = fileURLToPath(new URL('../../public/assets/people/', import.meta.url));
+const EXT = 'EXT_meshopt_compression', folder = fileURLToPath(new URL(`../../public/assets/${process.argv[2] ?? 'people'}/`, import.meta.url));
 await M.ready;
 const bytes = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 const files = readdirSync(folder).filter((f) => f.endsWith('.glb')); let before = 0, after = 0;
