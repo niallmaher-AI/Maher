@@ -18,11 +18,13 @@
   D.advance = (seconds) => new Promise((go) => waiting.push({ at: clock + seconds, go }));
   /** Everything that has been asked for has been carried out, or a scene has begun. */
   D.settled = async (wait = 500) => { const busy = () => g.deed || pact.queue.length, t = performance.now(); while (!busy() && g.state.mode === 'explore' && performance.now() - t < wait) await D.real(10); while (busy() && g.state.mode === 'explore' && performance.now() - t < 8000) await D.real(10); };
+  /** The friend comes, and this page has heard of it. Positions travel in real time, which here is shorter than the game's. */
+  D.beside = async (metres) => { for (let n = 0; n < 8; n++) { await D.friend(() => { game.goToFriend(); }); for (let i = 0; i < 15; i++) { if (g.together(metres * 0.8)) return D.real(120); await D.real(20); } } };
   D.press = async (code, k) => {
     const o = code === 'KeyE' && g.state.mode === 'explore' ? g.story.nearest() : null, gate = o && gateOf(g, o.key), other = g.slot ? 0 : 1, p = g.walkers[g.slot];
     // If it takes the other one, they come here and do it, or stand beside.
     if (gate?.only === other) { await D.friend(async (x, y, z, yaw) => { D.busy = true; game.walkers[game.slot].place(x, y, z, yaw); await D.advance(0.3); D.tap('KeyE'); await D.settled(); }, p.x, p.y, p.z, p.yaw); await D.settled(300); return; }
-    if (gate?.near) { await D.friend(() => { game.goToFriend(); return D.advance(0.3); }); await D.advance(0.2); }
+    if (gate?.near) await D.beside(gate.near);
     D.tap(code, k); await (code === 'KeyE' ? D.settled() : D.advance(DT * 2)); await D.real(0);
   };
   D.answered = async (button) => { const t = performance.now(); while (button.isConnected && performance.now() - t < 15000 && D.offers().includes(button)) await D.real(15); };
@@ -64,7 +66,7 @@
   const use = D.use; D.use = async (id, answers) => {
     const gate = gateOf(g, `i:${id}`), other = g.slot ? 0 : 1; if (gate?.hold && gate.only !== undefined && gate.only !== g.slot) { const r = await D.walk(...gate.hold.at, 0.5); if (r !== 'arrived') return `plate: ${r}`; await D.advance(0.4); }
     if (gate?.only === other) { const r = await D.friend((x) => act(x), id); await D.settled(200); return r; }
-    if (gate?.hold) { const r = await D.hold(gate.hold.at); if (r !== 'ok') return `plate: ${r}`; } if (gate?.near) await D.friend(() => { game.goToFriend(); }); await D.advance(0.4);
+    if (gate?.hold) { const r = await D.hold(gate.hold.at); if (r !== 'ok') return `plate: ${r}`; } if (gate?.near) await D.beside(gate.near); await D.advance(0.4);
     const r = await use(id, answers); if (gate?.hold) await D.release(); return r;
   };
 

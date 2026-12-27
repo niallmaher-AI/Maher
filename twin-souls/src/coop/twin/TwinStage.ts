@@ -69,7 +69,7 @@ export class TwinStage extends CombatStage {
   /** Beside two heroes an enemy goes round on the outside, past the one it is after. */
   protected override spotFor(i: number, combat: CombatManager): Point {
     const { tactic, target } = combat.enemies[i]; if (tactic?.kind !== 'flank' || tactic.spoiled) return super.spotFor(i, combat);
-    const home = this.places[i], hero = this.twin.walkers[target ? 1 : 0], f = this.forward, c = this.game.world.collision, side = target ? -this.camera : this.camera, [ahead, across] = target ? [1.25, 2.2] : [1.5, 2.9];
+    const home = this.places[i], hero = this.twin.walkers[target ? 1 : 0], f = this.forward, c = this.game.world.collision, side = target ? -this.camera : this.camera, [ahead, across] = target ? [1.4, 2.7] : [1.25, 2.2];
     const wish = { x: hero.x + f.x * ahead + f.z * across * side, z: hero.z + f.z * ahead - f.x * across * side };
     return !c.push(wish.x, wish.z, hero.y, 0.45).hit && Math.abs(c.groundAt(wish.x, wish.z, hero.y, 0.6) - hero.y) < 0.5 && c.ray(home.x, hero.y + 1, home.z, wish.x, hero.y + 1, wish.z) === 1 ? wish : home;
   }
