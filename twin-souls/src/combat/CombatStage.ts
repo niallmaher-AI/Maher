@@ -55,7 +55,7 @@ export class CombatStage {
   }
 
   /** Moves everyone to open ground (see Staging.ts), sets the camera, and brings the enemies in. */
-  private async takePositions(actors: Actor[], { entrance, ideal }: FightOptions): Promise<void> {
+  private async takePositions(actors: Actor[], { entrance, ideal, ally }: FightOptions): Promise<void> {
     const g = this.game, p = g.player, y = p.y, big = Math.max(...actors.map((a) => a.model.height)) > 2.6;
     const middle = (list: Point[]) => list.reduce((m, s) => ({ x: m.x + s.x / list.length, z: m.z + s.z / list.length }), { x: 0, z: 0 });
     const ground = chooseGround(g.world.collision, p, entrance === 'leap' ? middle(actors) : actors[0], actors.length, big, ideal), { kael, foes, angle, forward: f, camera } = ground, m = middle(foes);
@@ -71,7 +71,7 @@ export class CombatStage {
     g.kael.drawWeapons(true); g.kael.guard = true;
     const moves = [bring(p, kael, angle, 0.8)];
     // A friend stands at the shoulder that the camera is not looking over.
-    const friend = g.story.companion;
+    const friend = ally === null ? null : g.story.companion; // Whoever is not in the fight stays where the scene has put them.
     if (friend && !actors.includes(friend)) {
       const right = -camera.side * 1.7, to = g.world.collision.push(kael.x + f.z * right - f.x * 0.5, kael.z - f.x * right - f.z * 0.5, y, 0.4); friend.stand(); friend.model.drawWeapons(true); friend.model.guard = true; moves.push(bring(friend, to, angle, 0.8));
     }

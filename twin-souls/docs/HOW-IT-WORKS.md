@@ -174,6 +174,18 @@ The moor and the quarry stand six kilometres east. `src/world/MoorShape.ts` is t
 
 **The sister's fight** is an add-on rule: `sisterRule` in `BossRules.ts`, with its numbers in `BOSS.sister`. How many times she can be answered depends on `REASONS` in `src/data/moor.ts`.
 
+### Chapter Eight: a choice from Chapter Two comes back
+
+The quiet country stands seven kilometres east. `src/world/QuietShape.ts` is the plan, `Quiet.ts` builds it, `src/data/quiet.ts` and `quietTalk.ts` are the story, `src/story/QuietLife.ts` works the puzzles, and `src/story/QuietFinale.ts` has the great scenes.
+
+**One flag from long ago decides the middle of the chapter.** `m_choice` was set in Chapter Two. `QuietFinale.debt()` reads it, and plays one conversation or the other. How the debt was met is written down in the flag `debt`, and `debt_met` says whether nobody was left standing in Kael's place. A later chapter needs only those two.
+
+**Two scenes are played in another chapter's place.** `World.enter(7)` shows the quarry while the story stays in Chapter Eight. The save at the end is written as if Kael were already back on the doorstep, so that a reload never leaves him in the wrong place.
+
+**The puzzles are proved, not only tried.** `src/story/QuietPuzzles.ts` holds the rules with no 3D in them. The unit tests visit every position that the boat can be in, and all 120 orders of the front rank, and check that there is one answer and that the hints lead to it from everywhere.
+
+**The three fights** are add-on rules in `BossRules.ts`: `watchRule`, where Kael only has to last for six rounds, `thraleRule` again, and `gatekeeperRule`, whose numbers are in `BOSS.gate`. Those who can speak for Kael are listed in `VOUCHERS` in `src/data/quiet.ts`.
+
 **Eclipse** is in `src/magic/Eclipse.ts`. `TwinSouls.together` says whether it may be used: Kael must have learned it, and neither sword may be gone.
 
 **Coming home** clears `sword_left` and writes `sword_was`. Anything later that needs to know which of them once went should ask the second.
@@ -271,6 +283,7 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Anything said or found in Chapter Five | `src/data/camp.ts` and `src/data/campTalk.ts` |
 | Anything said or found in Chapter Six | `src/data/archive.ts` and `src/data/archiveTalk.ts` |
 | Anything said or found in Chapter Seven | `src/data/moor.ts` and `src/data/moorTalk.ts` |
+| Anything said or found in Chapter Eight | `src/data/quiet.ts` and `src/data/quietTalk.ts` |
 | How strong walls and barricades are, and how many come each night | `src/story/CampDefence.ts` |
 | Who is in an earlier place when Kael goes back | `src/data/visits.ts` |
 | Who can fight beside Kael | `src/data/allies.ts` |

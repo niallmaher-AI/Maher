@@ -285,7 +285,7 @@ export function gatekeeperRule(vouchers: string[] = []): EncounterRule {
     meter,
     begin: (c) => { stroke = !!c.enemies[0].intent.heavy; if (c.ally) c.power[0] = G.company; },
     status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'He is going to write. Break the stroke with a sword\'s power, and it will only be a blot.' : meter.value ? `The page says ${NAME.slice(0, meter.value)}. Every letter puts more weight behind the pen.` : 'The page is empty. Keep it so.'),
-    actions: () => [{ id: 'vouch', label: `Somebody answers for you (${lines.length - used})`, hint: 'Takes one letter of your name out of the book. He does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: used >= lines.length ? 'Everybody who knows you has spoken' : undefined }],
+    actions: () => [{ id: 'vouch', label: `Answered for (${lines.length - used})`, hint: 'Takes one letter of your name out of the book. He does not strike this turn.', cost: 0, group: 'speak', needsTarget: false, blocked: used >= lines.length ? 'Everybody who knows you has spoken' : undefined }],
     perform: (c, action) => {
       if (action !== 'vouch') return false;
       c.push({ t: 'player', anim: 'speak' }); c.say(lines[used++]); set(c, meter.value - 1); spoiled = true; c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;

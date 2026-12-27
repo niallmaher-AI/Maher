@@ -30,8 +30,8 @@ const SOLDIER_LOOKS: Record<Soldier, LookId> = { ansel: 'rankAnsel', dunn: 'rank
 const RESIDENT = ['edda', 'rd_voss', 'rd_annis', 'rd_corin', 'rd_col', 'rd_kerrow', 'rd_thrale', 'rd_porter', ...Object.keys(SOLDIER_LOOKS).map((s) => `rd_${s}`)];
 /** Who is in the quarry when it happens. */
 const WATCHERS = ['rd_hesper', 'rd_smith', 'rd_living', 'rd_body'];
-/** The hour of the light in the quiet country, on the way home, on waking, and on the evening after. */
-const HOURS = { still: 6.4, home: 21.3, waking: 8, evening: 19.6 };
+/** The hour of the light on the morning when it happens, in the quiet country, on the way home, on waking, and on the evening after. */
+const HOURS = { morning: 11, still: 6.4, home: 21.3, waking: 11.5, evening: 19.6 };
 /** Who comes to take his place in the line, and where from. */
 const NIGHT = [{ id: 'name_taker', look: 'nameTaker', x: 0 }, { id: 'gate_usher', look: 'gateUsher', x: -2.6 }, { id: 'gate_usher', look: 'gateUsher', x: 2.6 }] as const;
 
@@ -42,13 +42,15 @@ export class QuietFinale {
   private dismiss(...ids: string[]): void { for (const id of ids) { const a = this.find(id); if (a) this.story.drop(a); } }
   private arrive(x: number, z: number, yaw: number): void {
     const g = this.game, back = Math.cos(yaw) * 0.6; g.player.place(x, 0, z, yaw); g.camera.yaw = yaw; g.camera.snap(); if (g.cityLife.withKael) g.cityLife.cat?.place(x + 1, 0, z - back, yaw);
-    const a = this.story.ally; if (a) { a.stand(); a.place(x - 1.5, 0, z - back, yaw); }
+    // Edda belongs to the quiet country, and stays in it.
+    const a = this.story.ally; if (a) { a.stand(); if (x > QX - 500) a.place(x - 1.5, 0, z - back, yaw); else a.place(...EDDA_AT); }
   }
   private get accepted(): boolean { return this.game.state.data.flags.m_choice === 'accept'; }
 
   // --- Who is where --------------------------------------------------------------------
 
-  populate(): void { this.settle(); }
+  /** Travelling back from somewhere with a clock must not bring the time of day with it. */
+  populate(): void { this.game.state.data.sky.hour = this.game.quietLife.leading ? HOURS.home : HOURS.still; this.settle(); }
   /** Puts everybody where the flags say that they are. Whoever is there already is left alone. */
   settle(): void {
     const s = this.game.state, { debt, gate_fate: fate } = s.data.flags, wanted: Wanted[] = [];
@@ -74,12 +76,12 @@ export class QuietFinale {
     if (s.has('with_idony')) this.add('rd_living', 'idonyArmed', [MX + 1.9, 0, 91, -0.3]); else if (s.has('with_corin')) this.add('rd_living', 'corinSaved', [MX + 1.9, 0, 91, -0.3]);
     if (body) { this.find('rd_hesper')!.place(MX - 1.3, 0, 95.4, 1.2); this.find('rd_smith')!.place(MX + 1.4, 0, 95.6, -1.2); for (const id of ['rd_hesper', 'rd_smith']) this.find(id)!.model.play('kneel'); }
   }
-  private leaveQuarry(): void { this.dismiss(...WATCHERS); this.game.world.enter(8); this.game.world.sync(true); }
+  private leaveQuarry(): void { this.dismiss(...WATCHERS); this.game.state.data.sky.hour = HOURS.still; this.game.world.enter(8); this.game.world.sync(true); }
 
   async opening(): Promise<void> {
     const g = this.game, z0 = 93.6, z1 = FIRST_CUT.z - 1.3;
     await g.playScene(async () => {
-      await g.fade(async () => { this.quarry(false); this.arrive(MX, z0, 0); g.camera.frame(new Vector3(MX + 3.6, 2.1, 87.6), new Vector3(MX - 0.3, 1.3, 97)); });
+      await g.fade(async () => { g.state.data.sky.hour = HOURS.morning; this.quarry(false); this.arrive(MX, z0, 0); g.camera.frame(new Vector3(MX + 3.6, 2.1, 87.6), new Vector3(MX - 0.3, 1.3, 97)); });
       await g.dialogue.run('rd_fetch');
       // No sudden noise and no shout: it leans on him, slowly, and he will not let go.
       g.audio.play('stone'); g.kael.drawWeapons(true); g.kael.guard = true; for (const s of [-1, 1]) g.world.atmosphere.burst(MX + s * 0.72, 1.1, FIRST_CUT.z - 0.8, s < 0 ? SOLARA_COLOUR : UMBRA_COLOUR, 50, true);

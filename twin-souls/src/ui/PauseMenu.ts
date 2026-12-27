@@ -266,7 +266,7 @@ export class PauseMenu {
     return this.onward([el('h1', { text: road }), el('p', { class: 'sub', text: `Chapter ${next.word}: ${next.title}. Kael keeps his level, his gold and everything he carries. You can come back to ${land} from the main menu.` })]);
   }
   private onward(top: HTMLElement[]): Promise<Onward> {
-    const now = this.game.state.data.chapter, next = chapterAfter(now), begun = next && this.game.saves.load(next), stay = `Keep exploring ${CHAPTERS[now].land}`;
+    const now = this.game.state.data.chapter, next = chapterAfter(now), begun = next && this.game.saves.load(next), stay = `Keep exploring ${now === 8 ? 'the moor' : CHAPTERS[now].land}`;
     return new Promise((r) => { const pick = (text: string, choice: Onward) => this.item(text, () => { this.close(); r(choice); });
       this.show('ending', ...top, ...this.notesButton(), ...(!next ? [] : [...(begun ? [pick(`Return to ${CHAPTERS[next].land} where you left it`, 'return')] : []), pick(begun ? `Begin Chapter ${CHAPTERS[next].word} again with this Kael` : CHAPTERS[next].follow, 'begin')]), pick(stay, 'stay')); });
   }
