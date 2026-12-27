@@ -1,5 +1,5 @@
 /**
- * The special rules of the great fights in Chapters Two to Six. Like EncounterRules.ts, this file contains rules only: nothing here knows
+ * The special rules of the great fights in Chapters Two to Seven. Like EncounterRules.ts, this file contains rules only: nothing here knows
  * about 3D or the story. The numbers are together at the top so that they can be tuned.
  */
 import type { CombatManager } from './CombatManager';
@@ -28,6 +28,8 @@ export const BOSS = {
   fire: { start: 26, round: 11, hands: 2, torch: 24, beaten: 60, scorchAt: 60, scorch: 18, ablaze: 42, ablazePower: 1.3, through: 0.84, power: 1.2 },
   /** The Archivist: what is left of a blow that she has just read about, how much harder she strikes someone whose defence she has just read about, the share of health at which she keeps two pages open, how often Kael can always surprise her, and the first two again if he has brought somebody. */
   read: { left: 0.45, harder: 1.3, twoAt: 0.5, tales: 1, through: 0.9, power: 1.12 },
+  /** The sword that left: every how many rounds she raises her guard, for how many it lasts, and what gets through it; how often Kael can always answer her, and what each answer leaves of her blows from then on, and the share of her strength that goes with it. */
+  sister: { every: 3, lasts: 2, through: 0.35, answers: 1, softer: 0.92, heart: 0.07 },
 };
 
 /**
@@ -215,6 +217,45 @@ export function archivistRule(unwritten = 0): EncounterRule {
       const e = c.enemies[0]; if (e.health <= 0) return; if (close) { close = false; return; }
       const p = PAGE_OF[c.lastAction], keep = e.health <= e.maxHealth * R.twoAt ? 2 : 1; if (keep === 2 && open.length === 1 && !read(c)) c.say('She has a finger in one page, and is looking for the next.');
       if (p) open = [p, ...open.filter((q) => q !== p)]; open = open.slice(0, keep);
+    },
+  };
+}
+
+const ANSWERS = [
+  '"I heard you," you say. "I heard you every time. I ought to have said so." The sword stops half way, and stays there.',
+  '"You were cold, and you had not said. Somebody has knitted you something." She looks at your hands, to see whether it is true.',
+  '"He kept what was yours. He dusted it." She opens her mouth, and nothing comes out of it at all.',
+  '"There was somebody who saw you both go by, and has been wondering, ever since, whether you were all right." She wipes her nose on the back of her hand.',
+  '"She would like you to know that she knew. All along, and every night." There is a very small sound, and it did not come from the one in front of you.',
+  '"You are right," you say. "I am not going to tell you why I did it. I am only going to stand here." She misses by a yard.',
+];
+/**
+ * THE ONE WHO LEFT. She fights with the powers that Kael has lost, and he has only her sister's. Every third round she raises her
+ * guard: Solara a disc of light, which shadow breaks, and Umbra a patch of darkness, which is broken by the light that Dawn
+ * Shield throws back. A perfect stroke breaks either. He can also stop and answer her, which costs her that blow, brings her guard down,
+ * and takes some of the fight out of her for good. `reasons` is how much he found out about her on the way here.
+ */
+export function sisterRule(left: 'solara' | 'umbra', reasons = 0): EncounterRule {
+  const S = BOSS.sister, answers = S.answers + reasons, breaks = left === 'solara' ? 'shadow' : 'light'; let guard = 0, said = 0, spoken = false;
+  const drop = (c: CombatManager, text: string) => { guard = 0; c.say(text); };
+  return {
+    status: (c) => (c.enemies[0].intent.heavy && !c.enemies[0].interrupted ? 'All of it is coming at once. ' : '')
+      + (guard ? left === 'solara' ? 'She is behind her light. Umbra can break it, and so can a perfect stroke.' : 'She is standing in her own dark. The Dawn Shield can break it, and so can a perfect stroke.' : c.round === 1 ? 'She fights as you used to, when you had both of them.' : 'Her guard is down.'),
+    actions: () => [{ id: 'answer', label: `Answer her (${answers - said})`, hint: 'Say something true. She does not strike this turn, her guard comes down, all of her blows are a little lighter from then on, and some of the fight goes out of her.', cost: 0, group: 'speak', needsTarget: false, blocked: said >= answers ? 'You have said everything that you came to say' : undefined }],
+    perform: (c, action) => {
+      if (action !== 'answer') return false;
+      c.push({ t: 'player', anim: 'speak' }); c.say(ANSWERS[said % ANSWERS.length]); said++; spoken = true; guard = 0; c.power[0] = S.softer ** said; const her = c.enemies[0], less = Math.min(her.health - 1, Math.round(her.maxHealth * S.heart)); her.health -= less; c.push({ t: 'enemyHurt', enemy: 0, amount: less, health: her.health, kind: 'light', weak: false });
+      c.enemies[0].interrupted = 'broken'; c.push({ t: 'interrupted', enemy: 0, how: 'broken' }); return true;
+    },
+    modifyDamage: (c, _t, damage, kind) => (guard && !(kind === breaks || (c.striking && c.strikeGrade === 'perfect')) ? damage * S.through : damage),
+    afterStrike: (c, _t, kind) => {
+      if (!guard || c.enemies[0].health <= 0 || !(kind === breaks || (c.striking && c.strikeGrade === 'perfect'))) return;
+      drop(c, left === 'solara' ? 'The disc of light cracks from edge to edge, and is gone.' : 'The dark comes apart, and she is standing in the middle of it, blinking.');
+    },
+    endOfRound: (c) => {
+      if (c.enemies[0].health <= 0) return; if (spoken) { spoken = false; return; }
+      if (guard && --guard === 0) c.say(left === 'solara' ? 'She lets the light go. She cannot hold it for ever.' : 'She steps out of the dark. She does not like it in there.');
+      if (!guard && c.round % S.every === S.every - 1) { guard = S.lasts; c.say(left === 'solara' ? 'A disc of dawn-coloured light opens in front of her. You know it very well, from the other side.' : 'She steps sideways, into her own shadow, and looks at you out of it.'); }
     },
   };
 }

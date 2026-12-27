@@ -18,7 +18,7 @@ export interface EnemyMove {
 }
 
 /** Which body the 3D code builds for this enemy (see player/Appearance.ts). */
-export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist';
+export type AppearanceId = 'forsakenVillager' | 'forsakenSoldier' | 'kingsman' | 'spearman' | 'shieldbearer' | 'firstRank' | 'thrale' | 'captain' | 'corin' | 'shadeOfLight' | 'shadeOfWrath' | 'guardian' | 'risenWatch' | 'warden' | 'herald' | 'counted' | 'tallyGuard' | 'royalGuard' | 'risenLevy' | 'marshalsMan' | 'marshal' | 'drownedHand' | 'archivePorter' | 'copyist' | 'sealbearer' | 'archivist' | 'seeker' | 'seekerSerjeant' | 'drover' | 'quarryman' | 'lostSolara' | 'lostUmbra' | 'halfHewn' | 'unfinished';
 
 export interface EnemyDef {
   id: string;
@@ -247,6 +247,66 @@ const list: EnemyDef[] = [
       { name: 'The top shelf', power: 97, heavy: true, telegraph: 'hooks something very heavy, a long way up, and begins to pull' },
       { name: 'He looks at the door', power: 64, uneven: 0.6, telegraph: 'waits. She knows that you are going to look at the door. Wait for it' },
     ], pattern: [0, 1, 2, 0, 3, 2] },
+
+  // --- The high moor. Kael has one sword here, so these are a little lighter than the people of the archive.
+  { id: 'kings_seeker', name: 'King\'s Seeker', appearance: 'seeker', health: 154, armour: 3, weakness: 'shadow', xp: 92, gold: 16,
+    lore: 'He was told to look for something bright, and not to touch it. He has not been told why, and he has noticed that.',
+    moves: [
+      { name: 'Hold there', power: 46, weight: 3, telegraph: 'comes in behind his shield, looking over your shoulder for the other sword' },
+      { name: 'Left, and right', power: 27, blows: 2, weight: 2, telegraph: 'shifts his feet in the wet grass, twice. Block twice' },
+      { name: 'In the King\'s name', power: 74, heavy: true, weight: 2, telegraph: 'swings his sword all the way back, and nearly over-balances' },
+    ] },
+  { id: 'lost_drover', name: 'Lost Drover', appearance: 'drover', health: 148, armour: 1, weakness: 'light', xp: 90, gold: 8,
+    lore: 'He has walked round this moor so many times that there is a path. He is not looking at you. He is counting you.',
+    moves: [
+      { name: 'Get by', power: 45, weight: 3, telegraph: 'puts out an arm, as you would to turn a ewe' },
+      { name: 'One, and two, and three', power: 20, blows: 3, weight: 2, telegraph: 'begins to count, out loud. Block three times' },
+      { name: 'Begin again', power: 72, heavy: true, weight: 2, telegraph: 'has lost his place, and shuts his eyes, and lifts both fists' },
+    ] },
+  { id: 'seeker_serjeant', name: 'Serjeant of Seekers', appearance: 'seekerSerjeant', health: 184, armour: 4, weakness: 'shadow', xp: 104, gold: 28,
+    lore: 'He wrote to ask what they were looking for. The answer came back in red wax, and he has not shown it to his men.',
+    moves: [
+      { name: 'By the book', power: 50, weight: 3, telegraph: 'does it exactly as it is done in the drawings' },
+      { name: 'By the book, page two', power: 29, blows: 2, weight: 2, telegraph: 'turns his wrist over, and back. Block twice' },
+      { name: 'Not in the book', power: 79, heavy: true, weight: 2, telegraph: 'throws the book away, and takes his sword in both hands' },
+    ] },
+  { id: 'dead_quarryman', name: 'Dead Quarryman', appearance: 'quarryman', health: 174, armour: 3, weakness: 'light', xp: 100, gold: 12,
+    lore: 'Nobody has rung the bell, so it is not time to stop. He thinks that you are a stone.',
+    moves: [
+      { name: 'Dress it', power: 49, weight: 3, telegraph: 'looks along you for the flat side' },
+      { name: 'Tap, and tap', power: 29, blows: 2, weight: 2, telegraph: 'finds the place with the hammer, and lifts it a very little way. Block twice' },
+      { name: 'Split it', power: 81, heavy: true, weight: 2, telegraph: 'spits on his hands, and swings the hammer right over his head' },
+      { name: 'Wait for the crack', power: 52, uneven: 0.6, weight: 1, telegraph: 'has put his ear to the rock, with one hand up. Wait for it' },
+    ] },
+  /** The boss of Chapter Seven is whichever of them went. Her guard, and what can be said to her, are in combat/BossRules.ts. */
+  { id: 'lost_solara', name: 'Solara, who was called Sunny', appearance: 'lostSolara', health: 604, armour: 4, xp: 480, gold: 0,
+    lore: 'She is seventeen. She is not trying to kill you. She is trying to find out whether you will go away.',
+    moves: [
+      { name: 'You did not ask me', power: 68, telegraph: 'comes straight at you, with her chin up' },
+      { name: 'Not once, not once, not once', power: 39, blows: 3, telegraph: 'counts something on her fingers. Block three times' },
+      { name: 'Every one of them', power: 123, heavy: true, telegraph: 'lifts her hands, and all the light in the quarry goes to them' },
+      { name: 'Say something', power: 77, uneven: 0.6, telegraph: 'waits, to see whether you are going to say anything. Wait for it' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
+  { id: 'lost_umbra', name: 'Umbra, who was called Moth', appearance: 'lostUmbra', health: 442, armour: 4, xp: 480, gold: 0,
+    lore: 'She is seventeen, and barefoot. She would like it understood that she is not crying.',
+    moves: [
+      { name: 'You were not listening', power: 81, telegraph: 'is somewhere else, and then is not' },
+      { name: 'And another thing, and another', power: 46, blows: 3, telegraph: 'comes from the left, and the right, and the left. Block three times' },
+      { name: 'Then I shall go, shall I', power: 146, heavy: true, telegraph: 'pulls every shadow in the quarry in behind her' },
+      { name: 'Fine', power: 91, uneven: 0.6, telegraph: 'turns her back on you. She has not finished. Wait for it' },
+    ], pattern: [0, 1, 2, 0, 3, 2] },
+  { id: 'half_hewn', name: 'Half-made Figure', appearance: 'halfHewn', health: 128, armour: 5, xp: 60, gold: 0,
+    lore: 'Somebody began it, and thought better of it. It has the beginning of a face.',
+    moves: [
+      { name: 'Reach', power: 36, weight: 3, telegraph: 'puts out an arm that has no hand on the end of it yet' },
+      { name: 'Fall on it', power: 60, heavy: true, weight: 1, telegraph: 'leans back, as a wall does before it goes' },
+    ] },
+  { id: 'unfinished', name: 'The Third That Was Never Finished', appearance: 'unfinished', health: 330, armour: 7, xp: 160, gold: 0,
+    lore: 'The King asked for three. The smith had two children in front of him, and said that the stone had cracked.',
+    moves: [
+      { name: 'Sweep', power: 42, telegraph: 'drags its arm round behind it, across the floor' },
+      { name: 'The rest of the hill', power: 78, heavy: true, telegraph: 'lifts up a piece of the wall that it is still joined to' },
+    ], pattern: [0, 0, 1] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
     lore: 'Corin Hale, cooper of Harrowmere. He once mended your water barrel and would not take a coin.',

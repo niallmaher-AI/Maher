@@ -68,6 +68,17 @@ export function equip(scene: Scene, materials: Materials, j: Record<string, Tran
     });
     // Steel feathers, laid over the plain guard from the middle outwards, each a little shorter than the last.
     if (accent === 'umbra' && look.quill) part(parent, (b) => { for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = 0.25 + i * 0.24, l = 0.165 - i * 0.012; b.beam('metal', [0, s * 0.012, 0.045], [(i % 2 ? 0.006 : -0.006), s * (0.012 + Math.sin(t) * l), 0.045 + Math.cos(t) * l], 0.004, { tint: 0.7 + i * 0.12 }, 0.026); } b.ball('black', 0, 0, 0.045, 0.036, 0.05, 0.05); });
+    // Black stone, chipped to shape: a wing on one side, and an open hand on the other.
+    if (accent === 'umbra' && look.whinstone) part(parent, (b) => {
+      for (let i = 0; i < 4; i++) b.beam('black', [0, 0.01, 0.045], [0, 0.07 + i * 0.028, 0.15 - i * 0.034], 0.016, { tint: 2.2 - i * 0.2 }, 0.03);
+      b.ball('black', 0, -0.075, 0.055, 0.03, 0.075, 0.055, { tint: 2 }); for (let i = 0; i < 4; i++) b.beam('black', [0, -0.09, 0.04 + i * 0.012], [0, -0.155 - (i % 3 ? 0.012 : 0), 0.035 + i * 0.024], 0.013, { tint: 2.1 }, 0.013); b.beam('black', [0, -0.06, 0.06], [0, -0.085, 0.11], 0.014, { tint: 2 }, 0.014);
+      b.ball('black', 0, 0, 0.048, 0.044, 0.05, 0.05, { tint: 1.6 });
+    });
+    // Amber in a claw of gold, with something yellow in the middle of it.
+    if (accent === 'solara' && look.amber) {
+      const z = -0.018 - 0.13 * Math.sqrt(big), ball = CreateSphere('amber', { diameterX: 0.05, diameterY: 0.05, diameterZ: 0.068, segments: 12 }, scene); ball.parent = parent; ball.position.z = z; ball.material = dawnglass(scene); ball.isPickable = false;
+      part(parent, (b) => { for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + 0.4, c = Math.cos(t), d = Math.sin(t); b.beam('gold', [c * 0.012, d * 0.012, z + 0.042], [c * 0.031, d * 0.031, z], 0.007, { tint: 1.1 }); b.beam('gold', [c * 0.031, d * 0.031, z], [c * 0.016, d * 0.016, z - 0.034], 0.006, { tint: 1.1 }); } });
+    }
     // A ball of glass, cut in rings like the lens of a lighthouse.
     if (accent === 'solara' && look.lens) {
       const z = -0.016 - 0.13 * Math.sqrt(big), ball = CreateSphere('lens', { diameter: 0.06, segments: 16 }, scene); ball.parent = parent; ball.position.z = z; ball.material = dawnglass(scene); ball.isPickable = false;

@@ -7,7 +7,7 @@ function beside(puzzle: { changed: boolean }) {
   const notices: string[] = [];
   const game = {
     chapter: 4, player: { x: 0, z: 0 }, state: { has: () => false }, world: { mirrors: [] },
-    cityLife: { restart: null }, underLife: { get restart() { return puzzle.changed ? () => { puzzle.changed = false; } : null; } }, campLife: { restart: null }, archiveLife: { restart: null },
+    cityLife: { restart: null }, underLife: { get restart() { return puzzle.changed ? () => { puzzle.changed = false; } : null; } }, campLife: { restart: null }, moorLife: { restart: null }, archiveLife: { restart: null },
     hud: { think: () => {}, notice: (t: string) => { notices.push(t); } }, audio: { play: () => {} }, save: () => true,
   };
   return { again: new StartAgain(game as unknown as Game), notices };

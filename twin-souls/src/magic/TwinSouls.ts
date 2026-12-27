@@ -2,6 +2,7 @@
 import type { GameState } from '../game/GameState';
 import type { AbilityContext } from '../combat/CombatTurn';
 import { ABILITIES, BASIC_ABILITIES, type AbilityDef } from '../data/abilities';
+import { eclipse } from './Eclipse';
 import { SOLARA_EFFECTS } from './Solara';
 import { UMBRA_EFFECTS } from './Umbra';
 
@@ -19,7 +20,10 @@ export class TwinSouls {
   lend(ids: string[]): void { this.lent = new Set(ids); }
   endLoan(): void { this.lent.clear(); }
 
-  /** The trial's reward. The Eclipse is deliberately not in this list. */
+  /** Both swords at once: only when there are two of them, and they have made it up. */
+  get together(): boolean { return this.isUnlocked('eclipse') && !this.state.has('sword_left'); }
+
+  /** The trial's reward. The Eclipse is deliberately not in this list: see story/MoorFinale.ts. */
   unlockBasics(): void {
     for (const id of BASIC_ABILITIES) if (!this.isUnlocked(id)) this.state.data.skills.push(id);
   }
@@ -32,7 +36,7 @@ export class TwinSouls {
   }
 
   perform(id: string, context: AbilityContext): void {
-    const effect = SOLARA_EFFECTS[id] ?? UMBRA_EFFECTS[id];
+    const effect = id === 'eclipse' ? eclipse : SOLARA_EFFECTS[id] ?? UMBRA_EFFECTS[id];
     if (!effect) throw new Error(`Ability "${id}" has no effect. Is it still locked?`);
     effect(context);
   }

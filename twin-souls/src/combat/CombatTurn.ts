@@ -26,7 +26,7 @@ export interface ActionView {
   label: string;
   hint: string;
   cost: number;
-  group: 'steel' | 'solara' | 'umbra' | 'item' | 'speak' | 'locked';
+  group: 'steel' | 'solara' | 'umbra' | 'eclipse' | 'item' | 'speak' | 'locked';
   needsTarget: boolean;
   /** Reason the action cannot be used right now, or undefined if it can. */
   blocked?: string;
@@ -35,7 +35,7 @@ export interface ActionView {
 export type CombatEvent =
   | { t: 'text'; text: string }
   /** `timed` events are questions as well: the presentation answers with how well the player timed the key. */
-  | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'dash' | 'defend' | 'item' | 'speak'; target?: number; timed?: boolean }
+  | { t: 'player'; anim: 'attack' | 'solara' | 'umbra' | 'eclipse' | 'dash' | 'defend' | 'item' | 'speak'; target?: number; timed?: boolean }
   /** Someone fighting beside Kael: strikes, sees to his wounds, or steps in front of a heavy blow. */
   | { t: 'ally'; anim: 'strike' | 'tend' | 'cover'; target?: number }
   | { t: 'enemy'; enemy: number; heavy: boolean; timed?: boolean; /** Which blow of the move this is, from 1, and how many there are. */ blow: number; of: number }
@@ -59,6 +59,8 @@ export interface Meter { label: string; value: number; max: number }
 export interface AbilityContext {
   readonly target: number;
   readonly spiritPower: number;
+  /** Everybody still standing, except the target. */
+  others(): number[];
   strike(target: number, power: number, kind: 'steel' | 'light' | 'shadow', ignoresArmour?: boolean): void;
   heal(amount: number): void;
   raiseShield(reduction: number): void;

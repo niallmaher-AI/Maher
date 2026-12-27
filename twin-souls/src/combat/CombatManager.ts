@@ -80,8 +80,9 @@ export class CombatManager {
     list.push({ id: 'potion', label: `Healing Potion (${potions})`, hint: ITEMS.potion.description, cost: 0, group: 'item', needsTarget: false,
       blocked: potions === 0 ? 'No potions left' : stats.health >= stats.maxHealth ? 'Already at full health' : undefined });
     if (souls.awakened) {
-      const e = ABILITIES.eclipse;
-      list.push({ id: e.id, label: e.name, hint: e.description, cost: e.cost, group: 'locked', needsTarget: false, blocked: 'Locked until a later chapter' });
+      const e = ABILITIES.eclipse, ready = souls.together;
+      list.push({ id: e.id, label: e.name, hint: ready ? e.description : 'Both souls in a single blow. They do not trust one another enough yet.', cost: e.cost, group: ready ? 'eclipse' : 'locked', needsTarget: ready,
+        blocked: !ready ? 'Locked until a later chapter' : energy.canAfford(e.cost) ? undefined : 'Not enough Spirit Energy' });
     }
     return list;
   }
@@ -149,12 +150,12 @@ export class CombatManager {
       const ability = ABILITIES[action.id];
       energy.spend(ability.cost);
       this.emitEnergy();
-      const anim = action.id === 'umbra_dash' ? 'dash' as const : ability.sword === 'umbra' ? 'umbra' as const : 'solara' as const;
+      const anim = action.id === 'umbra_dash' ? 'dash' as const : ability.sword === 'both' ? 'eclipse' as const : ability.sword === 'umbra' ? 'umbra' as const : 'solara' as const;
       // Only a blow with a sword can be timed. Light and footwork are not swung at anyone.
-      if (anim === 'umbra') this.strikeGrade = yield* this.ask({ t: 'player', anim, target, timed: true });
+      if (anim === 'umbra' || anim === 'eclipse') this.strikeGrade = yield* this.ask({ t: 'player', anim, target, timed: true });
       else this.push({ t: 'player', anim, target: ability.needsTarget ? target : undefined });
       const context: AbilityContext = {
-        target, spiritPower: stats.spiritPower,
+        target, spiritPower: stats.spiritPower, others: () => this.enemies.flatMap((e, i) => (e.health > 0 && i !== target ? [i] : [])),
         strike: (t, power, kind, ignore) => { this.strike(t, power, kind, ignore); },
         heal: (amount) => this.heal(amount),
         raiseShield: (reduction) => { this.shield = reduction; },

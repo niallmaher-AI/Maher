@@ -16,13 +16,14 @@ export class DialogueManager {
     while (next) {
       const node = talk.nodes[next];
       this.consequences.apply(node.do);
+      const onward = (): string | undefined => node.fork?.find((f) => this.consequences.allowed(f.if))?.to ?? node.to;
       const choices = (node.choices ?? []).filter((c) => this.consequences.allowed(c.if));
-      if (skipping && !choices.length) { this.ui.remember({ who: node.who, text: node.text }); next = node.to; continue; }
+      if (skipping && !choices.length) { this.ui.remember({ who: node.who, text: node.text }); next = onward(); continue; }
       const answer = await this.ui.show(node, choices);
       skipping = answer === 'skip';
-      if (answer === 'skip') { next = node.to; continue; }
+      if (answer === 'skip') { next = onward(); continue; }
       this.consequences.apply(answer?.do);
-      next = answer ? answer.to : node.to;
+      next = answer ? answer.to : onward();
     }
     this.ui.hide();
   }

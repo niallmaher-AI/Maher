@@ -17,7 +17,7 @@ import { gradePress, timingWindow, type TimingResult } from './Timing';
 /** Seconds taken to step up to someone before striking. */
 const STEP = 0.2;
 
-export interface FightOptions { enemies: string[]; actors: Actor[]; rule?: EncounterRule; ally?: Ally;
+export interface FightOptions { enemies: string[]; actors: Actor[]; rule?: EncounterRule; /** Null for a fight that he has to fight alone. */ ally?: Ally | null;
   /** 'leap': they spring from where they are hiding, once Kael has had a moment to step in. Otherwise they walk up. */
   entrance?: 'leap';
   /** The spot where Kael should make his stand, if he can. */
@@ -34,7 +34,7 @@ export class CombatStage {
   constructor(private readonly game: Game) {}
 
   async run(o: FightOptions): Promise<Outcome> {
-    const g = this.game, ui = g.combatUI, combat = new CombatManager(o.enemies, g.combatPlayer, o.rule, Math.random, o.ally, () => g.settings.difficulty);
+    const g = this.game, ui = g.combatUI, combat = new CombatManager(o.enemies, g.combatPlayer, o.rule, Math.random, o.ally ?? undefined, () => g.settings.difficulty);
     this.current = combat; this.wards = { sun: true, moon: true };
     g.state.mode = 'combat'; g.player.stop(); g.hud.setPrompt(null);
     g.audio.play('encounter');
@@ -107,10 +107,13 @@ export class CombatStage {
         if (e.anim === 'dash') { kael.play('dash'); audio.play('shadow'); atmosphere.burst(p.x, p.y + 1, p.z, UMBRA_COLOUR, 40); await clock.wait(0.5); break; }
         if (e.anim === 'solara') { audio.play('light'); g.hud.hurt('gold'); kael.play('cast'); atmosphere.burst(p.x, p.y + 1, p.z, SOLARA_COLOUR, 50, true); await clock.wait(0.75); if (e.target !== undefined) atmosphere.burst(actors[e.target].x, actors[e.target].y + 1.2, actors[e.target].z, SOLARA_COLOUR, 45); break; }
         const t = actors[e.target ?? 0]; if (e.anim === 'umbra') { audio.play('shadow'); g.hud.hurt('violet'); atmosphere.burst(p.x, p.y + 1, p.z, UMBRA_COLOUR, 35); await clock.wait(0.25); }
-        const contact = e.anim === 'umbra' ? 0.62 : 0.32, blow = () => this.lunge({ x: p.x, z: p.z, move: (x, z) => p.place(x, p.y, z) }, t, () => { kael.play(e.anim === 'umbra' ? 'heavy' : 'attack'); audio.play('swing'); }, contact);
+        // Both swords: the day goes out, and then all of it comes back at once.
+        if (e.anim === 'eclipse') { audio.play('shadow'); audio.play('light'); g.hud.hurt('violet'); for (const [side, colour] of [[-0.5, SOLARA_COLOUR], [0.5, UMBRA_COLOUR]] as const) atmosphere.burst(p.x + side, p.y + 1.3, p.z, colour, 90, true); await clock.wait(0.7); }
+        const heavy = e.anim === 'umbra' || e.anim === 'eclipse', contact = heavy ? 0.62 : 0.32, blow = () => this.lunge({ x: p.x, z: p.z, move: (x, z) => p.place(x, p.y, z) }, t, () => { kael.play(heavy ? 'heavy' : 'attack'); audio.play('swing'); }, contact);
         const grade = e.timed ? await this.timed('strike', () => this.screen(t.x, t.y + t.model.height * 0.6, t.z), TIMING.lead, STEP + contact, blow) : (await blow(), undefined);
         if (grade) this.show(t, t.model.height * 1.02, grade);
         if (e.anim === 'umbra') atmosphere.burst(t.x, t.y + 1.2, t.z, UMBRA_COLOUR, 60);
+        if (e.anim === 'eclipse') { g.hud.hurt('gold'); g.camera.bump(0.35); actors.forEach((a, i) => { if (combat.alive(i)) { atmosphere.burst(a.x, a.y + 1.2, a.z, SOLARA_COLOUR, 80); atmosphere.burst(a.x, a.y + 1, a.z, UMBRA_COLOUR, 80); } }); await clock.wait(0.15); }
         return grade?.grade;
       }
       case 'ally': {

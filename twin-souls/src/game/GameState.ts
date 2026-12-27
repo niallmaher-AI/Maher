@@ -20,7 +20,7 @@ export type FlagValue = boolean | number | string;
 /** A choice the player made, kept in words so that it can be shown back to them. */
 export interface Decision { id: string; text: string }
 
-export type Chapter = 1 | 2 | 3 | 4 | 5 | 6;
+export type Chapter = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 /** What Kael has changed and seen in a place, kept while he is somewhere else. */
 export interface PlaceMemory { built: SavedPiece[]; gathered: string[]; explored: string[]; discovered: string[] }

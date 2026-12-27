@@ -16,6 +16,8 @@ export const BOSS_FILMS: Partial<Record<string, { film: Film; mark?: { x: number
   marshal_spared: { film: FILMS.marshalSpared, mark: { x: 4000, z: 50, yaw: Math.PI } }, marshal_slain: { film: FILMS.marshalSlain, mark: { x: 4000, z: 50, yaw: Math.PI } },
   // On the round floor of the Red Room. Which one is played depends on what Kael said when she yielded.
   archivist_spared: { film: FILMS.archivistSpared, mark: { x: 5000, z: 168, yaw: Math.PI } }, archivist_slain: { film: FILMS.archivistSlain, mark: { x: 5000, z: 168, yaw: Math.PI } },
+  // On the level floor before the First Cut, with the sister who stayed beside the one who left. Nobody dies.
+  sisters_solara: { film: FILMS.sistersSolara, mark: { x: 6000, z: 86.4, yaw: Math.PI } }, sisters_umbra: { film: FILMS.sistersUmbra, mark: { x: 6000, z: 86.4, yaw: Math.PI } },
   // In the middle of the round floor where he drilled them.
   first_rank: { film: FILMS.firstRank, mark: { x: 1100, z: 79.6, yaw: Math.PI } },
   // On the road, with his men behind him and the gate behind Kael.

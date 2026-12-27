@@ -22,7 +22,7 @@ export class StartAgain {
   private lost = '';
   constructor(private readonly game: Game) {}
 
-  private get restart(): Restart { return this.mirrors ?? this.game.cityLife.restart ?? this.game.underLife.restart ?? this.game.campLife.restart ?? this.game.archiveLife.restart; }
+  private get restart(): Restart { return this.mirrors ?? this.game.cityLife.restart ?? this.game.underLife.restart ?? this.game.campLife.restart ?? this.game.archiveLife.restart ?? this.game.moorLife.restart; }
   private get mirrors(): Restart {
     const { player: p, state: s, world, chapter } = this.game;
     if (chapter !== 1 || !s.has('read_prophecy') || s.has('light_solved') || p.x < MIRRORS.minX || p.x > MIRRORS.maxX || p.z < MIRRORS.minZ || p.z > MIRRORS.maxZ) return null;

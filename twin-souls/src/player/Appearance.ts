@@ -29,6 +29,8 @@ export interface Look {
   beacon?: boolean; thornguard?: boolean; plates?: boolean;
   /** From Greywater: a lens for a pommel, a guard of steel feathers, and a red seal over the heart. */
   lens?: boolean; quill?: boolean; seal?: boolean;
+  /** From the quarry: a flower in amber, and a guard of black stone with one wing and one hand. */
+  amber?: boolean; whinstone?: boolean;
   /** The sword that has left him. What he carries in her place is plain steel, whatever is fitted to it. */
   lone?: 'solara' | 'umbra';
   /** A burning torch in the left hand. */
@@ -50,7 +52,7 @@ const PALE: Rgb = [0.62, 0.42, 1];
 /** Those who came to Greywater by water, or never left it. */
 const SEA: Rgb = [0.35, 0.85, 0.8];
 
-export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter' | 'archivistAfter' | 'solaraShade' | 'umbraShade', Look> = {
+export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' | 'corinSaved' | 'tam' | 'hesper' | 'kerrow' | 'pell' | 'ansel' | 'lowrie' | 'garrison' | 'idony' | 'king' | 'idonyArmed' | 'nan' | 'boy' | 'kingAlive' | 'baker' | 'camperMan' | 'camperWoman' | 'camperOld' | 'camperChild' | 'townswoman' | 'marshalAfter' | 'archivistAfter' | 'solaraShade' | 'umbraShade' | 'gran' | 'smith', Look> = {
   kael: { model: 'kael', cloak: [0.36, 0.42, 0.40], weapon: 'twin' },
   maren: { model: 'maren', scale: 0.93 },
   wren: { model: 'wren', scale: 0.9 },
@@ -96,6 +98,16 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   archivistAfter: { model: 'archivist', scale: 1, cloak: [0.3, 0.035, 0.04] },
   /** What stands up out of a sword that is leaving. They were seventeen. */
   solaraShade: { model: 'wren', scale: 0.88, spirit: 'light' }, umbraShade: { model: 'wren', scale: 0.85, spirit: 'shadow' },
+  // The high moor. All of them borrow the figures of others.
+  seeker: { model: 'kingsman', scale: 1.01, weapon: 'sword', shield: true, cloak: [0.2, 0.22, 0.17] },
+  seekerSerjeant: { model: 'captain', scale: 1.02, weapon: 'sword', shield: true, cloak: [0.2, 0.22, 0.17] },
+  drover: { model: 'forsakenVillager', scale: 1, hunch: 0.16, dead: true, eyes: HEARTH, cloak: [0.24, 0.19, 0.13] },
+  quarryman: { model: 'forsakenVillager', scale: 1.07, hunch: 0.14, dead: true, eyes: HEARTH, weapon: 'hammer' },
+  gran: { model: 'nurse', scale: 0.84, eyes: HEARTH, cloak: [0.3, 0.2, 0.14] },
+  smith: { model: 'brannoc', scale: 1.12, eyes: HEARTH, weapon: 'hammer' },
+  /** The same two girls, when they have made up their minds to fight. What they hold is what they became. */
+  lostSolara: { model: 'wren', scale: 0.92, spirit: 'light', weapon: 'sword' }, lostUmbra: { model: 'wren', scale: 0.89, spirit: 'shadow', weapon: 'sword' },
+  halfHewn: { model: 'forsakenSoldier', scale: 1.06, hunch: 0.22, stone: true }, unfinished: { model: 'guardian', scale: 1.5, hunch: 0.1, weapon: 'greatsword', stone: true },
   // People of Ostrey who have come home. They borrow the figures of others.
   // People of the camp who do not talk. They borrow figures from elsewhere, at other sizes.
   camperMan: { model: 'lowrie', scale: 0.95, hunch: 0.05 }, camperWoman: { model: 'hesper', scale: 0.91 }, camperOld: { model: 'nurse', scale: 0.86, hunch: 0.12 }, camperChild: { model: 'tam', scale: 0.76 },
@@ -108,5 +120,5 @@ export const LOOKS: Record<AppearanceId | 'kael' | 'maren' | 'wren' | 'brannoc' 
   guardian: { model: 'guardian', scale: 1.75, weapon: 'greatsword', eyes: [1, 0.75, 0.35], stone: true },
 };
 /** The figure Kael wears for each armour that is not part of his usual coat. */
-export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail', sealbearer_harness: 'kaelPlate' };
+export const ARMOUR_MODELS: Record<string, string> = { garrison_mail: 'kaelMail', hauberk: 'kaelMail', thrale_plate: 'kaelPlate', watch_cuirass: 'kaelPlate', bronze_harness: 'kaelBronze', wallwarden_harness: 'kaelMail', sealbearer_harness: 'kaelPlate', quarry_harness: 'kaelMail' };
 export const MODEL_FILES = [...new Set([...Object.values(LOOKS).map((l) => l.model), ...Object.values(ARMOUR_MODELS)])];

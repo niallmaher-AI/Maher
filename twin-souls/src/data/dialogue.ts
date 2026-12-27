@@ -4,13 +4,18 @@ import { ARCHIVE_DIALOGUE } from './archiveTalk';
 import { CAMP_DIALOGUE } from './campTalk';
 import { CITY_DIALOGUE } from './cityTalk';
 import { MOUNTAIN_DIALOGUE } from './mountain';
+import { MOOR_DIALOGUE } from './moorTalk';
 import { PARLEY } from './parley';
 import { UNDER_DIALOGUE } from './underTalk';
 import { VISIT_DIALOGUE } from './visits';
 import { SIDE_DIALOGUE } from './sideDialogue';
 
 export interface Choice { text: string; to?: string; if?: Condition[]; do?: Effect[]; /** Short note shown after the text. */ tag?: string }
-export interface Node { who?: string; text: string; choices?: Choice[]; to?: string; do?: Effect[] }
+export interface Node {
+  who?: string; text: string; choices?: Choice[]; do?: Effect[]; to?: string;
+  /** Where to go instead of `to`: the first of these whose conditions are met, once the line has been read. */
+  fork?: { if: Condition[]; to: string }[];
+}
 export interface Conversation {
   /** Which node to open with: the first whose conditions are met. */
   start: { if?: Condition[]; node: string }[];
@@ -26,6 +31,7 @@ export const DIALOGUE: Record<string, Conversation> = {
   ...VISIT_DIALOGUE,
   ...CAMP_DIALOGUE,
   ...ARCHIVE_DIALOGUE,
+  ...MOOR_DIALOGUE,
 
   // =========================================================================
   // THE LOST VILLAGER

@@ -8,11 +8,12 @@
  * the figures as a way to compare fights, not as a promise.
  */
 import { CombatManager, type CombatPlayer } from '../../src/combat/CombatManager';
-import { archivistRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
+import { archivistRule, sisterRule, captainRule, firstRankRule, guardRule, heraldRule, marshalRule, thraleRule, wardensRule, waveRule } from '../../src/combat/BossRules';
 import { guardianRule, lostVillagerRule, vigilRule, wrathRule, type EncounterRule } from '../../src/combat/EncounterRules';
 import type { Difficulty, Grade } from '../../src/data/balance';
 import { ALLIES, type Ally } from '../../src/data/allies';
 import { ARCHIVE_PATROLS } from '../../src/data/archive';
+import { MOOR_PATROLS } from '../../src/data/moor';
 import { CAMP_PATROLS, FOES } from '../../src/data/camp';
 import { CITY_PATROLS } from '../../src/data/city';
 import { UNDER_PATROLS } from '../../src/data/under';
@@ -29,7 +30,7 @@ import { PlayerStats } from '../../src/player/PlayerStats';
 /** Chance of a perfect and of a good press. */
 export const PLAYERS = { beginner: [0.03, 0.27], ordinary: [0.12, 0.48], good: [0.4, 0.5], skilled: [0.65, 0.32] } as const;
 type Player = keyof typeof PLAYERS;
-interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[] }
+interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[]; /** The sword that has gone. */ left?: 'solara' | 'umbra'; /** Both are back, and Eclipse with them. */ eclipse?: boolean }
 const steel = { mainHand: 'steel_sword', offHand: 'steel_sword', armour: 'leather_armour' }, twins = { mainHand: 'umbra', offHand: 'solara', armour: 'brigandine' };
 /** Kael as he usually is at each point: with the gear lying near the path, and points spread between attack and health. */
 export const KAELS = {
@@ -50,13 +51,18 @@ export const KAELS = {
   campEnd: { level: 14, might: 14, vigour: 13, spirit: 6, guard: 3, gear: { ...twins, armour: 'bronze_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'dusk_guard', solaraFitting: 'beacon_pommel' }, potions: 4, powers: true },
   archive: { level: 14, might: 14, vigour: 13, spirit: 6, guard: 3, gear: { ...twins, armour: 'wallwarden_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'thorn_guard', solaraFitting: 'beacon_pommel' }, potions: 4, powers: true },
   archiveEnd: { level: 15, might: 15, vigour: 14, spirit: 6, guard: 3, gear: { ...twins, armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'thorn_guard', solaraFitting: 'lens_pommel' }, potions: 4, powers: true },
+  moorNoSolara: { level: 16, might: 16, vigour: 15, spirit: 6, guard: 3, left: 'solara', gear: { mainHand: 'umbra', offHand: 'still_sword', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'quill_guard', solaraFitting: 'lens_pommel' }, potions: 4, powers: true },
+  moorNoUmbra: { level: 16, might: 16, vigour: 15, spirit: 6, guard: 3, left: 'umbra', gear: { mainHand: 'still_sword', offHand: 'solara', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'quill_guard', solaraFitting: 'lens_pommel' }, potions: 4, powers: true },
+  cutNoSolara: { level: 17, might: 17, vigour: 16, spirit: 6, guard: 3, left: 'solara', gear: { mainHand: 'umbra', offHand: 'still_sword', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
+  cutNoUmbra: { level: 17, might: 17, vigour: 16, spirit: 6, guard: 3, left: 'umbra', gear: { mainHand: 'still_sword', offHand: 'solara', armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
+  together: { level: 18, might: 18, vigour: 17, spirit: 6, guard: 3, eclipse: true, gear: { ...twins, armour: 'sealbearer_harness', trinket: 'landlord_flask', cloak: 'white_cloak', umbraFitting: 'whinstone_guard', solaraFitting: 'gorse_pommel' }, potions: 4, powers: true },
 } satisfies Record<string, Kael>;
 
 function make(k: Kael): CombatPlayer {
   const state = new GameState(); state.data = newGame(); const d = state.data, inventory = new Inventory(state); state.set('swords_stirred'); k.flags?.forEach((f) => state.set(f));
   d.stats.level = k.level; d.stats.attributes = { might: k.might, vigour: k.vigour, spirit: k.spirit, guard: k.guard }; d.stats.energy = 60; d.inventory = { potion: k.potions }; for (const id of Object.values(k.gear)) d.inventory[id] = 2;
-  d.equipment = { ...k.gear } as typeof d.equipment; if (k.powers) d.skills = [...BASIC_ABILITIES];
-  const stats = new PlayerStats(state, inventory); stats.restore(); return { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
+  d.equipment = { ...k.gear } as typeof d.equipment; if (k.powers) d.skills = [...BASIC_ABILITIES]; if (k.left) state.set('sword_left', k.left); if (k.eclipse) d.skills.push('eclipse');
+  const stats = new PlayerStats(state, inventory); stats.restore(); if (k.eclipse) d.stats.energy = 150; return { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
 }
 type Plan = (c: CombatManager, can: (id: string) => boolean) => string;
 const low = (c: CombatManager, share = 0.35) => c.player.stats.health < c.player.stats.maxHealth * share;
@@ -94,6 +100,16 @@ const unread: Plan = (c, can) => {
   if (can('umbra_strike') && shut('Umbra')) return 'umbra_strike'; if (shut('plain steel')) return 'attack'; if (tell) return 'tell';
   return can('solara_shield') && shut('Solara') ? 'solara_shield' : shut('how you defend') ? 'defend' : id;
 };
+
+/** With one sword: answers her when a heavy blow is coming that he cannot break, and brings her guard down before he strikes at it. */
+const gently: Plan = (c, can) => {
+  const id = sensible(c, can), up = c.rule.status!(c).includes('break it'), heavy = !!c.enemies[0].intent.heavy && !c.enemies[0].interrupted; if (id === 'potion') return id;
+  if (heavy) { if (can('answer')) return 'answer'; if (can('umbra_strike') && !c.enemies[0].braced) return 'umbra_strike'; if (can('umbra_dash')) return 'umbra_dash'; return can('solara_shield') ? 'solara_shield' : 'defend'; }
+  if (low(c, 0.5) && can('solara_heal')) return 'solara_heal'; if (up) return can('umbra_strike') ? 'umbra_strike' : can('solara_shield') ? 'solara_shield' : 'attack';
+  return can('umbra_strike') && c.player.energy.current >= 60 ? 'umbra_strike' : can('solara_shield') && c.player.energy.current >= 70 ? 'solara_shield' : 'attack';
+};
+/** Eclipse whenever there is enough for it, and otherwise as usual. */
+const eclipsing: Plan = (c, can) => (low(c) && can('potion') ? 'potion' : can('eclipse') ? 'eclipse' : sensible(c, can));
 
 export interface Result { won: number; cost: number; rounds: number }
 /** `cost` is the damage taken as a share of full health, counting only fights that were won. */
@@ -139,4 +155,8 @@ export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS
   ...ARCHIVE_PATROLS.flatMap((p) => [undefined, IDONY].map((ally) => ({ name: `${p.id}${ally ? ', with Idony' : ''}`, enemies: p.members, kael: 'archive' as const, ally }))),
   ...[0, 3].flatMap((tales) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `The Archivist, ${tales ? 'much to tell' : 'little to tell'}${ally ? `, with ${ally.name}` : ''}`, enemies: ['archivist'], kael: 'archiveEnd' as const, rule: () => archivistRule(tales), plan: unread, ally }))),
   { name: 'The Archivist, not listening', enemies: ['archivist'], kael: 'archiveEnd', rule: () => archivistRule(1) },
+  ...(['Solara', 'Umbra'] as const).flatMap((gone) => MOOR_PATROLS.flatMap((p) => [undefined, IDONY, ALLIES[1]].map((ally) => ({ name: `${p.id}, without ${gone}${ally ? `, with ${ally.name}` : ''}`, enemies: p.members, kael: `moorNo${gone}` as const, ally })))),
+  ...(['Solara', 'Umbra'] as const).flatMap((gone) => [0, 2, 5].map((reasons) => ({ name: `Her sister, ${gone}, ${reasons} reasons`, enemies: [`lost_${gone.toLowerCase()}`], kael: `cutNo${gone}` as const, rule: () => sisterRule(gone.toLowerCase() as 'solara' | 'umbra', reasons), plan: gently }))),
+  ...(['Solara', 'Umbra'] as const).map((gone) => ({ name: `Her sister, ${gone}, only hitting her`, enemies: [`lost_${gone.toLowerCase()}`], kael: `cutNo${gone}` as const, rule: () => sisterRule(gone.toLowerCase() as 'solara' | 'umbra', 2), plan: plain })),
+  ...[undefined, IDONY].map((ally) => ({ name: `The half-made, with Eclipse${ally ? ', with Idony' : ''}`, enemies: ['half_hewn', 'unfinished', 'half_hewn'], kael: 'together' as const, plan: eclipsing, ally })),
 ];

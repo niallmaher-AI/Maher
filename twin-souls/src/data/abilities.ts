@@ -12,7 +12,7 @@ export interface AbilityDef {
   /**
    * whisper: the raw, weak form the swords offer before the trial.
    * basic:   unlocked by the Trial of Two Souls.
-   * ultimate: not available in this chapter.
+   * ultimate: both swords at once. It is won back with the sword who left, at the end of Chapter Seven.
    */
   tier: 'whisper' | 'basic' | 'ultimate';
 }
@@ -33,7 +33,7 @@ const list: AbilityDef[] = [
     description: 'Avoid the next attack entirely, and add 50% to your next strike. While exploring, press Q to dash.' },
 
   { id: 'eclipse', name: 'Eclipse', sword: 'both', cost: 90, power: 120, needsTarget: true, tier: 'ultimate',
-    description: 'LOCKED. Both souls in a single blow. They do not yet trust one another enough.' },
+    description: 'Both souls in a single blow, light and shadow together. It goes through any armour, breaks a heavy attack, and catches everybody else who is standing near.' },
 ];
 
 export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries(list.map((a) => [a.id, a]));

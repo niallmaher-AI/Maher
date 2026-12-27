@@ -347,4 +347,39 @@ const archivistSlain: Film = {
   end: (s) => { s.hide(); },
 };
 
-export const FILMS = { guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };
+/**
+ * The two sisters, once they have forgiven each other. Nobody dies in this one. It is short, and nothing is said that has not been said
+ * already: two lights go up, one round the other, and come down on Kael's back. `others` is the sister who stayed. The film for Umbra is the
+ * same with the colours changed round.
+ */
+const sisters = (left: 'solara' | 'umbra'): Film => {
+  const [hers, other] = left === 'solara' ? [SOLARA_COLOUR, UMBRA_COLOUR] : [UMBRA_COLOUR, SOLARA_COLOUR];
+  return {
+    seconds: 21, kael: 2.6, others: [{ right: 0.62, ahead: 0.05 }],
+    shots: [
+      { at: 0, eye: [2.2, 1.5, 3.0], toEye: [1.7, 1.4, 2.5], look: [0.3, 0.95, 0] },
+      { at: 4.6, eye: [-0.5, 1.35, 1.7], toEye: [-0.35, 1.4, 1.5], look: [0.32, 1.32, 0], lens: 0.6 },
+      { at: 8.6, eye: [1.9, 1.9, -2.2], toEye: [1.5, 2.0, -2.0], look: [0.1, 1.5, 2.4], lens: 0.75 },
+      { at: 12.4, eye: [-3.2, 1.2, 4.6], toEye: [-3.6, 1.6, 5.2], look: [0.2, 2.2, 1.2], toLook: [0.1, 3.0, 1.6] },
+      { at: 17.0, eye: [1.4, 1.9, 5.2], toEye: [1.0, 1.8, 4.6], look: [0, 1.5, 2.6], lens: 0.7 },
+    ],
+    captions: [
+      { at: 1.0, until: 4.2, who: left === 'solara' ? 'Umbra' : 'Solara', text: 'Ready?' },
+      { at: 4.9, until: 8.2, who: left === 'solara' ? 'Solara' : 'Umbra', text: 'No. Hold my hand.' },
+    ],
+    cues: [
+      { at: 0, do: (s) => { s.pose(null, false); s.kael(null); s.sheathe(); s.other(0, null, false); s.lamp([1.8, 2.4, 2.0], new Color3(1, 0.86, 0.7), 10, 9); } },
+      { at: 1.0, do: (s) => { s.other(0, 'reach', false); } },
+      { at: 5.0, do: (s) => { s.pose('reach', false); s.sound('light'); } },
+      { at: 8.6, do: (s) => { s.pose('gaze', false); s.other(0, 'gaze', false); s.kael('gaze', false); } },
+      { at: 12.4, do: (s) => { s.burst([0, 1.1, 0], hers, 70, true); s.burst([0.62, 1.1, 0], other, 70, true); s.sound('shadow'); s.hide(); } },
+      { at: 12.5, do: (s) => { s.soul(hers, [[0, 1.2, 0], [1.2, 2.6, 0.7], [-0.9, 3.3, 1.6], [0.2, 1.6, 2.6]], 3.6, () => { s.sound('perfect'); s.burst([0.2, 1.6, 2.6], hers, 50); }); } },
+      { at: 12.6, do: (s) => { s.soul(other, [[0.62, 1.2, 0], [-0.8, 2.8, 0.8], [1.1, 3.2, 1.7], [-0.2, 1.6, 2.6]], 3.6, () => { s.burst([-0.2, 1.6, 2.6], other, 50); }); } },
+      { at: 17.2, do: (s) => { s.sound('bell'); s.kael('gaze', false); } },
+      { at: 19.6, do: (s) => { s.kael(null, false); } },
+    ],
+    end: (s) => { s.hide(); },
+  };
+};
+
+export const FILMS = { sistersSolara: sisters('solara'), sistersUmbra: sisters('umbra'), guardian, thrale, firstRank, captain, herald, guardFreed, guardSlain, marshalSpared, marshalSlain, archivistSpared, archivistSlain };

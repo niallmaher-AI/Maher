@@ -23,6 +23,7 @@ export const HOPES: Hope[] = [
   { id: 'marshal', chapter: 5, about: 'The King\'s Marshal was allowed to live', if: [{ flag: 'marshal_fate', is: 'spared' }], missed: 'The King\'s Marshal yielded, and could have been made to live with what he had come to do.' },
   { id: 'archivist', chapter: 6, about: 'The Archivist lived to write down what had really happened', if: [{ flag: 'archivist_fate', is: 'spared' }], missed: 'On Greywater, the Archivist yielded, and could have been told to write down what had really happened.' },
   { id: 'pell', chapter: 6, about: 'Somebody signed for the garrison of Cairnhold', if: [{ flag: 'gw_form_done' }], missed: 'Quartermaster Pell walked along the bottom of the sea for a signature, and nobody signed.' },
+  { id: 'smith', chapter: 7, about: 'The man who made the swords was forgiven for it', if: [{ flag: 'smith_fate', is: 'forgiven' }], missed: 'On the high moor, the man who made the swords asked whether he had done wrong, and could have been told to light his fire again.' },
 ];
 
 export type Sword = 'solara' | 'umbra';
