@@ -17,7 +17,7 @@
   })();
   D.advance = (seconds) => new Promise((go) => waiting.push({ at: clock + seconds, go }));
   /** Everything that has been asked for has been carried out, or a scene has begun. */
-  D.settled = async (wait = 500) => { const busy = () => g.deed || pact.queue.length, t = performance.now(); while (!busy() && g.state.mode === 'explore' && performance.now() - t < wait) await D.real(10); while (busy() && g.state.mode === 'explore' && performance.now() - t < 8000) await D.real(10); };
+  D.settled = async (wait = 500) => { const busy = () => g.deed || pact.queue.length || [...g.asked.values()].some((at) => performance.now() - at < 1500), t = performance.now(); while (!busy() && g.state.mode === 'explore' && performance.now() - t < wait) await D.real(10); while (busy() && g.state.mode === 'explore' && performance.now() - t < 8000) await D.real(10); };
   /** The friend comes, and this page has heard of it. Positions travel in real time, which here is shorter than the game's. */
   D.beside = async (metres) => { for (let n = 0; n < 8; n++) { await D.friend(() => { game.goToFriend(); }); for (let i = 0; i < 15; i++) { if (g.together(metres * 0.8)) return D.real(120); await D.real(20); } } };
   D.press = async (code, k) => {
@@ -84,7 +84,7 @@
   const prepare = (f) => (...a) => { desk.on = D.halt = true; return f(...a); };
   const begun = () => { desk.title?.remove(); desk.title = null; };
   g.startChapter = prepare((c, own) => { begun(); base.startChapter.call(g, c, own); }); g.startNew = prepare(() => { begun(); base.startNew.call(g); }); const begin = g.begin.bind(g); let loading = false; const tell = wire.onTell;
-  wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading) desk.on = D.halt = true; begin(data, keep); };
+  wire.onTell = (m) => { loading = m.t === 'load'; if (loading) desk.on = D.halt = false; tell(m); loading = false; }; g.begin = (data, keep) => { if (!loading && !(g.deed && g.performed)) desk.on = D.halt = true; begin(data, keep); };
   g.toMenu = prepare(() => { desk.title?.remove(); desk.title = document.createElement('div'); desk.title.className = 'menu on coop'; desk.title.style.display = 'none'; desk.title.innerText = 'Title'; const sub = document.createElement('p'); sub.className = 'sub'; desk.title.append(sub); document.body.append(desk.title); }); g.pause = () => {};
   desk.commit = async () => {
     desk.title?.remove(); desk.title = null; const { epoch } = pact, data = structuredClone(g.state.data), { x, y, z, yaw } = g.player; Object.assign(data.player, { x, y, z, yaw }); if (data.second) Object.assign(data.second, { x, y, z, yaw }); out({ t: 'save', epoch, data }); out({ t: 'back', on: true }); void D.friend(() => { wire.say({ t: 'back', on: true }); });
@@ -113,6 +113,7 @@
     for (;;) {
       await D.real(20); if (D.alone || !wire.playing) continue; const paper = document.querySelector('.paper-wrap.on button'); if (paper) { if (!wait(paper, 140)) paper.click(); continue; }
       const page = [...document.querySelectorAll('.menu.on:not(.coop) button')]; if (page.length) { if (!wait(page[0], 60)) { (page.find((b) => D.page && b.innerText.includes(D.page)) ?? page[0]).click(); } continue; }
+      if (document.querySelector('.dialogue.on .name-box')) continue; // The first page gives the name.
       const talk = [...document.querySelectorAll('.dialogue.on .choices button')]; if (talk.length) { if (wait(talk[0], 140)) continue; if (talk.length === 1) { if (!wait(talk[0], 200)) { talk[0].click(); seen.set(talk[0], performance.now() + 1500); } } else { const b = talk.find((x) => x.classList.contains('theirs') && !x.classList.contains('mine')); b?.click(); } continue; }
       if (g.state.mode === 'combat') { D.chooseIn(); continue; }
       if (g.state.mode === 'explore' && !D.busy && !D.held && g.slot === 1 && !g.deed && !g.together(9)) { if (++far > 12) { far = 0; g.goToFriend(); } } else far = 0;

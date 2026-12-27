@@ -171,7 +171,7 @@ export class TwinGame extends Game {
 
   /** Both begin at the same moment, from the same saved game. */
   private load(m: Extract<Tell, { t: 'load' }>): void {
-    pact.restart(m.epoch); (this.stage as TwinStage).drop(); this.deed = null; this.performed = false; this.asked.clear(); this.early.clear(); this.begun = true; this.waitFor(false);
+    pact.restart(m.epoch); (this.stage as TwinStage).drop(); this.deed = this.working = null; this.performed = false; this.asked.clear(); this.early.clear(); this.begun = true; this.waitFor(false);
     (this.saves as TwinSaves).fill(m.saves); const data = m.data ? parseSave(JSON.stringify(m.data)) as TwinSave | null : null;
     if (data) { this.restoring = true; this.begin(data); this.restoring = false; } else if (m.plan.kind === 'chapter') super.startChapter(m.plan.chapter, true); else { this.begin(newGame()); this.save(); }
     this.state.mode = 'explore'; if (m.why) this.hud.notice(m.why, 'story'); this.changed();
@@ -203,9 +203,11 @@ export class TwinGame extends Game {
     const other: Who = me ? 0 : 1, { x, y, z, yaw } = both[other]; this.walkers[other].place(x, y, z, yaw); this.friend.forget();
     const starter = k.starter ?? a.who; this.starter = starter; this.performed = true;
     if (k.refuse !== null && k.refuse !== undefined) { if (k.refuse && starter === me) { this.audio.play('block'); } if (k.refuse) this.hud.think(k.refuse); return; }
-    this.wear(starter); try { await this.perform(a); } catch (e) { console.error(e); wire.say({ t: 'fault', epoch, why: `${a.key}: ${(e as Error).message}` }); } finally { if (!this.sceneOn && epoch === pact.epoch) this.wear(me); }
+    this.wear(starter); this.working = a; try { await this.perform(a); } catch (e) { console.error(e); wire.say({ t: 'fault', epoch, why: `${a.key}: ${(e as Error).message}` }); } finally { if (this.working === a) this.working = null; if (!this.sceneOn && epoch === pact.epoch) this.wear(me); }
   }
   private starter: Who = 0;
+  /** The deed that is still waiting for something here, such as a scene that the other side has come to first. It is not over yet. */
+  private working: Act | null = null;
   /** Kael's browser says whether it can be done, and by whom. */
   private judge(a: Act): Pick<Meeting, 'refuse' | 'starter'> {
     const story = this.story as TwinStory, kind = a.key.slice(0, a.key.indexOf(':')), id = a.key.slice(kind.length + 1);
@@ -324,7 +326,7 @@ export class TwinGame extends Game {
     const now = performance.now(), quiet = !this.sceneOn && (this.mode === 'explore' || this.mode === 'panel');
     if (quiet) {
       if (!this.deed) { const a = pact.next(); if (a) void this.carry(a); }
-      else if (this.performed && !this.nested.length && ++this.calm > 2) { pact.finished = this.deed.n; this.deed = null; this.performed = false; this.wear(this.slot); }
+      else if (this.performed && !this.working && !this.nested.length && ++this.calm > 2) { pact.finished = this.deed.n; this.deed = null; this.performed = false; this.wear(this.slot); }
     }
     if (!this.sceneOn) { this.showFriend(now / 1000); if (!this.leads) this.crowd.update(now / 1000); }
     this.inFrame = true; try { super.update(dt); } finally { this.inFrame = false; }
