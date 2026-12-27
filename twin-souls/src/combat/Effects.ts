@@ -162,8 +162,8 @@ export class Effects {
 
   /** The day goes out, and a black disc with a bright rim stands behind whoever is about to be struck. It stays until `eclipseEnds`. */
   eclipse(kael: Place, target: Place, height: number, forward: { x: number; z: number }): void {
-    this.darken(0.72); this.flash(kael, 1.2, new Color3(1, 0.8, 0.6), 6, 1.4); this.smoke({ x: kael.x, y: kael.y + 1.2, z: kael.z }, 60, 1.9, true); this.ring(kael, 0);
-    this.disc?.dispose(); const m = this.disc = this.card('corona', Color3.White(), COVER), size = height * 1.75; m.billboardMode = Mesh.BILLBOARDMODE_ALL; m.position.set(target.x + forward.x * 0.75, target.y + height * 1.02, target.z + forward.z * 0.75); m.visibility = 0;
+    this.darken(0.62); this.flash(kael, 1.2, new Color3(1, 0.8, 0.6), 6, 1.4); this.smoke({ x: kael.x, y: kael.y + 1.2, z: kael.z }, 60, 1.9, true); this.ring(kael, 0);
+    this.disc?.dispose(); const m = this.disc = this.card('corona', Color3.White(), COVER), size = Math.min(3.4, height * 1.75); m.billboardMode = Mesh.BILLBOARDMODE_ALL; m.position.set(target.x + forward.x * 0.5, target.y + height * 1.02, target.z + forward.z * 0.5); m.visibility = 0;
     this.animate(m, 0.65, (k) => { const e = 1 - (1 - k) ** 3; m.scaling.setAll(size * (this.calm ? 1 : 0.7 + e * 0.3)); m.visibility = e; }, true);
   }
   /** Both of them at once. The light comes back, and everybody who is standing is caught in it. */
