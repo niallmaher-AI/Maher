@@ -48,7 +48,7 @@ export class CombatStage {
       for (let step = turn.next(); !step.done;) step = turn.next(await this.play(step.value, o.actors, combat));
     }
     await g.clock.wait(0.7);
-    const friend = g.story.companion; if (friend) { friend.model.clear(); friend.model.guard = false; }
+    const friend = g.story.companion; if (friend) { friend.model.clear(); friend.model.guard = false; friend.model.drawWeapons(false); }
     ui.end(); g.kael.clear(); g.kael.guard = false; g.kael.drawWeapons(false); g.camera.frame(null);
     this.current = null;
     return combat.outcome;

@@ -17,13 +17,15 @@ interface Offer { x: number; y: number; z: number; radius: number; prompt: strin
 export class UnderLife {
   /** Which of the four things Kael has in his hands. It goes back on the shelf if he leaves. */
   private carried: number | null = null;
+  /** What he laid down last. It is the last to be offered back, so that everything on a bed can be reached in turn. */
+  private laid = -1;
   private told: Partial<Record<Puzzle, number>> = {};
   constructor(private readonly game: Game) {}
   private get here(): boolean { return this.game.chapter === 4; }
   private get lamps() { return readLamps(this.game.state.data.flags.u_lamps); }
   private get toys() { return readToys(this.game.state.data.flags.u_toys); }
 
-  reset(): void { this.carried = null; this.told = {}; }
+  reset(): void { this.carried = null; this.laid = -1; this.told = {}; }
 
   // --- The lamps ----------------------------------------------------------------
 
@@ -40,9 +42,9 @@ export class UnderLife {
     const at = this.toys, out: Offer[] = [], y = STREET_Y;
     TOYS.forEach((t, i) => { if (at[i] === 'shelf' && i !== this.carried) out.push({ x: TOYS_AT[i].x + 0.8, y, z: TOYS_AT[i].z, radius: 1.5, prompt: `Take ${t.name}`, use: () => this.take(i), quiet: false }); });
     for (const child of ['sun', 'moon'] as const) {
-      const lying = at.lastIndexOf(child), spot = { x: BEDS[child].x + 1.2, y, z: BEDS[child].z, radius: 2.2, quiet: false };
+      const lying = TOYS.map((_t, n) => (this.laid + 1 + n) % TOYS.length).findIndex((i) => at[i] === child), next = (this.laid + 1 + lying) % TOYS.length, spot = { x: BEDS[child].x + 1.2, y, z: BEDS[child].z, radius: 2.2, quiet: false };
       if (this.carried !== null) out.push({ ...spot, prompt: `Lay ${TOYS[this.carried].name} on ${BED_NAMES[child]}`, use: () => this.lay(child) });
-      else if (lying >= 0) out.push({ ...spot, prompt: `Take back ${TOYS[lying].name}`, use: () => this.take(lying) });
+      else if (lying >= 0) out.push({ ...spot, prompt: `Take back ${TOYS[next].name}`, use: () => this.take(next) });
     }
     return out;
   }
@@ -50,7 +52,7 @@ export class UnderLife {
     const g = this.game; g.kael.play('reach'); g.audio.play('pickup'); this.carried = i; g.state.set('u_toys', this.toys.map((s, n) => (n === i ? 'shelf' : s)).join()); g.hud.think(TOYS[i].look);
   }
   private lay(child: Child): void {
-    const g = this.game, i = this.carried!; g.kael.play('reach'); g.audio.play('step'); this.carried = null;
+    const g = this.game, i = this.carried!; g.kael.play('reach'); g.audio.play('step'); this.carried = null; this.laid = i;
     const at = layToy(this.toys, i, child); g.state.set('u_toys', at.join());
     if (toysHome(at)) { g.state.set('toys_done'); g.audio.play('stone'); void this.letter(true); return; }
     if (at.every((s) => s !== 'shelf')) { const wrong = at.filter((s, n) => s !== TOYS[n].whose).length; g.hud.think(`Everything is on a bed, and nothing has happened. ${wrong === 1 ? 'One of them does not look at home.' : 'It does not look right to me. Nan would say so.'}`); }

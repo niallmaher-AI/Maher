@@ -22,6 +22,12 @@ const OIL = new Color3(1, 0.66, 0.32), COLD = new Color3(0.5, 0.3, 1);
 const bottom = (p: Place) => Math.min(underHeight(p.minZ), underHeight(p.maxZ)), top = (p: Place) => Math.max(underHeight(p.minZ), underHeight(p.maxZ)) + p.high;
 const tintOf = (p: Place): number => ({ street: 0.62, house: 0.8, chapel: 0.85, hall: 0.55, way: 0.6, door: 0.42 })[p.style];
 
+/** How much lamplight there is in a place, besides the four flames nearest to Kael. The square grows brighter with every lamp that is lit. */
+export function lamplightAt(x: number, z: number, burning: number): number {
+  const p = OPEN.find((o) => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ); if (!p) return 0.3;
+  return p.id === 'square' ? 0.12 + burning * 0.18 : { street: 0.36, house: 0.5, chapel: 0.5, hall: 0.5, way: 0.4, door: 0.34 }[p.style];
+}
+
 export interface UnderCityParts {
   root: TransformNode; movables: Movable[];
   /** The five lamps of the square: their flames and lights, put out and lit by the story. */
@@ -147,7 +153,7 @@ function square(b: Builder): UnderCityParts['lamps'] {
   const lamps = LAMPS.map(({ x, z }) => {
     b.lathe('masonry', x, y, z, [[0.5, 0], [0.5, 0.25], [0.28, 0.4], [0.22, 1.6], [0.34, 1.75]], 1, 1, { tint: old(0.95) }); b.lathe('gold', x, y + 1.75, z, [[0.05, 0], [0.38, 0.1], [0.44, 0.24], [0.4, 0.25], [0.1, 0.12]], 1, 1, { tint: 0.5 }); b.blocker(x, y, z, 0.8, 2, 0.8);
     const a = Math.atan2(x - BASIN.x, z - BASIN.z); b.cylinder('metal', x + Math.sin(a) * 0.32, y + 1.1, z + Math.cos(a) * 0.32, 0.28, 0.06, { rx: Math.PI / 2, ry: a, tint: 0.35 }); b.box('metal', BASIN.x + Math.sin(a) * 5.7, y, BASIN.z + Math.cos(a) * 5.7, 0.09, 0.05, 5.4, { ry: a, tint: 0.25 });
-    const f = b.flame(x, y + 1.9, z, 0.95); return { flame: f.mesh, light: f.light };
+    const f = b.flame(x, y + 1.9, z, 0.95); if (f.light) { f.light.range = 21; f.light.intensity *= 2; } return { flame: f.mesh, light: f.light };
   });
   for (let i = 0; i < 5; i++) { const q = LAMPS[i], r = LAMPS[(i + 1) % 5]; b.beam('metal', [q.x, y + 0.05, q.z], [r.x, y + 0.05, r.z], 0.09, { tint: 0.25 }); }
   // Fronts and niches round the edge, and the great gate in the north wall.
@@ -180,7 +186,7 @@ function childrensHouse(b: Builder, scene: Scene, materials: Materials, root: Tr
     if (i === 1) for (const s of [-0.08, 0.08]) { t.box('leather', s, 0, 0.03, 0.09, 0.07, 0.2, { tint: 0.5 }); t.cylinder('leather', s, 0.04, -0.03, 0.09, 0.16, { tint: 0.5 }); }
     if (i === 2) { t.lathe('plaster', 0, 0, 0, [[0.001, 0], [0.1, 0], [0.11, 0.18], [0.08, 0.22]], 1, 1, { tint: [0.45, 0.6, 0.55] }); t.cylinder('wood', 0, 0.22, 0, 0.17, 0.03, { tint: 0.6 }); }
     if (i === 3) { t.ball('cloth', 0, 0, 0, 0.17, 0.26, 0.15, { tint: [0.55, 0.47, 0.38] }); t.ball('cloth', 0, 0.22, 0, 0.13, 0.13, 0.13, { tint: [0.58, 0.5, 0.4] }); for (const s of [-1, 1]) t.beam('cloth', [s * 0.03, 0.32, 0], [s * 0.07, 0.5, -0.02], 0.04, { tint: [0.55, 0.47, 0.38] }); }
-    t.finish(`toy-${i}`, false);
+    t.build(`toy-${i}`, scene, materials, node, false);
     return { node, put(spot: Spot) { const bedAt = spot === 'shelf' ? null : BEDS[spot]; node.position.set(bedAt ? bedAt.x - 0.4 + (i % 2) * 0.7 : at.x, y + (bedAt ? 0.51 : 0.72), bedAt ? bedAt.z - 0.2 + (i >> 1) * 0.4 : at.z); } };
   });
 }
@@ -213,22 +219,22 @@ function theDoor(b: Builder, scene: Scene, materials: Materials, root: Transform
   for (const s of [-1, 1]) b.cylinder('black', x + s * 1.1, y + 0.145, z - 3, 0.9, 0.01, { sides: 20 }); for (const s of [-1, 1]) for (const pz of [167.5, 183]) brazier(b, x + s * 8, pz, y, 1.1); void p; b.finish('under-door-hall', true);
   const leaves = [-1, 1].map((s) => {
     const m = new Movable(scene, root, 'door_ajar', new Vector3(s * 0.11, 0, 0), 2.6), l = new Builder(scene, materials, b.collision, b.atmosphere, m.node); const cx = x + s * w / 4;
-    l.box('metal', cx, y, z, w / 2, high, 0.5, { tint: [0.4, 0.31, 0.2], tile: 3 }); for (let i = 0; i < 5; i++) l.box('metal', cx, y + 0.5 + i * 2.6, z - 0.28, w / 2 - 0.2, 0.3, 0.08, { tint: [0.55, 0.42, 0.24] }); l.box('metal', x + s * 0.12, y, z - 0.28, 0.18, high, 0.1, { tint: [0.55, 0.42, 0.24] });
+    l.box('ancient', cx, y, z, w / 2, high, 0.5, { tint: [2.6, 1.75, 0.95], tile: 3 }); for (let i = 0; i < 5; i++) l.box('metal', cx, y + 0.5 + i * 2.6, z - 0.28, w / 2 - 0.2, 0.3, 0.08, { tint: [0.55, 0.42, 0.24] }); l.box('metal', x + s * 0.12, y, z - 0.28, 0.18, high, 0.1, { tint: [0.55, 0.42, 0.24] });
     // On one leaf a sun, on the other a moon, and below each a figure with its back to the room, pushing.
-    l.cylinder(s < 0 ? 'gold' : 'metal', cx, y + 8.2, z - 0.26, 1.7, 0.1, { rx: Math.PI / 2, sides: 32, tint: s < 0 ? 0.8 : 1.4 }); if (s > 0) l.cylinder('metal', cx + 0.3, y + 8.35, z - 0.31, 1.3, 0.1, { rx: Math.PI / 2, sides: 32, tint: [0.4, 0.31, 0.2] }); else for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; l.box('gold', cx + Math.cos(a) * 1.15, y + 8.2 + Math.sin(a) * 1.15 - 0.2, z - 0.26, 0.09, 0.4, 0.06, { rz: a - Math.PI / 2, tint: 0.8 }); }
+    l.cylinder(s < 0 ? 'gold' : 'metal', cx, y + 8.2, z - 0.26, 1.7, 0.1, { rx: Math.PI / 2, sides: 32, tint: s < 0 ? 0.8 : 1.4 }); if (s > 0) l.cylinder('metal', cx + 0.3, y + 8.35, z - 0.31, 1.3, 0.1, { rx: Math.PI / 2, sides: 32, tint: [0.3, 0.24, 0.2] }); else for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; l.box('gold', cx + Math.cos(a) * 1.15, y + 8.2 + Math.sin(a) * 1.15 - 0.2, z - 0.26, 0.09, 0.4, 0.06, { rz: a - Math.PI / 2, tint: 0.8 }); }
     l.lathe('gold', cx, y + 3.4, z - 0.24, [[0.4, 0], [0.3, 1.1], [0.36, 1.7], [0.14, 1.9]], 1, 0.4, { tint: 0.45 }); l.ball('gold', cx, y + 5.25, z - 0.26, 0.4, 0.48, 0.2, { tint: 0.45 }); for (const a of [-1, 1]) l.beam('gold', [cx + a * 0.33, y + 4.95, z - 0.26], [cx + a * 0.5, y + 6, z - 0.26], 0.14, { tint: 0.45 });
-    l.finish(`door-leaf-${s}`, true); return m;
+    l.build(`door-leaf-${s}`, scene, materials, m.node, false); return m;
   });
   b.blocker(x, y, z, w, high, 0.5);
   const node = new TransformNode('door-gap', scene), g = new Builder(scene, materials, b.collision, b.atmosphere, node); node.parent = root; g.box('gold', x, y, z + 0.35, 0.22, high - 0.1, 0.04, { tint: [0.6, 0.4, 2.2] }); g.finish('door-gap', false); node.setEnabled(false);
-  const light = b.atmosphere.addLight(x, y + 2.5, z - 1.4, COLD, 16, 20); light.enabled = false; for (const s of [-1, 1]) b.atmosphere.addLight(x + s * 5, y + 5, z - 5, OIL, 6, 15);
+  const light = b.atmosphere.addLight(x, y + 2.5, z - 1.4, COLD, 16, 20); light.enabled = false; for (const s of [-1, 1]) b.atmosphere.addLight(x + s * 5, y + 5, z - 5.5, OIL, 22, 26);
   return { leaves, gap: { node, light } };
 }
 
 /** Doors that the story opens: the children's door, once every lamp burns, and the north gate, once the letter is answered. */
 function doors(b: Builder, scene: Scene, materials: Materials, root: TransformNode): Movable[] {
   const y = STREET_Y;
-  const child = new Movable(scene, root, 'lamps_done', new Vector3(0, -3, 0), 3), c = new Builder(scene, materials, b.collision, b.atmosphere, child.node); c.box('masonry', UX - 22.5, y, 82, 0.5, 2.7, 2, { tint: old(0.8), tile: 2 }); c.cylinder('gold', UX - 22.23, y + 1.7, 81.6, 0.4, 0.05, { rz: Math.PI / 2, tint: 0.8 }); c.cylinder('metal', UX - 22.23, y + 1.7, 82.4, 0.4, 0.05, { rz: Math.PI / 2, tint: 1.3 }); c.finish('children-door', true); child.closed.push(b.collision.addBox(UX - 22.5, 82, 0.25, 1, 0, y, y + 2.7));
-  const gate = new Movable(scene, root, 'u_gate', new Vector3(0, 3.9, 0), 4), g = new Builder(scene, materials, b.collision, b.atmosphere, gate.node); for (let i = 0; i < 9; i++) g.box('metal', UX - 2 + i * 0.5, y, 98.4, 0.12, 4, 0.12, { tint: 0.3 }); for (let i = 0; i < 5; i++) g.box('metal', UX, y + 0.4 + i * 0.8, 98.4, 4.4, 0.1, 0.09, { tint: 0.3 }); g.finish('under-gate', true); gate.closed.push(b.collision.addBox(UX, 98.4, 2.2, 0.2, 0, y, y + 4));
+  const child = new Movable(scene, root, 'lamps_done', new Vector3(0, -3, 0), 3), c = new Builder(scene, materials, b.collision, b.atmosphere, child.node); c.box('masonry', UX - 22.5, y, 82, 0.5, 2.7, 2, { tint: old(0.8), tile: 2 }); c.cylinder('gold', UX - 22.23, y + 1.7, 81.6, 0.4, 0.05, { rz: Math.PI / 2, tint: 0.8 }); c.cylinder('metal', UX - 22.23, y + 1.7, 82.4, 0.4, 0.05, { rz: Math.PI / 2, tint: 1.3 }); c.build('children-door', scene, materials, child.node, false); child.closed.push(b.collision.addBox(UX - 22.5, 82, 0.5, 2, 0, y, y + 2.7));
+  const gate = new Movable(scene, root, 'u_gate', new Vector3(0, 3.9, 0), 4), g = new Builder(scene, materials, b.collision, b.atmosphere, gate.node); for (let i = 0; i < 9; i++) g.box('metal', UX - 2 + i * 0.5, y, 98.4, 0.12, 4, 0.12, { tint: 0.3 }); for (let i = 0; i < 5; i++) g.box('metal', UX, y + 0.4 + i * 0.8, 98.4, 4.4, 0.1, 0.09, { tint: 0.3 }); g.build('under-gate', scene, materials, gate.node, false); gate.closed.push(b.collision.addBox(UX, 98.4, 4.4, 0.4, 0, y, y + 4));
   return [child, gate];
 }

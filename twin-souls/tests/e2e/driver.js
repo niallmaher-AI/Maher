@@ -82,7 +82,7 @@
       await D.press('KeyE'); await D.advance(0.05); if (g.state.mode === 'dialogue') await D.talk(answers); return 'ok';
     },
     async useMirror(i) { const r = await D.use(`mirror_${i}`); await D.advance(0.1); return r; },
-    find: (id) => window.interactions.find((i) => i.id === id),
+    find: (id) => g.story.interactions.find((i) => i.id === id) ?? window.interactions.find((i) => i.id === id),
     render() { g.camera.update(0.001, g.player.x, g.player.y, g.player.z); g.scene.render(); },
   };
 })();

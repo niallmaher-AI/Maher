@@ -33,6 +33,9 @@ const DEEP: Look[] = [
 const TITLE_HOUR = 19;
 const POOL = 4;
 
+/** The colour of oil lamps, on what faces up and on what faces down. */
+const OILLIGHT = new Color3(1, 0.72, 0.42), OILLIGHT_LOW = new Color3(0.42, 0.28, 0.16);
+
 export class Atmosphere {
   readonly sun: DirectionalLight;
   readonly sources: LightSource[] = [];
@@ -252,11 +255,16 @@ export class Atmosphere {
   private readonly toSun = new Vector3();
   private readonly toMoon = new Vector3();
   private tinted = -1;
+  /** How much warm light there is underground besides the flames nearest to Kael, from 0 to 1. Only four lamps can be real lights at once, so a square full of lamps needs help. */
+  lamplight = 0;
+  private lamps = 0;
+
   /** Works out all the light for this moment, from the hour, the weather and how deep Kael is. */
   private shine(): void {
     const w = this.weather, title = !this.running, hour = title ? TITLE_HOUR : w.sky.hour, night = title ? 0 : w.night, open = title ? lookAt(hour, 'village') : w.look();
     const i = Math.min(1, Math.floor(this.depth)), t = clamp(this.depth - i), l = mix(i === 0 ? open : DEEP[0], DEEP[i], t), set = (c: Color3, v: Rgb) => c.set(v[0], v[1], v[2]);
     this.sky.intensity = l.sky; set(this.sky.diffuse, l.skyColour); set(this.sky.groundColor, l.groundColour);
+    if (this.lamps > 0.01) { const k = this.lamps * clamp(this.depth); this.sky.intensity += k * 0.9; Color3.LerpToRef(this.sky.diffuse, OILLIGHT, k * 0.8, this.sky.diffuse); Color3.LerpToRef(this.sky.groundColor, OILLIGHT_LOW, k * 0.8, this.sky.groundColor); }
 
     // One light is the sun by day and the moon by night. It fades out before it changes over, so nobody sees it jump.
     const sun = sunAt(hour), moon = moonAt(hour), byDay = sun.height > -3, at = byDay ? sun : moon;
@@ -289,7 +297,7 @@ export class Atmosphere {
     this.time += dt; WindPlugin.time = this.time; this.flameLook?.setFloat('time', this.time); this.weather.update(dt, this.running);
     // 0 is the surface, 1 the tunnels and 2 the Sanctuary. The first staircase blends one pair, and the second the next.
     const target = clamp((-y - 0.6) / 4.5) + clamp((-y - 9) / 9); this.depth = Math.abs(target - this.depth) > 0.001 ? this.depth + (target - this.depth) * Math.min(1, dt * 4) : target;
-    this.shine();
+    this.lamps += (this.lamplight - this.lamps) * Math.min(1, dt * 1.5); this.shine();
     const f = this.scene.fogColor, night = this.weather.night, pale = lerp(1.5, 2.6, night); this.falling.update(dt, this.weather.air, this.paint.falling.set(f.r * pale + 0.05, f.g * pale + 0.055, f.b * pale + 0.07), this.running && y > -3);
     this.follow.position.set(x, y, z);
 

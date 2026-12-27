@@ -202,8 +202,15 @@ export class StoryManager {
   }
   private follow(c: Actor, dt: number): void {
     const g = this.game, p = g.player, d = c.distanceTo(p.x, p.z);
-    if (d > 12 || Math.abs(c.y - p.y) > 4.5) { if (p.grounded) c.place(p.x - Math.sin(p.yaw) * 1.6, p.y, p.z - Math.cos(p.yaw) * 1.6); return; }
-    if (d > 2.4) c.walk(p.x, p.z, d > 5 ? 6.4 : 3.2, dt, g.world.collision); else c.stand();
+    if (d > 12 || Math.abs(c.y - p.y) > 4.5) { if (p.grounded) this.beside(c, p); return; }
+    // The camera looks over Kael's shoulder, so nobody who walks with him stops straight behind him.
+    const x = p.x + Math.cos(p.yaw) * 1.6, z = p.z - Math.sin(p.yaw) * 1.6, behind = d > 0.3 && ((c.x - p.x) * Math.sin(p.yaw) + (c.z - p.z) * Math.cos(p.yaw)) / d < -0.55;
+    if (d > 2.6 || behind) c.walk(x, z, d > 5 ? 6.4 : 3.2, dt, g.world.collision); else c.stand();
+  }
+  /** Puts somebody at Kael's side, or behind him where there is a wall in the way. */
+  private beside(c: Actor, p: { x: number; y: number; z: number; yaw: number }): void {
+    const x = p.x + Math.cos(p.yaw) * 1.5, z = p.z - Math.sin(p.yaw) * 1.5, free = !this.game.world.collision.push(x, z, p.y, 0.4).hit;
+    c.place(free ? x : p.x - Math.sin(p.yaw) * 1.6, p.y, free ? z : p.z - Math.cos(p.yaw) * 1.6);
   }
 
   private movePatrols(dt: number): void {

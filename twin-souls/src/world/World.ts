@@ -5,7 +5,7 @@ import { Atmosphere } from './Atmosphere';
 import { CollisionWorld } from './CollisionWorld';
 import { buildCity, type CityParts } from './City';
 import { CITY_EDGE, CITY_ROOFS, CX, cityHeight, keepInCity, LODGING_ROOF } from './CityShape';
-import { buildUnderCity, type UnderCityParts } from './UnderCity';
+import { buildUnderCity, lamplightAt, type UnderCityParts } from './UnderCity';
 import { keepUnder, UNDER_EDGE, underHeight } from './UnderShape';
 import { readLamps, readToys } from '../story/UnderPuzzles';
 import { buildFinds } from './Finds';
@@ -155,6 +155,7 @@ export class World {
   update(dt: number, x: number, y: number, z: number): { burning: boolean } {
     this.time += dt; this.atmosphere.running = this.state.mode !== 'menu';
     const village = this.chapter === 1;
+    this.atmosphere.lamplight = this.chapter === 4 && this.older ? lamplightAt(x, z, this.older.lamps.filter((l) => l.flame.isEnabled()).length) : 0;
     this.surface.setEnabled(village && y > -5.2);
     this.below.setEnabled(village && (y < -0.15 || (y < 1.5 && (Math.hypot(x, z - 50) < 12 || Math.hypot(x + 28, z - 4) < 11))));
     for (const m of this.movables) m.update(dt);
