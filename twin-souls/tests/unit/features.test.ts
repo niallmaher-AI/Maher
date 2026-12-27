@@ -18,10 +18,10 @@ import { PlayerStats } from '../../src/player/PlayerStats';
 import { storySoFar } from '../../src/story/Recap';
 
 /** A fight with one enemy that is about to use its heavy attack. */
-function heavyFight(enemy = 'forsaken_soldier', rule: EncounterRule = {}) {
+function heavyFight(enemy = 'forsaken_soldier', rule: EncounterRule = {}, difficulty: Difficulty = 'normal') {
   const state = new GameState(), inventory = new Inventory(state); state.set('swords_stirred');
   const player: CombatPlayer = { stats: new PlayerStats(state, inventory), energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) };
-  const c = new CombatManager([enemy], player, rule, () => 0.5), e = c.enemies[0];
+  const c = new CombatManager([enemy], player, rule, () => 0.5, undefined, () => difficulty), e = c.enemies[0];
   e.health = e.maxHealth = 200; e.intent = ENEMIES[enemy].moves.find((m) => m.heavy)!;
   /** Plays one action and says what it cost Kael. Enemy blows are never blocked. */
   const act = (id: string, own: Grade = 'ordinary') => { const before = player.stats.health; const events = c.act(id, 0, (ev) => (ev.t === 'player' ? own : 'ordinary')); return { lost: before - player.stats.health, how: events.find((ev) => ev.t === 'interrupted') }; };
@@ -41,12 +41,31 @@ describe('breaking a heavy attack', () => {
     expect(plain.how).toBeUndefined(); expect(perfect.how).toMatchObject({ how: 'weakened' });
     expect(perfect.lost).toBeGreaterThan(0); expect(perfect.lost).toBeLessThan(plain.lost * 0.6);
   });
+  it('works once on each enemy. After that it is braced, and a power only weakens the blow. On Story it always works', () => {
+    const again = (d: Difficulty, id: string, grade: Grade = 'ordinary') => { const f = heavyFight('forsaken_soldier', {}, d); f.act('umbra_whisper'); f.player.stats.heal(999); f.player.energy.gain('hit'); f.player.energy.spend(-60); f.c.enemies[0].intent = ENEMIES.forsaken_soldier.moves.find((m) => m.heavy)!; return { advice: f.c.advice(), ...f.act(id, grade) }; };
+    const r = again('normal', 'umbra_whisper'); expect(r.advice).toMatch(/learned/); expect(r.how).toMatchObject({ how: 'weakened' }); expect(r.lost).toBeGreaterThan(0);
+    expect(again('normal', 'attack', 'perfect').how).toBeUndefined(); expect(again('story', 'umbra_whisper').how).toMatchObject({ how: 'broken' });
+  });
+  it('matters, because timing alone hardly slows a heavy blow. With Defend, it counts in full', () => {
+    const lost = (id: string, g: Grade) => { const { c, player } = heavyFight(), before = player.stats.health; c.act(id, 0, (ev) => (ev.t === 'enemy' ? g : 'ordinary')); return before - player.stats.health; };
+    expect(lost('attack', 'perfect')).toBeGreaterThan(lost('attack', 'ordinary') * 0.6); expect(lost('defend', 'perfect')).toBeLessThan(lost('defend', 'ordinary') * 0.6);
+  });
   it('does nothing to an ordinary attack', () => {
     const { c, act } = heavyFight(); c.enemies[0].intent = ENEMIES.forsaken_soldier.moves[0];
     const r = act('umbra_whisper'); expect(r.how).toBeUndefined(); expect(r.lost).toBeGreaterThan(0); expect(heavyFight().c.advice()).toMatch(/breaks it/);
   });
   it('is not possible in the story fights that depend on heavy blows', () => {
     for (const rule of [lostVillagerRule({ startingGrip: 100, hasKeepsake: false }), vigilRule(), wrathRule(), guardianRule()]) expect(heavyFight('forsaken_soldier', rule).act('umbra_whisper').how).toBeUndefined();
+  });
+});
+
+describe('a group of enemies', () => {
+  it('fights harder once one has fallen, except on Story', () => {
+    const lost = (d: Difficulty, fallen: boolean) => {
+      const state = new GameState(), inventory = new Inventory(state), stats = new PlayerStats(state, inventory), c = new CombatManager(['kingsman', 'kingsman'], { stats, energy: new SpiritEnergy(state, inventory), inventory, souls: new TwinSouls(state) }, {}, () => 0.5, undefined, () => d);
+      if (fallen) c.enemies[1].health = 0; for (const e of c.enemies) e.intent = ENEMIES.kingsman.moves[0]; const events = c.act('attack', 0); return events.find((e) => e.t === 'playerHurt')!.amount;
+    };
+    expect(lost('normal', true)).toBeGreaterThan(lost('normal', false)); expect(lost('story', true)).toBe(lost('story', false));
   });
 });
 

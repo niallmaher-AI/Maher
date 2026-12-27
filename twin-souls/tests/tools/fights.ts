@@ -21,7 +21,7 @@ import { BASIC_ABILITIES } from '../../src/data/abilities';
 import { PlayerStats } from '../../src/player/PlayerStats';
 
 /** Chance of a perfect and of a good press. */
-export const PLAYERS = { beginner: [0.03, 0.27], ordinary: [0.12, 0.48], good: [0.4, 0.5] } as const;
+export const PLAYERS = { beginner: [0.03, 0.27], ordinary: [0.12, 0.48], good: [0.4, 0.5], skilled: [0.65, 0.32] } as const;
 type Player = keyof typeof PLAYERS;
 interface Kael { level: number; might: number; vigour: number; spirit: number; guard: number; gear: Record<string, string>; potions: number; powers: boolean; flags?: string[] }
 const steel = { mainHand: 'steel_sword', offHand: 'steel_sword', armour: 'leather_armour' }, twins = { mainHand: 'umbra', offHand: 'solara', armour: 'brigandine' };
@@ -61,7 +61,7 @@ export const plans: Record<string, Plan> = {
   sensible, varied,
   corin: (c, can) => (low(c) && can('potion') ? 'potion' : ['keepsake', 'umbra_whisper', 'solara_whisper', 'appeal'].find((id) => can(id) && !(id === 'umbra_whisper' && c.enemies[0].health < 40)) ?? 'defend'),
   vigil: (c, can) => (c.enemies[0].intent.heavy && can('solara_shield') ? 'solara_shield' : low(c, 0.6) && can('solara_heal') ? 'solara_heal' : low(c) && can('potion') ? 'potion' : 'defend'),
-  wrath: (c, can) => (c.enemies[0].intent.heavy ? (can('umbra_dash') ? 'umbra_dash' : 'defend') : low(c) && can('potion') ? 'potion' : can('umbra_strike') ? 'umbra_strike' : 'defend'),
+  wrath: (c, can) => (c.enemies[0].intent.heavy ? (can('umbra_dash') ? 'umbra_dash' : 'defend') : low(c) && can('potion') ? 'potion' : can('umbra_strike') ? 'umbra_strike' : low(c, 0.5) ? 'defend' : 'attack'),
   unity: (c, can) => { const s = c.rule.status!(c), heavy = c.enemies[0].intent.heavy, open = s.startsWith('Exposed'); if (heavy && !open && can('solara_shield')) return 'solara_shield'; if (low(c, 0.4)) return can('potion') ? 'potion' : can('solara_heal') ? 'solara_heal' : 'defend'; if (s.startsWith('The Sun') || open) return can('umbra_strike') ? 'umbra_strike' : open ? 'attack' : 'defend'; return 'defend'; },
 };
 
@@ -87,6 +87,7 @@ const at: Record<string, keyof typeof KAELS> = { lone_soldier: 'village', field_
 export const FIGHTS: { name: string; enemies: string[]; kael: keyof typeof KAELS; plan?: Plan; rule?: () => EncounterRule; ally?: { name: string; power: number } }[] = [
   { name: 'Corin, saving him', enemies: ['corin'], kael: 'village', plan: plans.corin, rule: () => lostVillagerRule({ startingGrip: 100, hasKeepsake: true }) },
   ...PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: at[p.id] ?? 'village' as const })),
+  { name: 'kings_patrol, level 1', enemies: ['kingsman', 'kingsman'], kael: 'first' }, { name: 'lone_soldier, level 1', enemies: ['forsaken_soldier'], kael: 'first' },
   { name: 'kings_patrol, level 1, no powers', enemies: ['kingsman', 'kingsman'], kael: 'first', plan: plain }, { name: 'tunnel_dead, no powers', enemies: ['forsaken_soldier', 'forsaken_villager'], kael: 'tunnels', plan: plain },
   { name: 'Trial of Light', enemies: ['echo_light'], kael: 'trials', plan: plans.vigil, rule: vigilRule }, { name: 'Trial of Shadow', enemies: ['shade_wrath'], kael: 'trials', plan: plans.wrath, rule: wrathRule }, { name: 'Trial of Unity', enemies: ['guardian'], kael: 'trials', plan: plans.unity, rule: guardianRule },
   ...MOUNTAIN_PATROLS.map((p) => ({ name: p.id, enemies: p.members, kael: p.id.startsWith('vault') ? 'vault' as const : 'mountain' as const })), { name: 'pass_nameless, no powers', enemies: MOUNTAIN_PATROLS[0].members, kael: 'mountain', plan: plain }, { name: 'pass_nameless, ready-made Kael', enemies: MOUNTAIN_PATROLS[0].members, kael: 'readyMade' }, { name: 'pass_nameless, all the gear', enemies: MOUNTAIN_PATROLS[0].members, kael: 'thorough' },

@@ -38,32 +38,32 @@ export interface EnemyDef {
 }
 
 const list: EnemyDef[] = [
-  { id: 'forsaken_villager', name: 'Forsaken Villager', appearance: 'forsakenVillager', health: 38, armour: 0, weakness: 'light', xp: 18, gold: 2,
+  { id: 'forsaken_villager', name: 'Forsaken Villager', appearance: 'forsakenVillager', health: 46, armour: 0, weakness: 'light', xp: 18, gold: 2,
     lore: 'Still wearing an apron. Still, now and then, wiping its hands on it.',
     moves: [
-      { name: 'Clutch', power: 17, weight: 3, telegraph: 'reaches out as if to greet you' },
-      { name: 'Wail', power: 30, heavy: true, weight: 2, telegraph: 'draws a long breath it does not need' },
+      { name: 'Clutch', power: 19, weight: 3, telegraph: 'reaches out as if to greet you' },
+      { name: 'Wail', power: 34, heavy: true, weight: 2, telegraph: 'draws a long breath it does not need' },
     ] },
-  { id: 'forsaken_soldier', name: 'Forsaken Soldier', appearance: 'forsakenSoldier', health: 52, armour: 2, weakness: 'light', xp: 26, gold: 6,
+  { id: 'forsaken_soldier', name: 'Forsaken Soldier', appearance: 'forsakenSoldier', health: 64, armour: 2, weakness: 'light', xp: 26, gold: 6,
     lore: 'Ninth Banner colours. Kael may have trained this one.',
     moves: [
-      { name: 'Rusted cut', power: 21, weight: 3, telegraph: 'lifts its blade in a drill-yard guard' },
-      { name: 'Executioner\'s swing', power: 37, heavy: true, weight: 2, telegraph: 'raises its blade high in both hands' },
+      { name: 'Rusted cut', power: 24, weight: 3, telegraph: 'lifts its blade in a drill-yard guard' },
+      { name: 'Executioner\'s swing', power: 45, heavy: true, weight: 2, telegraph: 'raises its blade high in both hands' },
     ] },
-  { id: 'kingsman', name: 'King\'s Soldier', appearance: 'kingsman', health: 48, armour: 2, weakness: 'shadow', xp: 24, gold: 9,
+  { id: 'kingsman', name: 'King\'s Soldier', appearance: 'kingsman', health: 55, armour: 2, weakness: 'shadow', xp: 24, gold: 9,
     lore: 'Alive, frightened, and paid to be neither.',
     moves: [
-      { name: 'Thrust', power: 19, weight: 3, telegraph: 'levels a sword at your chest' },
-      { name: 'Shield rush', power: 34, heavy: true, weight: 2, telegraph: 'drops a shoulder and digs in both feet' },
+      { name: 'Thrust', power: 20, weight: 3, telegraph: 'levels a sword at your chest' },
+      { name: 'Shield rush', power: 37, heavy: true, weight: 2, telegraph: 'drops a shoulder and digs in both feet' },
     ] },
 
-  { id: 'kings_guard', name: 'Soldier of the Vanguard', appearance: 'kingsman', health: 68, armour: 3, weakness: 'shadow', xp: 38, gold: 8,
+  { id: 'kings_guard', name: 'Soldier of the Vanguard', appearance: 'kingsman', health: 70, armour: 3, weakness: 'shadow', xp: 38, gold: 8,
     lore: 'Alive, a long way from home, and more afraid of the captain than of you. Slightly.',
     moves: [
       { name: 'Drill thrust', power: 29, weight: 3, telegraph: 'levels a sword at your chest, exactly as he was taught' },
       { name: 'Shield rush', power: 44, heavy: true, weight: 1, telegraph: 'drops a shoulder and digs in both feet' },
     ] },
-  { id: 'nameless_spearman', name: 'Nameless Spearman', appearance: 'spearman', health: 100, armour: 1, weakness: 'light', thrusts: true, xp: 40, gold: 4,
+  { id: 'nameless_spearman', name: 'Nameless Spearman', appearance: 'spearman', health: 115, armour: 1, weakness: 'light', thrusts: true, xp: 40, gold: 4,
     lore: 'Older than the fortress. It turns its head at every name you try, and settles on none of them.',
     moves: [
       { name: 'Two quick thrusts', power: 17, blows: 2, weight: 3, telegraph: 'draws its spear back twice, very fast. Block twice' },
@@ -76,14 +76,14 @@ const list: EnemyDef[] = [
       { name: 'Slow cut', power: 32, uneven: 0.7, weight: 3, telegraph: 'lifts its sword behind the shield, and holds it there. Wait for it' },
       { name: 'Shield drop', power: 50, heavy: true, uneven: 0.5, weight: 1, telegraph: 'raises the whole shield over its head' },
     ] },
-  { id: 'first_rank', name: 'Ensign of the First Rank', appearance: 'firstRank', health: 100, armour: 3, weakness: 'light', xp: 180, gold: 0,
+  { id: 'first_rank', name: 'Ensign of the First Rank', appearance: 'firstRank', health: 72, armour: 3, weakness: 'light', xp: 180, gold: 0,
     lore: 'He was told to hold the rank until he was relieved. Nobody remembers by whom, and nobody came.',
     moves: [
-      { name: 'Dress the line', power: 18, blows: 2, telegraph: 'beats the time twice with the foot of his standard. Block twice' },
-      { name: 'Slow cut', power: 27, uneven: 0.6, telegraph: 'draws back his sword and counts under his breath' },
-      { name: 'Trample', power: 46, heavy: true, telegraph: 'lowers the standard like a lance, and the whole floor leans with him' },
+      { name: 'Dress the line', power: 15, blows: 2, telegraph: 'beats the time twice with the foot of his standard. Block twice' },
+      { name: 'Slow cut', power: 22, uneven: 0.6, telegraph: 'draws back his sword and counts under his breath' },
+      { name: 'Trample', power: 38, heavy: true, telegraph: 'lowers the standard like a lance, and the whole floor leans with him' },
     ], pattern: [0, 1, 0, 2] },
-  { id: 'thrale', name: 'General Oswin Thrale', appearance: 'thrale', health: 345, armour: 4, weakness: 'shadow', xp: 260, gold: 0,
+  { id: 'thrale', name: 'General Oswin Thrale', appearance: 'thrale', health: 312, armour: 4, weakness: 'shadow', xp: 260, gold: 0,
     lore: 'He held this pass for eleven years and lost nobody. Then he was thanked for it.',
     moves: [
       { name: 'A lesson in measure', power: 38, uneven: 0.4, telegraph: 'opens his guard, courteously, to see what you will do with it' },
@@ -91,12 +91,12 @@ const list: EnemyDef[] = [
       { name: 'The sentence', power: 70, heavy: true, telegraph: 'takes his sword in both hands, and bows his head over it' },
       { name: 'Three for the garrison', power: 25, blows: 3, telegraph: 'sets his feet and breathes out. Block three times' },
     ], pattern: [0, 1, 2, 0, 3, 2] },
-  { id: 'kings_captain', name: 'Captain Aldous Verrin', appearance: 'captain', health: 270, armour: 4, weakness: 'shadow', xp: 146, gold: 45,
+  { id: 'kings_captain', name: 'Captain Aldous Verrin', appearance: 'captain', health: 185, armour: 4, weakness: 'shadow', xp: 146, gold: 45,
     lore: 'He has sealed this pass once already, as a very young man. He has told nobody that he dreams about it.',
     moves: [
       { name: 'Drill cut', power: 36, telegraph: 'steps in behind a clean, practised cut' },
       { name: 'Left and right', power: 28, blows: 2, telegraph: 'crosses his sword from one side to the other. Block twice' },
-      { name: 'By order of the King', power: 60, heavy: true, telegraph: 'shouts for his men to stand clear, and swings with everything' },
+      { name: 'By order of the King', power: 54, heavy: true, telegraph: 'shouts for his men to stand clear, and swings with everything' },
     ], pattern: [0, 1, 2] },
 
   { id: 'corin', name: 'Corin, the Lost Villager', appearance: 'corin', health: 80, armour: 0, weakness: 'light', xp: 60, gold: 0,
@@ -115,10 +115,10 @@ const list: EnemyDef[] = [
   { id: 'shade_wrath', name: 'Shade of Wrath', appearance: 'shadeOfWrath', health: 125, armour: 0, xp: 50, gold: 0,
     lore: 'It stands the way you stand. It holds its swords the way you hold yours.',
     moves: [
-      { name: 'Mirrored cut', power: 25, telegraph: 'copies your stance exactly' },
+      { name: 'Mirrored cut', power: 30, telegraph: 'copies your stance exactly' },
       { name: 'Every blow you regret', power: 72, heavy: true, telegraph: 'crosses both blades behind its head' },
     ], pattern: [0, 1] },
-  { id: 'guardian', name: 'The Guardian of Two Souls', appearance: 'guardian', health: 150, armour: 2, xp: 120, gold: 0,
+  { id: 'guardian', name: 'The Guardian of Two Souls', appearance: 'guardian', health: 140, armour: 2, xp: 120, gold: 0,
     lore: 'It has waited so long that its hands have worn grooves in its own sword.',
     moves: [
       { name: 'Stone sweep', power: 22, telegraph: 'drags its greatsword in a slow arc' },
