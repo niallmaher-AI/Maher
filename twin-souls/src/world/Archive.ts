@@ -7,9 +7,9 @@
 import { Color3, Mesh, RawTexture, Texture, TransformNode, Vector3, VertexData, type PBRMaterial, type Scene } from '@babylonjs/core';
 import type { Atmosphere } from './Atmosphere';
 import { ARCHIVE_Y, AX, BOAT, BOATHOUSE, CLIPS, DESK, GATEHOUSE, ISLAND, islandHeight, JETTY, KEEPER, LIGHT, ROOMS, roomOf, SEA_Y, WAXHOUSE, WHEELS, WRECK } from './ArchiveShape';
+import { openSea } from './Sea';
 import { ruin } from './Building';
 import { Builder } from './Builder';
-import { waterSurface } from './City';
 import type { CollisionWorld } from './CollisionWorld';
 import type { Materials } from './Materials';
 import { Movable } from './Movable';
@@ -35,7 +35,7 @@ export interface ArchiveParts {
 export function buildArchive(scene: Scene, materials: Materials, collision: CollisionWorld, atmosphere: Atmosphere): ArchiveParts {
   const root = new TransformNode('archive', scene), b = new Builder(scene, materials, collision, atmosphere, root); b.random = randomFrom(606);
   ground(scene, materials, root);
-  waterSurface(scene, root, { minX: AX - 260, maxX: AX + 260, minZ: -240, maxZ: 88 }, 'sea').position.y = SEA_Y;
+  openSea(scene, root, AX, SEA_Y, 0);
   shore(b); jetty(b); houses(b); oldLight(b);
   shells(b); longDesk(b); reading(b); sideRooms(b); redRoom(b);
   return { root, movables: doors(b, scene, materials, root), letters: letters(scene, materials, collision, atmosphere, root), wheels: wheels(scene, materials, collision, atmosphere, root) };

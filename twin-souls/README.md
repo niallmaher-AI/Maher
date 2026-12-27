@@ -153,7 +153,7 @@ None of this is needed to finish. The inventory lists side stories once they hav
 
 ![Cairn Pass, with a bridge built over the ravine](docs/images/mountain.jpg)
 
-Finish Chapter One and choose **Follow the lights into Chapter Two**. Kael keeps his level, belongings and gold. To begin there directly with a ready-made Kael at level 4, choose **Start at Chapter Two** on the main menu. Chapter Two is saved separately, so nothing in it can change your Chapter One save.
+Finish Chapter One and choose **Follow the lights into Chapter Two**. Kael keeps his level, belongings and gold. To begin there directly with a ready-made Kael at level 4, choose **Chapters** on the main menu, then **Chapter Two**. Chapter Two is saved separately, so nothing in it can change your Chapter One save.
 
 This part contains spoilers.
 
@@ -177,7 +177,7 @@ This part contains spoilers.
 
 ![The cat, beside Kael](docs/images/cat.jpg)
 
-Finish Chapter Two and choose **Follow the King's road into Chapter Three**, or walk to the south end of the pass later. To begin there directly with a ready-made Kael at level 8, choose **Start at Chapter Three** on the main menu. It has its own save.
+Finish Chapter Two and choose **Follow the King's road into Chapter Three**, or walk to the south end of the pass later. To begin there directly with a ready-made Kael at level 8, choose **Chapters** on the main menu, then **Chapter Three**. It has its own save.
 
 This part contains spoilers.
 
@@ -202,7 +202,7 @@ This part contains spoilers.
 
 ![The Square of Lamps](docs/images/older-city.jpg)
 
-It opens on the stair where Chapter Three stops. Finish Chapter Three and choose to go on, or choose **Start at Chapter Four** on the main menu to begin with a ready-made Kael at level 10. It has its own save.
+It opens on the stair where Chapter Three stops. Finish Chapter Three and choose to go on, or choose **Chapters** on the main menu, then **Chapter Four** to begin with a ready-made Kael at level 10. It has its own save.
 
 This part contains spoilers.
 
@@ -229,7 +229,7 @@ The stair in the older city leads back to Harrowmere, Cairnhold and Ostrey, and 
 
 ![The camp on the south road](docs/images/long-camp.jpg)
 
-It opens on the south road, at the edge of the camp. Finish Chapter Four and choose to go on, or choose **Start at Chapter Five** on the main menu to begin with a ready-made Kael at level 12. It has its own save.
+It opens on the south road, at the edge of the camp. Finish Chapter Four and choose to go on, or choose **Chapters** on the main menu, then **Chapter Five** to begin with a ready-made Kael at level 12. It has its own save.
 
 This part contains spoilers.
 
@@ -260,7 +260,7 @@ Pieces count on the line of the wall, and one square before or behind it. Only t
 
 ![The landing stage on Greywater](docs/images/greywater.jpg)
 
-It opens on the landing stage of an island. Finish Chapter Five and choose to go on, or choose **Start at Chapter Six** on the main menu to begin with a ready-made Kael at level 14. It has its own save.
+It opens on the landing stage of an island. Finish Chapter Five and choose to go on, or choose **Chapters** on the main menu, then **Chapter Six** to begin with a ready-made Kael at level 14. It has its own save.
 
 This part contains spoilers.
 
