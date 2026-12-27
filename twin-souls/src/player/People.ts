@@ -11,10 +11,13 @@ import { Bone, BoundingInfo, Color3, Constants, Matrix, Mesh, PBRMaterial, Skele
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { asset } from '../game/Assets';
 import type { MaterialKey, Materials } from '../world/Materials';
+import { Detail, type Part } from '../world/Detail';
 import { MoonEdgePlugin } from '../world/Shaders';
 import { MODEL_FILES } from './Appearance';
 
-export interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array }
+export interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array;
+  /** Shorter lists of triangles over the same points, for when the person is far away. An empty one means that the part is not drawn. */
+  levels: Uint32Array[] }
 interface Packed { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string }
 interface Joint { name: string; parent: number; at: [number, number, number]; inverse: number[] }
 interface Model { pieces: Piece[]; joints: Joint[] }
@@ -48,9 +51,9 @@ export function read(file: ArrayBuffer): Model {
   };
   const flip = (a: Float32Array) => { for (let i = 0; i < a.length; i += 3) a[i] = -a[i]; return a; };
   const upright = (a: Float32Array) => { for (let i = 1; i < a.length; i += 2) a[i] = 1 - a[i]; return a; }; // This format counts pictures from the top.
-  const pieces = doc.meshes.map((m: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }): Piece => {
+  const pieces = doc.meshes.map((m: { primitives: { attributes: Record<string, number>; indices: number; material: number; extras?: { levels: number[] } }[] }): Piece => {
     const p = m.primitives[0], at = p.attributes, f = (k: string) => values(at[k]) as Float32Array;
-    return { material: doc.materials[p.material].name, positions: flip(f('POSITION')), normals: flip(f('NORMAL')), uvs: upright(f('TEXCOORD_0')), colours: f('COLOR_0'), joints: f('JOINTS_0'), weights: f('WEIGHTS_0'), indices: values(p.indices) as Uint32Array };
+    return { material: doc.materials[p.material].name, positions: flip(f('POSITION')), normals: flip(f('NORMAL')), uvs: upright(f('TEXCOORD_0')), colours: f('COLOR_0'), joints: f('JOINTS_0'), weights: f('WEIGHTS_0'), indices: values(p.indices) as Uint32Array, levels: (p.extras?.levels ?? []).map((i) => (i < 0 ? new Uint32Array(0) : values(i) as Uint32Array)) };
   });
   const skin = doc.skins[0], inverse = values(skin.inverseBindMatrices) as Float32Array, parent = new Map<number, number>();
   doc.nodes.forEach((n: { children?: number[] }, i: number) => n.children?.forEach((c) => parent.set(c, i)));
@@ -81,14 +84,25 @@ export function createSkeleton(scene: Scene, file: string, parent: TransformNode
 /** Creates one person from a loaded model. */
 export function createFigure(scene: Scene, materials: Materials, file: string, parent: TransformNode, look: { dead?: boolean; eyes?: [number, number, number] }): Figure {
   const { model, joints, skeleton } = createSkeleton(scene, file, parent);
-  const meshes = model.pieces.map((p) => {
-    const mesh = new Mesh(p.material, scene), data = new VertexData();
-    data.positions = p.positions; data.normals = p.normals; data.uvs = p.uvs; data.colors = p.colours; data.indices = p.indices; data.matricesIndices = p.joints; data.matricesWeights = p.weights;
-    data.applyToMesh(mesh); mesh.skeleton = skeleton; mesh.numBoneInfluencers = 4; mesh.parent = parent; mesh.material = surface(scene, materials, p.material, look);
+  const parts: Part[] = [], meshes = model.pieces.map((p) => {
+    const mesh = new Mesh(p.material, scene), data = new VertexData(), all = allLevels(p);
+    data.positions = p.positions; data.normals = p.normals; data.uvs = p.uvs; data.colors = p.colours; data.indices = all.indices; data.matricesIndices = p.joints; data.matricesWeights = p.weights;
+    data.applyToMesh(mesh); parts.push({ mesh, ranges: all.ranges }); mesh.skeleton = skeleton; mesh.numBoneInfluencers = 4; mesh.parent = parent; mesh.material = surface(scene, materials, p.material, look);
     mesh.hasVertexAlpha = p.material === 'beard'; mesh.isPickable = false; mesh.receiveShadows = true; mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.1, -0.2, -1.1), new Vector3(1.1, 2.3, 1.1))); mesh.doNotSyncBoundingInfo = false;
     return mesh;
   });
+  Detail.of(scene).add(parts, parent);
   return { joints, meshes, skeleton };
+}
+
+const joined = new WeakMap<Piece, { indices: Uint32Array; ranges: [number, number][] }>();
+/** The three lists of triangles of a part, one after the other in a single list, and where each begins. */
+function allLevels(p: Piece): { indices: Uint32Array; ranges: [number, number][] } {
+  let all = joined.get(p); if (all) return all;
+  const lists = [p.indices, ...p.levels]; while (lists.length < 3) lists.push(lists[lists.length - 1]);
+  const indices = new Uint32Array(lists.reduce((n, l) => n + l.length, 0)); let at = 0;
+  const ranges = lists.map((l): [number, number] => { indices.set(l, at); at += l.length; return [at - l.length, l.length]; });
+  joined.set(p, all = { indices, ranges }); return all;
 }
 
 const made = new WeakMap<Scene, Map<string, PBRMaterial>>();

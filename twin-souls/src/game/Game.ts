@@ -52,12 +52,15 @@ import { InventoryUI } from '../ui/InventoryUI';
 import { MapUI } from '../ui/MapUI';
 import { PauseMenu, TEXT_SIZES, type Settings } from '../ui/PauseMenu';
 import type { Actor } from '../world/Actor';
+import { Detail } from '../world/Detail';
 import { World } from '../world/World';
 import { CameraManager } from './CameraManager';
 import { controls } from './Controls';
 import { carryOver, canCarryOver, readyMade, startOf } from './Chapters';
 import { travelTo } from './Travel';
+import { AutoQuality, LAST_STEP, STEPS } from './AutoQuality';
 import { Clock } from './Clock';
+import { SpeedTest } from './SpeedTest';
 import { Notes } from './Notes';
 import { Gamepad } from './Gamepad';
 import { isBelow, regionAt } from '../world/VaultShape';
@@ -118,8 +121,10 @@ export class Game {
   readonly menu: PauseMenu;
   /** Short films, such as the death of a boss. */
   readonly cinema: Cinema;
-  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'high', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
+  readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'auto', difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
   readonly combatPlayer: CombatPlayer;
+  /** Measures how fast this computer draws the busiest places. */
+  readonly speedTest = new SpeedTest(this);
   private readonly curtain = el('div', { class: 'fade' });
   private readonly glints: { def: InteractionDef; chapter: Chapter; mesh: InstancedMesh }[] = [];
   private pausedFrom: 'explore' | 'dialogue' | 'combat' | 'scripted' | 'panel' = 'explore';
@@ -207,9 +212,9 @@ export class Game {
 
   // --- Starting, pausing, saving --------------------------------------------
 
-  private begin(data: SaveData): void {
+  private begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
-    this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
+    this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
@@ -296,8 +301,10 @@ export class Game {
 
   private loadSettings(): void {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')); } catch { /* use the defaults */ }
-    // Settings saved before the new graphics hold the old default of medium. Move those to high, once.
-    if (this.settings.look !== 2) { if (this.settings.quality === 'medium') this.settings.quality = 'high'; this.settings.look = 2; }
+    if (!(['auto', 'low', 'medium', 'high'] as unknown[]).includes(this.settings.quality)) this.settings.quality = 'auto';
+    // Since then the game can choose for itself. Everybody starts with that, once. Low was mostly chosen by the older game, so it starts there.
+    if (this.settings.look !== 3) { if (this.settings.look === 2 && this.settings.quality === 'low') this.settings.autoStep = LAST_STEP; this.settings.quality = 'auto'; this.settings.look = 3; }
+    this.auto = new AutoQuality(this.settings.autoStep);
     if (!(this.settings.difficulty in DIFFICULTY)) this.settings.difficulty = 'normal';
     if (!(this.settings.timingHelp in TIMING_HELP)) this.settings.timingHelp = 'off';
     if (!TEXT_SIZES.some(([size]) => size === this.settings.textSize)) this.settings.textSize = 1;
@@ -306,7 +313,9 @@ export class Game {
   applySettings(): void {
     const s = this.settings; this.camera.sensitivity = s.sensitivity; this.camera.invertY = s.invertY; this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.musicVolume = s.musicVolume; this.audio.natureVolume = s.natureVolume; this.player.sprintOn = s.sprint; this.camera.shakes = s.shake;
     document.documentElement.style.setProperty('--text', String(s.textSize)); document.documentElement.classList.toggle('plain-text', s.plainText);
-    if (this.quality !== s.quality) { this.quality = s.quality; this.world.atmosphere.setQuality(s.quality); }
+    if (s.quality === 'auto' && (s.autoStep ?? 0) !== this.auto.step) this.auto = new AutoQuality(s.autoStep);
+    const quality = s.quality === 'auto' ? `auto ${this.auto.step}` : s.quality;
+    if (this.quality !== quality) { this.quality = quality; if (s.quality === 'auto') this.world.atmosphere.setPicture(STEPS[this.auto.step]); else this.world.atmosphere.setQuality(s.quality); }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* not kept */ }
   }
 
@@ -322,19 +331,21 @@ export class Game {
   start(): void {
     this.engine.runRenderLoop(() => {
       const real = this.engine.getDeltaTime() / 1000, dt = Math.min(0.05, real);
-      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real);
+      this.update(dt); this.audio.tick(); this.scene.render(); this.watchSpeed(real); this.speedTest.frame(real);
     });
   }
 
-  /** If a computer cannot keep up, step the graphics down once or twice rather than let the game stutter. */
-  private slowFor = 0;
+  /** Automatic quality: a little less when the game runs slowly, and a little more when it has run well for a while. Any other choice in Settings is left alone. */
+  private auto = new AutoQuality();
   private watchSpeed(seconds: number): void {
-    if (this.state.mode !== 'explore' || this.settings.quality === 'low' || seconds > 0.5) return;
-    this.slowFor = Math.max(0, this.slowFor + (seconds > 1 / 28 ? seconds : -seconds * 2));
-    if (this.slowFor < 6) return;
-    this.slowFor = 0; this.settings.quality = this.settings.quality === 'high' ? 'medium' : 'low'; this.applySettings();
-    this.hud.notice(`Graphics lowered to ${this.settings.quality} for smoother play. Change this in Settings`);
+    // Only while walking about: a change in a fight could spoil the moment to press a key.
+    if (this.state.mode !== 'explore' || this.settings.quality !== 'auto' || !this.auto.frame(seconds)) return;
+    this.settings.autoStep = this.auto.step; this.applySettings();
   }
+  /** What the graphics are doing now, for a tester's note. */
+  get graphics(): string { return this.settings.quality === 'auto' ? `automatic (step ${this.auto.step + 1} of ${LAST_STEP + 1})` : this.settings.quality; }
+  /** Shows a chapter's place without starting a game there. Nothing is saved. For the speed test. */
+  look(chapter: Chapter): void { this.begin(chapter === 1 ? newGame() : readyMade(chapter), true); this.state.mode = 'menu'; }
 
   update(dt: number): void {
     this.gamepad.update(dt);
@@ -359,7 +370,8 @@ export class Game {
       if (p.y < -60) this.toSafety(); // Safety net: never fall forever.
     }
     if (this.refreshPeople && state.mode === 'explore') { this.refreshPeople = false; this.story.refresh(); }
-    if (mode === 'menu') { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
+    Detail.of(this.scene).closeness = this.cinema.playing ? 2.5 : mode === 'explore' || mode === 'menu' ? 1 : 1.6; // Films, fights and conversations look closely at people.
+    if (mode === 'menu' && !this.speedTest.running) { const t = this.clock.now * 0.035; this.camera.frame(new Vector3(Math.sin(t) * 9 + 3, 3.4, -19), new Vector3(-1 + Math.sin(t * 0.7) * 3, 2.6, 20)); }
     this.cinema.update(dt); this.kael.update(dt * this.cinema.speed); this.story.animate(dt * this.cinema.speed); this.life.animate(dt); this.mountainLife.animate(); this.cityLife.animate(dt); this.underLife.animate(); this.campLife.animate(); this.archiveLife.animate(); this.moorLife.animate(); this.quietLife.animate(dt * this.cinema.speed); this.wardrobe.show(this.state.data.equipment, this.state.data.flags.sword_left, state.data.flags.last_end === 'crown' ? 'crown' : state.data.flags.last_end === 'hold' && state.data.flags.ln_home ? 'wren' : undefined);
     const { burning } = this.world.update(dt, p.x, p.y, p.z);
     this.burnCooldown -= dt;

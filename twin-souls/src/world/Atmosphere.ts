@@ -11,12 +11,24 @@ import {
 } from '@babylonjs/core';
 import { asset } from '../game/Assets';
 import { lookAt, mix, moonAt, sunAt, type Climate, type Look, type Rgb } from './DayNight';
+import { Detail } from './Detail';
 import { clamp, lerp } from './Noise';
 import { Precipitation } from './Precipitation';
 import { flameMaterial, installMist, outside, PHOTO_SUN, skyMaterial, tellMist, towards, WindPlugin } from './Shaders';
 import { Weather } from './Weather';
 
 export type Quality = 'low' | 'medium' | 'high';
+/** Everything about the picture that can be made cheaper. The three qualities are ready-made ones, and AutoQuality.ts has steps between them. */
+export interface Picture {
+  /** Which effects there are: smooth edges, darkened corners, glow. */
+  base: Quality;
+  /** Dots along each side, as a share of the most that this quality uses. */
+  sharp: number;
+  shadows: 'none' | 'light' | 'full';
+  /** How far away people still have all their detail, as a share of the full distance. */
+  crowd: number;
+}
+const PICTURES: Record<Quality, Picture> = { low: { base: 'low', sharp: 1, shadows: 'none', crowd: 0.45 }, medium: { base: 'medium', sharp: 1, shadows: 'light', crowd: 0.7 }, high: { base: 'high', sharp: 1, shadows: 'full', crowd: 1 } };
 
 export interface LightSource {
   x: number; y: number; z: number;
@@ -215,20 +227,28 @@ export class Atmosphere {
     meshes.forEach((m) => this.shadows?.removeShadowCaster(m, false));
   }
 
-  setQuality(q: Quality): void {
-    this.shadows?.dispose(); this.shadows = null;
+  setQuality(q: Quality): void { this.setPicture(PICTURES[q]); }
+  private picture: Picture | null = null;
+  /** Changes only what is different, so that a small step does not make the game stop to rebuild everything. */
+  setPicture(p: Picture): void {
+    const old = this.picture, ratio = window.devicePixelRatio || 1, most = p.base === 'high' ? Math.min(ratio, 1.5) : p.base === 'medium' ? 1 : 1 / 1.4; this.picture = { ...p };
+    this.scene.getEngine().setHardwareScalingLevel(1 / (most * p.sharp)); Detail.of(this.scene).share = p.crowd;
+    if (old?.shadows !== p.shadows) this.buildShadows(p.shadows);
+    if (old?.base !== p.base) this.buildEffects(p.base);
+    this.shine();
+  }
+  private buildShadows(kind: Picture['shadows']): void {
+    this.shadows?.dispose(); this.shadows = null; if (kind === 'none') return;
+    const full = kind === 'full', s = new CascadedShadowGenerator(full ? 2048 : 1024, this.sun);
+    s.numCascades = full ? 3 : 2; s.lambda = 0.8; s.shadowMaxZ = full ? 75 : 50; s.stabilizeCascades = true; s.cascadeBlendPercentage = 0.08;
+    s.bias = 0.012; s.normalBias = 0.02; s.depthClamp = true; s.transparencyShadow = false;
+    s.usePercentageCloserFiltering = true; s.filteringQuality = full ? CascadedShadowGenerator.QUALITY_HIGH : CascadedShadowGenerator.QUALITY_MEDIUM;
+    s.autoCalcDepthBounds = false;
+    this.casters.forEach((m) => s.addShadowCaster(m, false));
+    Detail.of(this.scene).lightenShadows(s); this.shadows = s;
+  }
+  private buildEffects(q: Quality): void {
     this.pipeline?.dispose(); this.pipeline = null; this.occlusion?.dispose(); this.occlusion = null;
-    const engine = this.scene.getEngine(), ratio = window.devicePixelRatio || 1;
-    engine.setHardwareScalingLevel(q === 'low' ? 1.4 : q === 'medium' ? 1 : 1 / Math.min(ratio, 1.5));
-    if (q !== 'low') {
-      const s = new CascadedShadowGenerator(q === 'high' ? 2048 : 1024, this.sun);
-      s.numCascades = q === 'high' ? 3 : 2; s.lambda = 0.8; s.shadowMaxZ = q === 'high' ? 75 : 50; s.stabilizeCascades = true; s.cascadeBlendPercentage = 0.08;
-      s.bias = 0.012; s.normalBias = 0.02; s.depthClamp = true; s.transparencyShadow = false;
-      s.usePercentageCloserFiltering = true; s.filteringQuality = q === 'high' ? CascadedShadowGenerator.QUALITY_HIGH : CascadedShadowGenerator.QUALITY_MEDIUM;
-      s.autoCalcDepthBounds = false;
-      this.casters.forEach((m) => s.addShadowCaster(m, false));
-      this.shadows = s;
-    }
     if (q === 'high') {
       // Ambient occlusion: darkens corners and the places where things touch, which the sky's light cannot reach.
       const o = new SSAO2RenderingPipeline('corners', this.scene, { ssaoRatio: 0.5, blurRatio: 1 }, [this.camera], true);
@@ -247,7 +267,6 @@ export class Atmosphere {
     image.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     p.grainEnabled = q === 'high'; p.grain.intensity = 5; p.grain.animated = true;
     this.pipeline = p;
-    this.shine();
   }
 
   // --- Every frame ---------------------------------------------------------

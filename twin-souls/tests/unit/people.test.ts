@@ -14,6 +14,8 @@ describe('the people\'s model files', () => {
       for (const p of model.pieces) {
         const points = p.positions.length / 3; for (let i = 1; i < p.positions.length; i += 3) { low = Math.min(low, p.positions[i]); high = Math.max(high, p.positions[i]); }
         expect(p.indices.length % 3).toBe(0); expect(p.indices.reduce((a, b) => Math.max(a, b), 0)).toBe(points - 1);
+        expect(p.levels.length, `${name}: run node tools/art/levels.mjs`).toBe(2); let last = p.indices.length;
+        for (const l of p.levels) { expect(l.length % 3).toBe(0); expect(l.length).toBeLessThanOrEqual(last); expect(l.reduce((a, b) => Math.max(a, b), 0)).toBeLessThan(points); last = l.length || 1; }
         for (const [list, each] of [[p.normals, 3], [p.uvs, 2], [p.colours, 4], [p.joints, 4], [p.weights, 4]] as const) expect(list.length).toBe(points * each);
         for (let i = 0; i < points; i += 97) { expect(Math.hypot(...p.normals.slice(i * 3, i * 3 + 3))).toBeCloseTo(1, 1); expect(p.weights.slice(i * 4, i * 4 + 4).reduce((a, b) => a + b)).toBeCloseTo(1, 2); }
       }
