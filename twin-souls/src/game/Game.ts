@@ -127,6 +127,8 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement) {
     this.engine = new Engine(canvas, false, { stencil: false, powerPreference: 'high-performance' });
     this.scene = new Scene(this.engine); this.scene.skipPointerMovePicking = true; this.scene.autoClear = true;
+    // Otherwise Babylon swallows every click on the picture, and the mouse can neither be captured nor dragged.
+    this.scene.preventDefaultOnPointerDown = false;
     this.input = new InputManager(canvas);
     // The camera needs the collision world and the world needs the camera, so the camera asks for it later.
     this.camera = new CameraManager(this.scene, { ray: (...a: Parameters<World['collision']['ray']>) => this.world.collision.ray(...a), terrain: (x: number, z: number) => this.world.collision.terrain(x, z) } as World['collision']);

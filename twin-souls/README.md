@@ -69,6 +69,7 @@ What to know:
 - The internet is not needed once `npm install` has run, and there are no accounts. Only computers on the home network can reach the game.
 - If a page is refreshed, a line drops or the host is restarted, the game waits and then goes on by itself. A fight goes on where it was, unless the host was restarted: then that wave begins again.
 - A pause stops both screens and says who paused.
+- If the mouse does not turn the view, click the game once or press any key. A browser gives the mouse to a page only after that. A note on the screen says so.
 - The campaign is saved on the host in `~/Twin Souls Saves`, together with the copy before it, and old campaigns under their dates. Each browser keeps a copy too. The one-player saves are never touched.
 - Both players have to agree on a decision. If they differ three times, a coin decides, and whoever loses it has the last word the next time.
 - In this campaign **F** points at something for the friend, and **N** gives a hint for the stones.

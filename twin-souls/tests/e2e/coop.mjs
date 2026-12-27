@@ -88,6 +88,13 @@ const far = await two.evaluate(async () => { game.line.ask({ t: 'turn', stone: 0
 
 // --- Refresh
 const kept = await rec(one); await two.reload(); check('A refreshed page returns to the same hero by itself', await until(two, 'back after refresh', () => window.game?.line?.playing && game.slot === 1 && game.state.mode === 'explore', null, 90000)); check('Nothing is lost by it', JSON.stringify((await rec(two)).built) === JSON.stringify(kept.built)); for (const p of [one]) await until(p, 'going on', () => game.line.playing);
+// --- The mouse. Playwright's own questions count as something the player did, and then the browser never refuses the mouse. So these do not.
+const quiet = await two.context().newCDPSession(two), look = async () => JSON.parse((await quiet.send('Runtime.evaluate', { returnByValue: true, userGesture: false, expression: `JSON.stringify({ on: !!window.game?.line?.playing && game.state.mode === 'explore', yaw: window.game?.camera.yaw, held: !!document.pointerLockElement, note: !!document.querySelector('.look-hint.on') })` })).result.value);
+const sweep = async () => { const { yaw } = await look(); await two.mouse.move(400, 300); for (let i = 1; i <= 10; i++) await two.mouse.move(400 + i * 15, 300); await pause(400); return (await look()).yaw - yaw; };
+const comeBack = async () => { await two.reload(); for (let i = 0; i < 300 && !(await look().catch(() => ({}))).on; i++) await pause(200); await pause(500); };
+await comeBack(); const refused = await look(), free = await sweep(); check('Without the mouse the game says so, and the view turns all the same', !refused.held && refused.note && Math.abs(free) > 0.1, JSON.stringify({ ...refused, free }));
+await two.mouse.click(640, 300); await pause(500); const clicked = await look(), held = await sweep(); check('A click on the game captures the mouse', clicked.held && !clicked.note && Math.abs(held) > 0.1, JSON.stringify({ ...clicked, turned: held }));
+await comeBack(); const before2 = await look(); await two.keyboard.press('w'); await pause(500); const pressed = await look(); check('So does the first key', !before2.held && pressed.held && !pressed.note); await until(one, 'going on', () => game.line.playing);
 // --- Pause
 await one.keyboard.press('Escape'); check('A pause stops both, and names who paused', await until(two, 'paused', () => /has paused/.test(document.querySelector('.menu.on h1')?.textContent ?? ''))); await shot(two, '06-paused'); await button(one, 'Resume'); await until(two, 'resumed', () => game.line.playing);
 

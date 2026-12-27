@@ -96,6 +96,8 @@ export class CoopGame {
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement) {
     this.engine = new Engine(canvas, false, { stencil: false, powerPreference: 'high-performance' });
     this.scene = new Scene(this.engine); this.scene.skipPointerMovePicking = true;
+    // Otherwise Babylon swallows every click on the picture, and the mouse can neither be captured nor dragged.
+    this.scene.preventDefaultOnPointerDown = false;
     this.input = new InputManager(canvas);
     const collision = new CollisionWorld(); collision.terrain = hillHeight; collision.limit = (x, _y, z) => keepOnHill(x, z);
     this.camera = new CameraManager(this.scene, collision);
@@ -156,6 +158,11 @@ export class CoopGame {
     player.onDash = () => { this.act('dash'); this.flare(player, this.rec.sides[this.slot] === 'flame', 30); };
     player.onBoundary = () => { if (this.edge <= 0) { this.edge = 12; this.hud.think('Not that way. The fire is here, and so is everybody who needs it.'); } };
     window.addEventListener('resize', () => this.engine.resize()); window.addEventListener('pointerdown', () => this.audio.start());
+    // A browser gives the mouse to a page only just after a click or a key. Here the game often goes on because the other player has
+    // answered, and then the request is refused. So the next key or click asks again, and until then the mouse turns the view without it.
+    const capture = () => { if (input.wantsLock()) input.lock(); };
+    window.addEventListener('pointerup', capture); window.addEventListener('keydown', (e) => { if (!e.repeat && e.code !== 'Escape') capture(); });
+    window.addEventListener('mousemove', (e) => { if (!input.locked && !e.buttons && input.wantsLock() && Math.abs(e.movementX) < 300) input.addLook(e.movementX, e.movementY); });
     window.addEventListener('keydown', (e) => {
       this.audio.start(); if (e.repeat || !this.entered) return;
       if (e.code === 'Escape') { if (this.build.active) this.build.close(); else this.pause(!line.mine.paused); return; }
