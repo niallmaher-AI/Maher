@@ -66,7 +66,7 @@
   const use = D.use; D.use = async (id, answers) => {
     await D.settled(0);
     const gate = gateOf(g, `i:${id}`), other = g.slot ? 0 : 1; if (gate?.hold && gate.only !== undefined && gate.only !== g.slot) { const r = await D.walk(...gate.hold.at, 0.5); if (r !== 'arrived') return `plate: ${r}`; await D.advance(0.4); }
-    if (gate?.only === other) { const r = await D.friend(async (x) => { const r = await act(x); if (r === 'ok') return r; game.goToFriend(); await D.advance(0.3); return act(x); }, id); await D.settled(200); return r; }
+    if (gate?.only === other) { const was = D.alone; D.alone = false; const r = await D.friend(async (x) => { const r = await act(x); if (r === 'ok') return r; game.goToFriend(); await D.advance(0.3); return act(x); }, id); D.alone = was; await D.settled(200); return r; }
     if (gate?.hold) { const r = await D.hold(gate.hold.at); if (r !== 'ok') return `plate: ${r}`; } if (gate?.near) await D.beside(gate.near); await D.advance(0.4);
     const r = await use(id, answers); if (gate?.hold) await D.release(); await D.settled(0); return r;
   };
