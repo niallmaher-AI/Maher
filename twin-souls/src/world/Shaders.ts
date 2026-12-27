@@ -124,6 +124,39 @@ export class GroundPlugin extends MaterialPluginBase {
   }
 }
 
+/**
+ * Close detail for ground whose colours are painted in one large picture, as in Chapters Two, Five, Six, Seven and Eight. On its own such a
+ * picture is a blur underfoot. This lays the grain of two scanned surfaces over it, turf (or snow) where the picture's fourth channel
+ * is high and bare earth (or rock) where it is low, and keeps the painted colours. The grain fades with distance, where it would only shimmer.
+ */
+export class GrainPlugin extends MaterialPluginBase {
+  constructor(material: PBRMaterial, private readonly map: BaseTexture, private readonly area: { minX: number; maxX: number; minZ: number; maxZ: number }, private readonly turf: { colour: BaseTexture; normal: BaseTexture }, private readonly earth: { colour: BaseTexture; normal: BaseTexture }, /** How strongly the first surface shows, from 0 to 1. Snow is nearly smooth. */ private readonly strength = 1) { super(material, 'Grain', 225, { GRAIN: false }); this._enable(true); }
+  override getClassName(): string { return 'GrainPlugin'; }
+  override prepareDefines(defines: Record<string, unknown>): void { defines.GRAIN = true; }
+  override isReadyForSubMesh(): boolean { return [this.map, this.turf.colour, this.turf.normal, this.earth.colour, this.earth.normal].every((t) => t.isReady()); }
+  override getSamplers(samplers: string[]): void { samplers.push('grainMap', 'turfColour', 'turfNormal', 'earthColour', 'earthNormal'); }
+  override getUniforms() { return { ubo: [{ name: 'grainArea', size: 4, type: 'vec4' }, { name: 'turfStrength', size: 1, type: 'float' }], fragment: '#ifdef GRAIN\nuniform vec4 grainArea; uniform float turfStrength;\n#endif' }; }
+  override bindForSubMesh(ubo: UniformBuffer): void {
+    const { minX, maxX, minZ, maxZ } = this.area; ubo.updateFloat4('grainArea', minX, minZ, 1 / (maxX - minX), 1 / (maxZ - minZ)); ubo.updateFloat('turfStrength', this.strength);
+    ubo.setTexture('grainMap', this.map); ubo.setTexture('turfColour', this.turf.colour); ubo.setTexture('turfNormal', this.turf.normal); ubo.setTexture('earthColour', this.earth.colour); ubo.setTexture('earthNormal', this.earth.normal);
+  }
+  override getCustomCode(type: string) {
+    if (type !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+        uniform sampler2D grainMap; uniform sampler2D turfColour; uniform sampler2D turfNormal; uniform sampler2D earthColour; uniform sampler2D earthNormal;
+        // How much lighter or darker, and warmer or colder, this point is than the surface is on the whole.
+        vec3 grainOf(sampler2D s,vec2 a,vec2 b,float far){ vec3 all=textureLod(s,vec2(.5),12.).rgb; vec3 c=mix(texture2D(s,a).rgb,texture2D(s,b).rgb,.35+far*.35); c/=max(all,vec3(.02)); c*=c; return mix(vec3(dot(c,vec3(.33))),c,.35); }`,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `{
+        vec2 at=vPositionW.xz; float turfy=texture2D(grainMap,(at-grainArea.xy)*grainArea.zw).a, away=smoothstep(8.,60.,length(vPositionW-vEyePosition.xyz));
+        vec2 ta=at/3.2,tb=mat2(.8,.6,-.6,.8)*at/8.6,ea=at/2.6,eb=mat2(.8,.6,-.6,.8)*at/7.; vec3 t=mix(vec3(1.),grainOf(turfColour,ta,tb,away),turfStrength),e=grainOf(earthColour,ea,eb,away);
+        turfy=clamp((turfy-.5)*2.6+.5+(dot(t,vec3(.33))-dot(e,vec3(.33)))*.5,0.,1.); // Where the two meet, whichever stands higher shows first.
+        surfaceAlbedo*=mix(vec3(1.),clamp(mix(e,t,turfy),vec3(.25),vec3(2.4)),1.-away*.55);
+        vec3 gn=mix(texture2D(earthNormal,ea).xyz,mix(vec3(.5,.5,1.),texture2D(turfNormal,ta).xyz,turfStrength),turfy)*2.-1.; normalW=normalize(normalW+vec3(gn.x,0.,-gn.y)*(1.-away*.6)); }`,
+    };
+  }
+}
+
 /** The weather as surfaces feel it. Atmosphere.ts keeps these up to date, and the plugins below read them. */
 export const outside = { wet: 0, rain: 0, cover: 0, night: 0 };
 

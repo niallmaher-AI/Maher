@@ -33,6 +33,7 @@ import { ALL_BUILDINGS, VILLAGE_RADIUS } from '../data/village';
 import { CAIRNHOLD_ROOFS } from './CairnholdShape';
 import type { Roof } from './Precipitation';
 import { GROUND_SIZE } from './Shaders';
+import type { Rect } from './Growth';
 import { Materials, SOLARA_COLOUR, UMBRA_COLOUR, type Glyph } from './Materials';
 import { buildTerrain, type Vegetation } from './Terrain';
 import { buildUnderground, HALL_Y, type UndergroundParts } from './Underground';
@@ -118,6 +119,9 @@ export class World {
     const climate = climateOf(chapter);
     this.mountain?.root.setEnabled(chapter === 2); this.city?.root.setEnabled(chapter === 3 || chapter === 9); this.atmosphere.weather.begin(this.state.data.sky, climate); this.atmosphere.setClimate(climate); this.shelter([]);
   }
+
+  /** Grass makes way for the floors and fires that Kael builds, wherever he is. */
+  clearGrass(areas: Rect[]): void { this.vegetation.clearGrass(areas); if (this.chapter === 5) this.camp?.meadow.clear(areas); }
 
   /** Tells the rain and snow where the roofs are: those that still stand, and those Kael has built. */
   shelter(built: Roof[]): void {

@@ -3,6 +3,7 @@
  * campTalk.ts, the ground in world/CampShape.ts, the rules of the defence in story/CampDefence.ts, and the scenes in
  * story/CampLife.ts and CampFinale.ts.
  */
+import { CHILD_BOOTS, SUPPER, TOY_ARMY, WALL_TOOLS } from './dressing';
 import type { LookId } from '../player/PersonModel';
 import type { Condition } from '../story/Script';
 import { BARN, BOARD, CAMP, CART, FIRE, GAPS, HEALER, INN, IRON, KX, STAND_Z, STONE, TOLL, WALL_Z, WELL, type GapId } from '../world/CampShape';
@@ -92,6 +93,11 @@ export const CAMP_INTERACTIONS: InteractionDef[] = [
   { id: 'c_cairn', at: [KX + 9, 0, -34.2], radius: 1.8, prompt: 'Look behind the cairn', secret: true, do: [{ give: 'thorn_guard' }, { xp: 30 }], read: { title: 'Behind the cairn', body: 'A crossguard, in black iron, made like a twist of bramble. It has been pushed in between two stones, a long time ago, with some force.\n\nUmbra: "Somebody threw that away because it cut them. I like it very much."' } },
   { id: 'c_scarecrow', at: [KX + 21, 0, -27], radius: 1.8, prompt: 'Look in the scarecrow\'s pockets', secret: true, do: [{ gold: 22 }, { give: 'potion' }, { xp: 15 }], read: { title: 'The scarecrow\'s pockets', body: 'A bottle, some coins, and a list in a child\'s writing.\n\n"THINGS HE IS NOT SCARED OF: crows. rain. the dark. THINGS HE IS SCARED OF: nothing but he would like a friend."' } },
   { id: 'c_grave', at: [KX + 36.8, 0, -33.8], radius: 1.9, prompt: 'Read the smallest stone', secret: true, do: [{ xp: 25 }, { gold: 30 }], read: { title: 'The burying ground', body: 'Every one of these graves is open, and empty, and tidy. They have got up and put the turf back.\n\nThe smallest stone says: ANNIE GARLAND, AGED SIX. SHE LIKED TO BE UP EARLY.\n\nSomebody has left thirty coins on it, in three neat piles, and gone.' } },
+  // --- Small things to look at. None of them is needed for anything ---------------------------------------
+  { id: 'c_look_army', at: [TOY_ARMY.x, 0, TOY_ARMY.z], radius: 1.7, prompt: 'Look at the battle', repeat: true, thought: 'Sticks on one side, with red rags on them. Fir cones on the other. In the middle, one stick and one fir cone have been stood side by side, looking the same way.' },
+  { id: 'c_look_supper', at: [SUPPER.x + 1.4, 0, SUPPER.z - 1.4], radius: 1.8, prompt: 'Look at the long table', repeat: true, thought: 'Nine people sleep in the tents behind it, and ten places have been laid. The tenth has clover in the bowl. Nobody has mentioned it, and nobody has sat there.' },
+  { id: 'c_look_boots', at: [CHILD_BOOTS.x, 0, CHILD_BOOTS.z], radius: 1.6, prompt: 'Look at the boots', repeat: true, thought: 'Four pairs in a row, from the largest to the smallest. The smallest pair has been stuffed with straw at the toes, by somebody who expects her to grow.' },
+  { id: 'c_look_tools', at: [WALL_TOOLS.x, 0, WALL_TOOLS.z + 1.3], radius: 1.8, prompt: 'Look at the tools', repeat: true, glint: true, read: { title: 'Chalked on the handles', body: 'BORROWED FROM T. GARLAND.\nBORROWED FROM T. GARLAND.\nBORROWED FROM T. GARLAND.\n\nAnd on the last spade, in another hand: "Keep them. I would sooner have the wall. T.G."' } },
   { id: 'c_orders_again', at: [KX + 2.6, 0, 49], radius: 2, prompt: 'Read the Marshal\'s orders again', repeat: true, if: [{ flag: 'chapter_five_complete' }], read: { title: 'The Marshal\'s orders', body: '@marshal_orders' } },
 ];
 

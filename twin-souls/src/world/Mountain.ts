@@ -14,7 +14,7 @@ import type { Materials } from './Materials';
 import { GATE, halfWidth, LEDGE, mountainHeight, PASS, RAVINE, roadHeight, roadX, snowAt } from './MountainShape';
 import { Movable } from './Movable';
 import { clamp, fbm, lerp, noise, randomFrom, step01 } from './Noise';
-import { WeatherPlugin } from './Shaders';
+import { GrainPlugin, WeatherPlugin } from './Shaders';
 import { buildVault } from './Vault';
 import { barrel, brazier, cart, crate, rubble, table, torch } from './Props';
 
@@ -64,12 +64,12 @@ function ground(scene: Scene, materials: Materials, parent: TransformNode): void
     const trodden = step01(3.2, 1.8, Math.abs(x - roadX(z))) * (z > RAVINE.south && z < RAVINE.north ? 0 : 1);
     const rock: Rgb = [lerp(0.27, 0.40, big), lerp(0.28, 0.41, big), lerp(0.31, 0.44, big)], earth: Rgb = [0.33, 0.31, 0.30];
     for (let c = 0; c < 3; c++) pixels[i + c] = clamp(lerp(lerp(rock[c], earth[c], trodden), [0.66, 0.70, 0.76][c] - big * 0.08, snow) * fine) * 255;
-    pixels[i + 3] = 255;
+    pixels[i + 3] = snow * 255; // For GrainPlugin: snow, or bare rock.
   }
   const painted = RawTexture.CreateRGBATexture(pixels, W, H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE); painted.anisotropicFilteringLevel = 8; painted.wrapU = painted.wrapV = Texture.CLAMP_ADDRESSMODE;
   const base = materials.get('dirt'), m = base.clone('mountain-paint') as PBRMaterial;
   m.albedoTexture = painted; m.albedoColor = new Color3(1, 1, 1);
-  const bump = base.bumpTexture!.clone() as Texture; bump.uScale = w / 2.6; bump.vScale = d / 2.6; bump.anisotropicFilteringLevel = 8; bump.level = 0.6; m.bumpTexture = bump; m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92; new WeatherPlugin(m, false);
+  m.bumpTexture = null; new GrainPlugin(m, painted, AREA, materials.textures('mud'), materials.textures('rock'), 0.35); m.metallicTexture = null; m.metallic = 0; m.roughness = 0.92; new WeatherPlugin(m, false);
   mesh.material = m; mesh.receiveShadows = true; mesh.parent = parent; mesh.isPickable = false; mesh.freezeWorldMatrix();
 }
 
