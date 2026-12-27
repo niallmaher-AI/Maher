@@ -234,7 +234,6 @@ A 3D picture is triangles (the shape), materials (what the surface is like) and 
 
 - **Detail.** A person close to the camera has up to 100,000 triangles, and somebody across a square needs fewer than 5,000. So each figure has three lists of triangles over the same points, and `world/Detail.ts` chooses one by distance. This is called *level of detail*. Shadows always use a simpler list, and leave out whatever cannot throw a shadow where it is being drawn. In Chapter Five this removed 85% of the work.
 - **Quality.** `game/AutoQuality.ts` watches how many pictures a second the computer draws. It has eight steps, and gives up sharpness first, then shadows, then detail in the distance. After 40 smooth seconds it tries one step better, and waits twice as long each time that fails. It is only arithmetic, so the tests try it on pretend computers. `game/SpeedTest.ts` is the button in Settings.
-- **Style.** `world/Style.ts` holds a sample of three looks, chosen with `?style=painted` or `?style=bold` in the address. `tools/art/paint.py` paints over the scanned surfaces.
 
 The models and pictures are made ahead of time by the programs in `tools/art`. You need those only to change a face, a garment or a surface.
 

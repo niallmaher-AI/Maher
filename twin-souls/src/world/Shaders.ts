@@ -7,7 +7,6 @@ import {
   type BaseTexture, type PBRMaterial, type Scene, type UniformBuffer, RegisterClass } from '@babylonjs/core';
 import { MOUNTAIN_EDGE } from './MountainShape';
 import { asset, pixels } from '../game/Assets';
-import { PAINTED, RIM } from './Style';
 
 /** Where the sun stands in the photographed sky, in degrees clockwise from north. tools/art/sky.py turned the picture to match. */
 export const PHOTO_SUN = 328;
@@ -75,7 +74,7 @@ export class GroundPlugin extends MaterialPluginBase {
   private async load(scene: Scene): Promise<void> {
     const S = 1024, stack = async (suffix: string) => {
       const all = new Uint8Array(S * S * 4 * GROUND_LAYERS.length);
-      (await Promise.all(GROUND_LAYERS.map((n) => pixels(`${PAINTED ? 'painted' : 'materials'}/${n}${suffix}.webp`, S)))).forEach((p, i) => all.set(p, i * S * S * 4));
+      (await Promise.all(GROUND_LAYERS.map((n) => pixels(`materials/${n}${suffix}.webp`, S)))).forEach((p, i) => all.set(p, i * S * S * 4));
       const t = new RawTexture2DArray(all, S, S, GROUND_LAYERS.length, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
       t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; return t;
     };
@@ -159,7 +158,7 @@ export class MoonEdgePlugin extends MaterialPluginBase {
   override bindForSubMesh(ubo: UniformBuffer): void { ubo.updateFloat('moonEdge', outside.night); }
   override getCustomCode(type: string) {
     return type !== 'fragment' ? null : { CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `{ float edge=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),2.2)*(.6+.4*normalW.y), away=smoothstep(5.,12.,length(vPositionW-vEyePosition.xyz))*moonEdge;
-      finalEmissive+=(surfaceAlbedo*vec3(.30,.36,.48)+vec3(.09,.125,.20)*edge*1.8)*away; ${RIM} }` };
+      finalEmissive+=(surfaceAlbedo*vec3(.30,.36,.48)+vec3(.09,.125,.20)*edge*1.8)*away; }` };
   }
 }
 

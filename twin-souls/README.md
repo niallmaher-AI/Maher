@@ -423,18 +423,6 @@ A day in the game lasts about 25 minutes: dawn, day, sunset and a moonlit night.
 - Clearing the browser's site data deletes the save, and Safari can delete it after seven days without a visit. **Back up my progress**, on the main menu, saves it to a file.
 - Tested in Chromium. The same engine as Safari's was tried on Linux: both chapters start, draw, fight and save there. Safari itself, and Firefox, have not been tested.
 
-## Three looks to choose from
-
-This version holds a sample of three styles. Add one of these to the address, start any chapter and walk about:
-
-| Address | Look |
-|---|---|
-| http://localhost:5173/ | As it is now |
-| http://localhost:5173/?style=painted | Painted realism: natural people, brushwork instead of photographs, planned colours |
-| http://localhost:5173/?style=bold | Bolder illustration: flat bands of light and ink lines |
-
-Once one has been chosen, the other two go.
-
 ## Where to go next
 
 Play the chapter on each difficulty and note where the timing feels unfair: the numbers are `TIMING` and `DIFFICULTY` in `src/data/balance.ts`. Then play the village on the computer you use and note whether it stays smooth on High.

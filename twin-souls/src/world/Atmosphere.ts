@@ -15,7 +15,6 @@ import { Detail } from './Detail';
 import { clamp, lerp } from './Noise';
 import { Precipitation } from './Precipitation';
 import { flameMaterial, installMist, outside, PHOTO_SUN, skyMaterial, tellMist, towards, WindPlugin } from './Shaders';
-import { PAINTED, paintOver, STYLE } from './Style';
 import { Weather } from './Weather';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -266,8 +265,8 @@ export class Atmosphere {
     const grade = new ColorCurves(); grade.shadowsHue = 225; grade.shadowsDensity = 38; grade.highlightsHue = 32; grade.highlightsDensity = 20; grade.globalSaturation = 4; image.colorCurves = grade; image.colorCurvesEnabled = true;
     image.vignetteEnabled = true; image.vignetteWeight = 1.5; image.vignetteStretch = 0.4; image.vignetteColor = new Color4(0.02, 0.01, 0.01, 0);
     image.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
-    p.grainEnabled = q === 'high' && !PAINTED; p.grain.intensity = 5; p.grain.animated = true;
-    this.pipeline = p; paintOver(this.scene, this.camera);
+    p.grainEnabled = q === 'high'; p.grain.intensity = 5; p.grain.animated = true;
+    this.pipeline = p;
   }
 
   // --- Every frame ---------------------------------------------------------
@@ -283,7 +282,7 @@ export class Atmosphere {
   private shine(): void {
     const w = this.weather, title = !this.running, hour = title ? TITLE_HOUR : w.sky.hour, night = title ? 0 : w.night, open = title ? lookAt(hour, 'village') : w.look();
     const i = Math.min(1, Math.floor(this.depth)), t = clamp(this.depth - i), l = mix(i === 0 ? open : DEEP[0], DEEP[i], t), set = (c: Color3, v: Rgb) => c.set(v[0], v[1], v[2]);
-    this.sky.intensity = l.sky * STYLE.fill; set(this.sky.diffuse, l.skyColour); set(this.sky.groundColor, l.groundColour);
+    this.sky.intensity = l.sky; set(this.sky.diffuse, l.skyColour); set(this.sky.groundColor, l.groundColour);
     if (this.lamps > 0.01) { const k = this.lamps * clamp(this.depth); this.sky.intensity += k * 0.9; Color3.LerpToRef(this.sky.diffuse, OILLIGHT, k * 0.8, this.sky.diffuse); Color3.LerpToRef(this.sky.groundColor, OILLIGHT_LOW, k * 0.8, this.sky.groundColor); }
 
     // One light is the sun by day and the moon by night. It fades out before it changes over, so nobody sees it jump.

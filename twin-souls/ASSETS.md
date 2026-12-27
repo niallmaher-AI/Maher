@@ -22,7 +22,6 @@ The programs need Python 3 with `numpy`, `scipy` and `pillow`. `sky` also needs 
 | Program | Makes |
 |---|---|
 | `tools/art/materials.py` | `public/assets/materials` |
-| `tools/art/paint.py` | `public/assets/painted`, from the pictures in `public/assets/materials` |
 | `tools/art/levels.mjs` | the simpler versions inside each file in `public/assets/people` |
 | `tools/art/sky.py`, `bake-sky.mjs` | `public/assets/sky` |
 | `tools/art/people.py`, `wardrobe.py` | `public/assets/people` |
