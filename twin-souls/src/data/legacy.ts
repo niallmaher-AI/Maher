@@ -21,6 +21,8 @@ export const HOPES: Hope[] = [
   { id: 'guard', chapter: 4, about: 'The King\'s guard yielded, and were let go', if: [{ flag: 'guard_fate', is: 'relieved' }], missed: 'The King\'s guard yielded in a fair fight, and could have been let go. It was the first proof that he can be made to open his hand.' },
   { id: 'camp', chapter: 5, about: 'The dead were let in among the living', if: [{ flag: 'camp_dead', is: 'in' }], missed: 'On the south road, the dead asked to stand inside the wall with the living, and could have been let in.' },
   { id: 'marshal', chapter: 5, about: 'The King\'s Marshal was allowed to live', if: [{ flag: 'marshal_fate', is: 'spared' }], missed: 'The King\'s Marshal yielded, and could have been made to live with what he had come to do.' },
+  { id: 'archivist', chapter: 6, about: 'The Archivist lived to write down what had really happened', if: [{ flag: 'archivist_fate', is: 'spared' }], missed: 'On Greywater, the Archivist yielded, and could have been told to write down what had really happened.' },
+  { id: 'pell', chapter: 6, about: 'Somebody signed for the garrison of Cairnhold', if: [{ flag: 'gw_form_done' }], missed: 'Quartermaster Pell walked along the bottom of the sea for a signature, and nobody signed.' },
 ];
 
 export type Sword = 'solara' | 'umbra';
@@ -36,4 +38,8 @@ export const LEANINGS: Leaning[] = [
   { to: 'umbra', chapter: 5, about: 'You would not let anything in that might turn', if: [{ flag: 'camp_dead', is: 'out' }] },
   { to: 'solara', chapter: 5, about: 'You let the Marshal live', if: [{ flag: 'marshal_fate', is: 'spared' }] },
   { to: 'umbra', chapter: 5, about: 'You finished the Marshal', if: [{ flag: 'marshal_fate', is: 'slain' }] },
+  { to: 'umbra', chapter: 6, about: 'You told the kingdom the truth at once, as Umbra had asked', if: [{ flag: 'truth_out', is: 'published' }] },
+  { to: 'solara', chapter: 6, about: 'You kept the truth until it could be borne, as Solara had asked', if: [{ flag: 'truth_out', is: 'held' }] },
+  { to: 'solara', chapter: 6, about: 'You let the Archivist live', if: [{ flag: 'archivist_fate', is: 'spared' }] },
+  { to: 'umbra', chapter: 6, about: 'You finished the Archivist', if: [{ flag: 'archivist_fate', is: 'slain' }] },
 ];
