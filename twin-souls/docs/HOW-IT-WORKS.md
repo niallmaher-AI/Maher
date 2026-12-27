@@ -81,6 +81,19 @@ The effects need only a scene and places in it, not the whole game, so the campa
 
 `VillageLife.ts` moves the animals and the people, and plays distant sounds. It reads story flags but the main story never depends on it, so a mistake there cannot stop anyone finishing the chapter.
 
+## Faces and movement
+
+Four small files share the work, and only the first knows about 3D.
+
+- **`src/player/Face.ts` moves the points of a face.** One file for everybody, `public/assets/people/faces.bin`, says how far each point moves when an eye closes, the mouth opens, a brow lifts, and so on: 15 movements in all. A face at any moment is its resting shape plus a share of each. This is called *blend shapes*. Everybody was made from one body, so the same movements fit them all, once they are made larger or smaller to suit the face.
+- **`src/player/Expression.ts` decides what the face does.** `speech()` turns a line into mouth shapes with times, from its letters: there are no recorded voices. `moodOf()` picks one of six expressions from the words. Most lines stay calm, on purpose: showing too little is better than smiling at a grave. `gestureOf()` picks a movement of the hands or head, or none.
+- **`src/story/Speaker.ts` finds who is speaking,** by name. The swords, and voices behind doors, have no face, so nobody's mouth moves.
+- **`src/player/PersonModel.ts` puts it together:** blinking, eyes that turn quickly and a head that follows slowly, leaning into a bend, and small steps when turning on the spot. Faces move only for people near enough to be drawn in full detail (`Detail.ts`).
+
+To make somebody speak from your own code: `model.watch(other)`, then `model.say('The line.')`, or `model.say('The line.', 'sad')` to choose the expression yourself. `model.say('')` ends it. This needs no conversation box, so the two-player game can use it as well.
+
+Each kind of fighter has a way of striking, in `STYLES` in `Poses.ts`: a cut and a lunge for sword and shield, a thrust for a spear, a level sweep for a greatsword, and an overhead blow for a hammer. The first two times in each list must not change, because the player's timing depends on them. A test checks this.
+
 ### Being noticed is arithmetic
 
 `Watch.ts` answers one question: given a guard's distance, the way he faces, and whether a wall is between them, how fast does he become sure that he has seen Kael? Suspicion fills like a glass from 0 to 1 and slowly drains again. That is kinder than a simple yes or no, because the player gets a warning and time to step back. The distances and times are `SNEAK` in `balance.ts`.
@@ -332,6 +345,9 @@ The movement code asks "is sprint held?", never "is Shift held?". `Controls.ts` 
 | Which model, weapon and cloak a character has | `src/player/Appearance.ts` |
 | Clothes, faces and hair | `tools/art/wardrobe.py`, then run it again, then `node tools/art/squeeze.mjs` to make the files small, then `node tools/art/levels.mjs` for the simpler versions |
 | How close the camera stands in a fight | `LENS` and the first line of `chooseGround` in `src/combat/Staging.ts` |
+| How strongly each expression shows, and which words bring it out | `MOODS` and the lists of words in `src/player/Expression.ts` |
+| How people strike and gesture | `STYLES` and `ACTIONS` in `src/player/Poses.ts` |
+| The movements that a face can make | `UNITS` in `tools/art/faces.py` and in `src/player/Face.ts`, then run `faces.py` again |
 | Colours, length and raggedness of the sword arcs | `STEEL`, `GOLD`, `DARK` and `VIOLET` in `src/combat/Effects.ts` |
 | How long figures stop when a blow lands | `HOLD` in `src/combat/Effects.ts` |
 | When a blow lands. This changes how fights play | `CONTACT` in `src/combat/CombatStage.ts` |

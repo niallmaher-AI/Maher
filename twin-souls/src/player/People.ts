@@ -11,9 +11,10 @@ import { Bone, BoundingInfo, Color3, Constants, Matrix, Mesh, PBRMaterial, Skele
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { asset } from '../game/Assets';
 import type { MaterialKey, Materials } from '../world/Materials';
-import { Detail, type Part } from '../world/Detail';
+import { Detail, type Part, type Person } from '../world/Detail';
 import { MoonEdgePlugin } from '../world/Shaders';
 import { MODEL_FILES } from './Appearance';
+import { darkenMouth, Face, loadFaces, MOVING_PARTS } from './Face';
 
 export interface Piece { material: string; positions: Float32Array; normals: Float32Array; uvs: Float32Array; colours: Float32Array; joints: Float32Array; weights: Float32Array; indices: Uint32Array;
   /** Shorter lists of triangles over the same points, for when the person is far away. An empty one means that the part is not drawn. */
@@ -27,11 +28,12 @@ const models = new Map<string, Model>();
 /** Downloads every model. Call once, before the game is built. */
 export async function loadPeople(): Promise<void> {
   await MeshoptDecoder.ready;
-  await Promise.all([...MODEL_FILES.map((name) => ['people', name]), ['animals', 'cat']].map(async ([folder, name]) => {
+  await Promise.all([loadFaces(), ...[...MODEL_FILES.map((name) => ['people', name]), ['animals', 'cat']].map(async ([folder, name]) => {
     const reply = await fetch(asset(`${folder}/${name}.glb`));
     if (!reply.ok) throw new Error(`Model ${name} could not be loaded (${reply.status}).`);
     models.set(name, read(await reply.arrayBuffer()));
-  }));
+  })]);
+  for (const m of models.values()) darkenMouth(m.pieces);
 }
 
 /** Reads the parts of the .glb format that our own models use. tools/art/squeeze.mjs packs them small, and this unpacks them. */
@@ -65,7 +67,7 @@ export function read(file: ArrayBuffer): Model {
   return { pieces, joints };
 }
 
-export interface Figure { joints: Record<string, TransformNode>; meshes: Mesh[]; skeleton: Skeleton }
+export interface Figure { joints: Record<string, TransformNode>; meshes: Mesh[]; skeleton: Skeleton; face: Face | null; /** How closely the figure is seen now (Detail.ts). */ seen: Person }
 
 /** A loaded model and its joints, ready to have surfaces put on it. The joints are ordinary nodes: turn them and the body follows. */
 export function createSkeleton(scene: Scene, file: string, parent: TransformNode): { model: Model; joints: Record<string, TransformNode>; skeleton: Skeleton } {
@@ -87,12 +89,11 @@ export function createFigure(scene: Scene, materials: Materials, file: string, p
   const parts: Part[] = [], meshes = model.pieces.map((p) => {
     const mesh = new Mesh(p.material, scene), data = new VertexData(), all = allLevels(p);
     data.positions = p.positions; data.normals = p.normals; data.uvs = p.uvs; data.colors = p.colours; data.indices = all.indices; data.matricesIndices = p.joints; data.matricesWeights = p.weights;
-    data.applyToMesh(mesh); parts.push({ mesh, ranges: all.ranges }); mesh.skeleton = skeleton; mesh.numBoneInfluencers = 4; mesh.parent = parent; mesh.material = surface(scene, materials, p.material, look);
+    data.applyToMesh(mesh, MOVING_PARTS.test(p.material)); parts.push({ mesh, ranges: all.ranges }); mesh.skeleton = skeleton; mesh.numBoneInfluencers = 4; mesh.parent = parent; mesh.material = surface(scene, materials, p.material, look);
     mesh.hasVertexAlpha = p.material === 'beard'; mesh.isPickable = false; mesh.receiveShadows = true; mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.1, -0.2, -1.1), new Vector3(1.1, 2.3, 1.1))); mesh.doNotSyncBoundingInfo = false;
     return mesh;
   });
-  Detail.of(scene).add(parts, parent);
-  return { joints, meshes, skeleton };
+  return { joints, meshes, skeleton, face: Face.of(model.pieces, meshes), seen: Detail.of(scene).add(parts, parent) };
 }
 
 const joined = new WeakMap<Piece, { indices: Uint32Array; ranges: [number, number][] }>();

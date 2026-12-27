@@ -211,7 +211,7 @@ export class Cloak {
       this.positions[i] = u * (0.205 + v * 0.13) * (1 - 0.12 * Math.sin(v * Math.PI));
       this.positions[i + 1] = 0.33 - u * u * 0.035 - (v * 1.16 + hem) * Math.cos(swing * 0.75);
       // Lies over the shoulders at the top and hangs clear of the scabbards below.
-      this.positions[i + 2] = -0.105 + u * u * (0.075 - v * 0.02) - Math.sin(Math.min(1, v * 3.2) * Math.PI / 2) * 0.155 - v * 1.05 * Math.sin(swing) - wave;
+      this.positions[i + 2] = -0.118 + u * u * (0.06 - v * 0.02) - Math.sin(Math.min(1, v * 5) * Math.PI / 2) * 0.165 - Math.min(1, Math.max(0, v - 0.1) * 3) * 0.075 - v * 1.05 * Math.sin(swing) - wave;
     }
     VertexData.ComputeNormals(this.positions, this.indices, this.normals);
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions); this.mesh.updateVerticesData(VertexBuffer.NormalKind, this.normals);

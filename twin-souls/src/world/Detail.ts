@@ -28,7 +28,7 @@ export function levelFor(distance: number, now: Level, share = 1): Level {
 
 /** Where each list begins and how long it is. A length of 0 means that the part is not drawn at that level. */
 export interface Part { mesh: Mesh; ranges: [number, number][] }
-interface Person { parts: Part[]; at: TransformNode; level: Level }
+export interface Person { parts: Part[]; at: TransformNode; level: Level }
 
 const scenes = new WeakMap<Scene, Detail>();
 
@@ -45,9 +45,9 @@ export class Detail {
   private constructor(private readonly scene: Scene) { scene.onBeforeRenderObservable.add(() => this.update()); }
 
   /** Looks after a new figure until it is disposed of. `at` is the node at its feet. */
-  add(parts: Part[], at: TransformNode): void {
+  add(parts: Part[], at: TransformNode): Person {
     const person: Person = { parts, at, level: 0 }; this.people.add(person); this.show(person, 0);
-    at.onDisposeObservable.addOnce(() => this.people.delete(person)); parts[0]?.mesh.onDisposeObservable.addOnce(() => this.people.delete(person));
+    at.onDisposeObservable.addOnce(() => this.people.delete(person)); parts[0]?.mesh.onDisposeObservable.addOnce(() => this.people.delete(person)); return person;
   }
 
   private update(): void {

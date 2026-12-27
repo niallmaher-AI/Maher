@@ -15,6 +15,8 @@ export class DialogueUI {
   private skip: (() => void) | null = null;
   /** False while the game is paused. */
   listening: () => boolean = () => true;
+  /** Called with each new line as it appears, and with an empty text when the conversation ends. */
+  heard: (who: string | undefined, text: string) => void = () => {};
   constructor(layer: HTMLElement) {
     layer.append(this.root, this.paper);
     window.addEventListener('keydown', (e) => {
@@ -37,7 +39,7 @@ export class DialogueUI {
   show(node: TalkNode, choices: Choice[]): Promise<Choice | null | 'skip'> {
     return new Promise((resolve) => {
       const here = this.history.length;
-      this.remember({ who: node.who, text: node.text });
+      this.remember({ who: node.who, text: node.text }); this.heard(node.who, controls.fill(node.text));
       const finish = (answer: Choice | null | 'skip') => () => { this.options = []; this.goBack = this.skip = null; if (answer && answer !== 'skip') this.remember({ who: 'Your answer', text: answer.text }); resolve(answer); };
       const current = () => this.draw(node, choices.length ? choices.map((c, i) => ({ key: fixedKey(String(i + 1)), text: c.text, tag: c.tag, act: finish(c) })) : [{ key: keycap('interact'), text: 'Continue', act: finish(null) }],
         here > 0 ? () => review(here - 1) : null, choices.length ? null : finish('skip'));
@@ -80,7 +82,7 @@ export class DialogueUI {
     });
   }
 
-  hide(): void { this.options = []; this.goBack = this.skip = null; this.history = []; this.root.className = 'dialogue'; this.root.replaceChildren(); this.paper.classList.remove('on'); }
+  hide(): void { this.heard(undefined, ''); this.options = []; this.goBack = this.skip = null; this.history = []; this.root.className = 'dialogue'; this.root.replaceChildren(); this.paper.classList.remove('on'); }
 
   read(title: string, body: string): Promise<void> {
     return new Promise((resolve) => {

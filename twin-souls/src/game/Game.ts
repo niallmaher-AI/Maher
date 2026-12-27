@@ -41,6 +41,7 @@ import { UnderLife } from '../story/UnderLife';
 import { MountainLife } from '../story/MountainLife';
 import { QuestManager } from '../story/QuestManager';
 import { knownFor } from '../story/Reputation';
+import { speakerOf } from '../story/Speaker';
 import { StoryManager } from '../story/StoryManager';
 import { BuildUI } from '../ui/BuildUI';
 import { VillageLife } from '../story/VillageLife';
@@ -69,6 +70,8 @@ import { InputManager } from './InputManager';
 import { SaveManager } from './SaveManager';
 import { SwordsPull } from './SwordsPull';
 
+/** A closer lens for conversations, so that faces can be read. */
+const TALK_LENS = 0.47;
 const SETTINGS_KEY = 'twin-souls.settings';
 /** After this long away, Continue opens with the story so far. In milliseconds. */
 const RECAP_AFTER = 60 * 60 * 1000;
@@ -115,6 +118,9 @@ export class Game {
   readonly hud: HUD;
   readonly combatUI: CombatUI;
   readonly dialogueUI: DialogueUI;
+  /** The one a conversation is with, and whose mouth is moving now. */
+  private facing: Actor | null = null;
+  private speaking: CharacterModel | null = null;
   readonly dialogue: DialogueManager;
   readonly inventoryUI: InventoryUI;
   readonly mapUI: MapUI;
@@ -146,6 +152,7 @@ export class Game {
     this.combatPlayer = { stats: this.stats, energy: this.energy, inventory: this.inventory, souls: this.souls };
     this.hud = new HUD(this, layer); this.combatUI = new CombatUI(layer); this.dialogueUI = new DialogueUI(layer);
     this.inventoryUI = new InventoryUI(this, layer); this.mapUI = new MapUI(this, layer); this.cinema = new Cinema(this, layer); layer.append(this.curtain); this.menu = new PauseMenu(this, layer);
+    this.dialogueUI.heard = (who, text) => this.speak(who, text);
     this.dialogue = new DialogueManager(this.dialogueUI, this.consequences);
     this.stage = new CombatStage(this); this.story = new StoryManager(this); this.life = new VillageLife(this); this.mountainLife = new MountainLife(this); this.cityLife = new CityLife(this); this.underLife = new UnderLife(this); this.campLife = new CampLife(this); this.archiveLife = new ArchiveLife(this); this.moorLife = new MoorLife(this); this.quietLife = new QuietLife(this); this.fallenLife = new FallenLife(this); this.lastLife = new LastLife(this); this.again = new StartAgain(this); this.wardrobe = new Wardrobe(this.kael, this.world.atmosphere);
     this.gathering = new Gathering(this); this.build = new BuildManager(this); this.buildUI = new BuildUI(this, layer);
@@ -214,7 +221,7 @@ export class Game {
 
   private begin(data: SaveData, keepMenu = false): void {
     // Anything still in progress (a fight, a conversation) belongs to the old game, so drop it.
-    this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
+    this.lookAway(); this.clock.clear(); this.cinema.clear(); this.dialogueUI.hide(); this.combatUI.end(); this.stage.current = null; this.stage.effects.end(); this.hud.clear(); this.closePanels(); if (!keepMenu) this.menu.close(); this.souls.endLoan(); this.curtain.classList.remove('on');
     this.state.data = data; this.deeds = this.consequences.deeds; this.world.enter(this.chapter); this.stats.clampHealth();
     this.kael.clear(); this.kael.guard = false; this.kael.drawWeapons(false);
     const p = data.player; this.player.place(p.x, p.y, p.z, p.yaw); this.camera.yaw = p.yaw; this.camera.pitch = 0.16; this.camera.snap();
@@ -272,7 +279,7 @@ export class Game {
   async playScene(scene: () => Promise<void>): Promise<void> {
     this.player.stop(); this.hud.setPrompt(null); this.state.mode = 'dialogue';
     await scene();
-    this.camera.frame(null); this.state.mode = 'explore';
+    this.camera.frame(null); this.lookAway(); this.state.mode = 'explore';
     this.input.endFrame(); // The key that closed the conversation must not start another.
   }
   async fight(o: FightOptions): Promise<Outcome> {
@@ -291,8 +298,18 @@ export class Game {
     p.place(p.x, p.y, p.z, Math.atan2(dx, dz)); a.yaw = Math.atan2(-dx, -dz); a.show();
     const from = new Vector3(p.x, p.y + 1.6, p.z), tries = [1, -1].map((s) => { const to = new Vector3(p.x - fx * 1.1 + fz * s * 0.95, p.y + 1.72, p.z - fz * 1.1 - fx * s * 0.95); return { to, k: c.ray(from.x, from.y, from.z, to.x, to.y, to.z, true) }; });
     const best = tries[0].k >= tries[1].k ? tries[0] : tries[1];
-    this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * 0.66, a.z));
+    this.camera.frame(Vector3.Lerp(from, best.to, Math.max(0.35, best.k * 0.9)), new Vector3(a.x - fz * 0.1, a.y + h * (h > 2.6 ? 0.66 : 0.82), a.z), h > 2.6 ? undefined : TALK_LENS); // A giant needs the wide lens.
+    this.lookAway(); this.facing = a; a.model.watch(this.kael); this.kael.watch(a.model);
   }
+  /** Moves the mouth of whoever says this line, and stops everybody else's. An empty text ends the talking. */
+  speak(who: string | undefined, text: string, film?: { boss: Actor; others?: Actor[] }): void {
+    this.speaking?.say(''); this.speaking = null; if (!text) return;
+    const near = this.story.people.filter((p) => p.actor.distanceTo(this.player.x, this.player.z) < 12).sort((a, b) => a.actor.distanceTo(this.player.x, this.player.z) - b.actor.distanceTo(this.player.x, this.player.z)).map(({ name, actor }) => ({ name, actor })), about = film?.boss ?? this.facing;
+    const said = speakerOf(who, near, about && (near.find((p) => p.actor === about) ?? { name: '', actor: about })), model = said === 'kael' ? this.kael : said?.actor.model; if (!model) return;
+    this.speaking = model; if (model !== this.kael) { model.watch(this.kael); this.kael.watch(model); } model.say(text);
+  }
+  /** After a scene, nobody is stared at. */
+  private lookAway(): void { this.facing?.model.watch(null); this.kael.watch(null); this.speaking?.say(''); this.speaking?.watch(null); this.speaking = this.facing = null; }
   async fade(middle: () => Promise<void>): Promise<void> { this.curtain.classList.add('on'); await this.clock.wait(0.55); await middle(); await this.clock.wait(0.15); this.curtain.classList.remove('on'); await this.clock.wait(0.4); }
 
   private toSafety(): void { const { visiting } = this.state.data, at = visiting ? VISITS[visiting]!.arrive : this.chapter === 1 ? { x: 0, y: 0, z: -4.5 } : startOf(this.chapter); this.player.place(at.x, at.y, at.z); }

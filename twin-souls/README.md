@@ -386,7 +386,7 @@ If Kael falls, he can try each fight again. Both puzzles can be begun again from
 
 | Item | State |
 |---|---|
-| **Characters** | About twenty realistic people made from free MakeHuman parts. Faces do not move when they speak, and the movements are written in code, not recorded from actors |
+| **Characters** | About twenty realistic people made from free MakeHuman parts. There are no recorded voices: mouths follow the letters of the line on the screen, and expressions are chosen from its words. Teeth are not modelled. Movements are written in code, not recorded from actors |
 | **Animals other than the cat, hidden finds and small props** | Simple placeholder shapes built in code |
 | **Buildings** | Shapes generated in code, covered with scanned materials |
 | **Sound effects** | Synthesised tones and noise. There are no recordings and no voices |

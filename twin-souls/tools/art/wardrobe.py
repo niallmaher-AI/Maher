@@ -72,10 +72,10 @@ def collar(P, material, tint, r=0.085, height=0.05, thick=0.05, back=0.03, tile=
         for u in a:
             behind = 0.5 - 0.5 * np.cos(u); t = thick * (0.75 + 0.75 * behind * (back > 0) + 0.12 * np.sin(u * 5 + 1)) / 2; rr = r + behind * back * 0.6 + np.cos(v) * t * 1.25; y = np.sin(v) * t * (1 + behind * 0.5) + behind * height * 0.6 - (1 - behind) * height * 0.5 + 0.006 * np.sin(u * 7 + v * 2); pts.append([np.sin(u) * rr * 1.12, y, np.cos(u) * rr]); uv.append([u * 0.16 * tile, v * 0.04 * tile])
     pts = np.array(pts) + c; P.grid(material, pts, 41, np.array(uv), np.asarray(tint)[None] * (0.6 + noise(pts * np.array([30, 60, 30]), 6)[:, None] * 0.8), P.rigid(chest=0.75, neck=0.25))
-def mantle(P, material, tint, gap=0.03, drop=0.13, tile=12):
+def mantle(P, material, tint, gap=0.03, drop=0.13, tile=12, reach=0.42):
     """A short cape over the shoulders, where a cloak or hood hangs from."""
     arm = np.maximum(P.along('armL', 'elbowL') * (P.p[:, 0] > 0), P.along('armR', 'elbowR') * (P.p[:, 0] < 0)); f = np.minimum(P.limb('clav', 'arm') + P.w[:, [J['chest'], J['neck']]].sum(1) - 0.5, np.minimum((P.p[:, 1] - P.at['armL'][1] + drop) * 10, (0.5 - P.w[:, J['head']]) * 2))
-    f = np.minimum(f, (0.42 - arm) * 5); P.garment(material, f, gap, tint, relax=16, fold=creases(P, [], 0.008, 7, (20, 8, 20)), tile=tile, hide=False, hem=0.008, lining=True, drape=True)
+    f = np.minimum(f, (reach - arm) * 5); P.garment(material, f, gap, tint, relax=16, fold=creases(P, [], 0.008, 7, (20, 8, 20)), tile=tile, hide=False, hem=0.008, lining=True, drape=True)
 def hood(P, tint, gap=0.044, deep=0.056):
     """A raised hood: the head's own shape, made larger and smoothed until the features are gone."""
     h = P.at['head']; v = P.p; front = v[:, 2] - h[2] - deep; f = np.minimum(P.w[:, [J['head'], J['neck'], J['chest'], J['clavL'], J['clavR']]].sum(1) - 0.5, np.minimum((v[:, 1] - P.at['neck'][1] + 0.05) * 10, np.where(v[:, 1] > P.at['neck'][1] + 0.05, -front, 1) * 8)); inner = P.base.region == 0
@@ -111,17 +111,17 @@ def head(P, eyes, brow=None, hair=None, hair_tint=(1, 1, 1), brow_tint=None, las
 # --- The people ----------------------------------------------------------------------------------------------------------
 
 def kael_head(P):
-    head(P, 'grey', 'eyebrow009', 'short04', (0.32, 0.22, 0.16)); P.beard(face_hair(P), 0.014, (0.085, 0.052, 0.034)); P.skin('skin:middleage_caucasian_male', SKIN)
+    head(P, 'grey', 'eyebrow009', 'short01', (0.17, 0.108, 0.072), brow_tint=(0.24, 0.165, 0.12)); P.beard(face_hair(P), 0.014, (0.085, 0.052, 0.034)); P.skin('skin:middleage_caucasian_male', SKIN)
 
 def kael(P):
     coat, dark = (0.44, 0.27, 0.165), (0.27, 0.165, 0.105)
     legs(P, (0.20, 0.18, 0.17), fine=False); boots(P, (0.30, 0.19, 0.12)); sleeves(P, (0.40, 0.36, 0.30), gap=0.014, strength=0.009)
-    cloth = body(P, 'leather', coat, gap=0.021, low=-0.09, tile=5); y = waist(P)
+    thin = 0.021 - 0.014 * smoothstep(-0.05, 0.01, P.p[:, 1] - P.at['armL'][1]); cloth = body(P, 'leather', coat, gap=thin, low=-0.09, tile=5); y = waist(P)  # The coat lies close where the mantle covers it.
     P.skirt('leather', y - 0.02, 0.44, coat, flare=0.14, gap=0.018, folds=(5, 0.012), slit=0.16, back_slit=0.10, tile=2, cloth=cloth, ragged=0.05, tint_low=dark)
     b = belt(P, cloth=cloth, gap=0.014, drop=-0.05, width=0.05); pouches(P, b, ((9, (0.085, 0.105, 0.05)), (39, (0.07, 0.085, 0.045)), (18, (0.06, 0.12, 0.045))), dark)
     strap(P, cloth, 1); strap(P, cloth, -1); bracers(P, dark); gloves(P, (0.19, 0.125, 0.09))
-    for s in 'LR': P.pauldron(s, 'leather', (0.34, 0.20, 0.12))
-    mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.030, drop=0.06); collar(P, 'cloth', (0.36, 0.42, 0.40))
+    for s in 'LR': P.pauldron(s, 'leather', (0.34, 0.20, 0.12), size=1.08)
+    mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.032, drop=0.06, reach=0.14); collar(P, 'cloth', (0.36, 0.42, 0.40), thick=0.036, back=0.016)
     kael_head(P)
 
 def kael_mail(P):
@@ -131,7 +131,7 @@ def kael_mail(P):
     P.skirt('mail', waist(P) - 0.02, 0.40, mail, flare=0.14, gap=0.022, folds=(7, 0.007), cloth=cloth, tile=2.6, dirt=0); tabard(P, (0.17, 0.20, 0.24), cloth, length=0.50)
     b = belt(P, cloth=cloth, gap=0.026, width=0.05); pouches(P, b, ((9, (0.085, 0.105, 0.05)), (39, (0.07, 0.085, 0.045))), dark); strap(P, cloth, 1, gap=0.016); strap(P, cloth, -1, gap=0.016); bracers(P, dark); gloves(P, (0.19, 0.125, 0.09))
     for s in 'LR': P.pauldron(s, 'leather', (0.34, 0.20, 0.12))
-    mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.036, drop=0.05); collar(P, 'cloth', (0.36, 0.42, 0.40)); kael_head(P)
+    mantle(P, 'cloth', (0.36, 0.42, 0.40), gap=0.036, drop=0.05); collar(P, 'cloth', (0.36, 0.42, 0.40), thick=0.036, back=0.016); kael_head(P)
 
 def kael_plate(P, plate=(0.86, 0.87, 0.92), mail=(0.62, 0.63, 0.67), cape=(0.36, 0.42, 0.40), swords=True, face=kael_head):
     """General Thrale's old armour: a polished breastplate over mail, broad shoulders, and steel on the arms and shins."""
