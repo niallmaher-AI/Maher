@@ -65,9 +65,9 @@ export class Director {
   // --- The first picture of a chapter ----------------------------------------------------------
 
   /** Shows the first picture of a chapter that begins with the player free to walk. Any key, and it is gone. */
-  arrive(chapter: Chapter): void { const plan = ARRIVALS[chapter]; if (plan) this.open(plan, true); }
+  arrive(chapter: Chapter): void { const plan = ARRIVALS[chapter]; if (plan) this.safely(() => this.open(plan, true)); }
   /** The first picture of a chapter that begins with a conversation. Call it while the screen is dark; the conversation waits for it. */
-  title(id: string): void { const plan = SCENES[id]?.title; if (plan) this.open(plan, false); }
+  title(id: string): void { const plan = SCENES[id]?.title; if (plan) this.safely(() => this.open(plan, false)); }
   private open(plan: Opening, free: boolean): void {
     this.endOpening(); const p = this.game.player; let done!: () => void; const over = new Promise<void>((r) => { done = r; });
     this.opening = { plan, time: 0, free, at: { x: p.x, y: p.y, z: p.z }, done, over };
@@ -87,18 +87,22 @@ export class Director {
   /** Called before the first line. It waits for the first picture of the chapter, if that is still on the screen. */
   async begin(id: string): Promise<void> {
     const plan = SCENES[id]; if (!plan) return; const { game: g } = this;
-    this.now = { id, plan, take: null, story: g.camera.framed, visits: new Map(), side: 1, following: { x: 0, y: 0, z: 0 } };
-    g.world.atmosphere.mood = plan.mood ?? null; g.audio.moment(plan.music ?? null);
-    const other = this.other(); if (other) this.now.side = this.sideOf(other);
+    this.safely(() => {
+      this.now = { id, plan, take: null, story: g.camera.framed, visits: new Map(), side: 1, following: { x: 0, y: 0, z: 0 } };
+      g.world.atmosphere.mood = plan.mood ?? null; g.audio.moment(plan.music ?? null);
+      const other = this.other(); if (other) this.now.side = this.sideOf(other);
+    });
     if (this.opening) await this.opening.over; if (this.now?.id === id) this.root.className = 'directed on';
   }
   /** Called as each line appears, after whatever it makes happen. */
-  line(node: string, who: string | undefined): void {
+  line(node: string, who: string | undefined): void { this.safely(() => this.film(node, who)); }
+  private film(node: string, who: string | undefined): void {
     const now = this.now; if (!now) return; const actor = this.speaker(who) ?? this.game.voice(who), wanted = now.plan.lines?.[node];
     now.story = this.game.camera.framed;
     if (wanted) this.show(wanted, actor); else if (actor) this.showFace(actor); else if (!who || who === 'Inscription') this.showSet(); else this.showFace('kael');
   }
-  end(): void {
+  end(): void { this.safely(() => this.finish()); }
+  private finish(): void {
     const now = this.now; if (!now) return; this.now = null; const { camera, world, audio } = this.game;
     if (now.take) { const v = this.current(now, now.take); camera.rest(vector(v.eye), vector(v.look), v.lens); camera.view(null); }
     if (this.lamp) { world.atmosphere.removeLight(this.lamp); this.lamp = null; }
@@ -106,8 +110,17 @@ export class Director {
   }
   /** Drops everything, because another game is being loaded. */
   clear(): void { this.endOpening(); this.end(); }
+  /** A picture is never worth more than the game. If filming fails, the scene goes on without it, and the camera returns to Kael. */
+  private safely(work: () => void): void {
+    try { work(); } catch (problem) {
+      console.error('A scene could not be filmed, so the game goes on without the pictures.', problem);
+      const { camera, world, audio } = this.game, o = this.opening; this.now = this.opening = null; if (this.lamp) { world.atmosphere.removeLight(this.lamp); this.lamp = null; }
+      camera.view(null); world.atmosphere.mood = null; audio.moment(null); this.root.className = 'directed'; o?.done();
+    }
+  }
 
-  update(dt: number): void {
+  update(dt: number): void { this.safely(() => this.advance(dt)); }
+  private advance(dt: number): void {
     const g = this.game, o = this.opening;
     if (o) {
       o.time += dt; const p = g.player, stick = g.input.stick;
