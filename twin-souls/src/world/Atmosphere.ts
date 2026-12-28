@@ -309,9 +309,7 @@ export class Atmosphere {
     this.sunshine = byDay ? clamp(this.sun.intensity / 6) : this.sun.intensity / 40;
 
     this.scene.environmentIntensity = l.around; this.scene.fogDensity = l.fog; set(this.scene.fogColor, l.fogColour); tellMist(this.scene, sun.bearing, Math.max(sun.height, 0), l.glow * (1 - this.depth));
-    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1);
-    // Every change of exposure makes Babylon look at every mesh again, so the slow drift of the day is taken in steps too small to see.
-    const e = l.exposure * (1 - this.dimmed) * this.tone.light, film = this.pipeline?.imageProcessing; if (film && Math.abs(film.exposure - e) > 0.002) film.exposure = e;
+    const f = this.scene.fogColor; this.scene.clearColor.set(f.r, f.g, f.b, 1); if (this.pipeline) this.pipeline.imageProcessing.exposure = l.exposure * (1 - this.dimmed) * this.tone.light;
 
     // The photographed light comes from one sunset. Turning it follows the sun, and tinting it suits it to the hour.
     const around = this.scene.environmentTexture as CubeTexture; around.rotationY = (PHOTO_SUN - sun.bearing) * Math.PI / 180 + 0.0001;
