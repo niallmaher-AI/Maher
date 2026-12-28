@@ -17,10 +17,12 @@ import { Clock } from '../game/Clock';
 import type { Game } from '../game/Game';
 import { InputManager } from '../game/InputManager';
 import { controls } from '../game/Controls';
+import { Trouble } from '../game/Trouble';
 import type { CharacterModel } from '../player/CharacterModel';
 import { createCharacter, type PersonModel } from '../player/PersonModel';
 import { PlayerController } from '../player/PlayerController';
 import { BuildUI } from '../ui/BuildUI';
+import { el } from '../ui/dom';
 import { TEXT_SIZES, type Settings } from '../ui/PauseMenu';
 import { Actor } from '../world/Actor';
 import { Atmosphere } from '../world/Atmosphere';
@@ -55,7 +57,7 @@ export class CoopGame {
   readonly scene: Scene;
   readonly clock = new Clock();
   readonly audio = new AudioManager();
-  readonly input: InputManager;
+  readonly input: InputManager; private readonly trouble = new Trouble();
   readonly camera: CameraManager;
   readonly line = new Line();
   readonly settings: Settings = { sensitivity: 1, invertY: false, volume: 0.7, music: true, musicVolume: 0.5, natureVolume: 0.5, sprint: false, quality: 'auto', look: 3, difficulty: 'normal', timingHelp: 'off', timingSound: true, textSize: 1, plainText: false, shake: true, marker: true };
@@ -337,7 +339,16 @@ export class CoopGame {
 
   // --- The loop ----------------------------------------------------------------------------
 
-  start(): void { void this.line.start(); this.engine.runRenderLoop(() => { const real = this.engine.getDeltaTime() / 1000; this.update(Math.min(0.05, real)); this.audio.tick(); this.scene.render(); this.watchSpeed(real); }); }
+  start(): void { void this.line.start(); this.engine.runRenderLoop(() => this.frame(this.engine.getDeltaTime() / 1000)); }
+  /** One picture. Babylon stops for good if anything fails in here. The host holds the night, so a page that cannot go on only has to be opened again. */
+  private frame(real: number): void {
+    try { this.update(Math.min(0.05, real)); this.audio.tick(); this.scene.render(); this.watchSpeed(real); this.trouble.goodFrame(); }
+    catch (error) {
+      this.input.endFrame(); const words = this.trouble.report('while drawing', error); if (words) console.error(words, error);
+      if (!this.trouble.badFrame() || document.querySelector('.loading.fault')) return;
+      document.exitPointerLock?.(); document.body.append(el('div', { class: 'loading fault' }, el('p', { text: 'This page met a fault. Nothing is lost: the host keeps the night, and your friend can wait for you.' }), el('button', { text: 'Come back in', onclick: () => location.reload() })));
+    }
+  }
   /** If a computer cannot keep up, its own graphics step down. The friend's stay as they are. */
   private auto = new AutoQuality();
   private watchSpeed(seconds: number): void {
