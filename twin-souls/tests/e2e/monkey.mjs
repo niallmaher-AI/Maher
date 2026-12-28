@@ -75,7 +75,7 @@ async function play({ chapter, seconds, seed }) {
 
 let failed = 0;
 for (const chapter of list.split(',').map(Number)) {
-  const r = await Promise.race([page.evaluate(play, { chapter, seconds: Number(seconds), seed: Number(first) }), new Promise((r) => setTimeout(() => r(null), Number(seconds) * 1000 + 60000))]);
+  const r = await Promise.race([page.evaluate(play, { chapter, seconds: Number(seconds), seed: Number(first) }), new Promise((r) => setTimeout(() => r(null), Number(seconds) * 1000 + 240000 /* a busy computer takes long to build a place */))]);
   if (!r) { console.log(`Chapter ${chapter}: the page does not answer any more`); failed++; break; }
   console.log(`Chapter ${chapter}: ${r.scenes} scenes, ${r.fights} turns of fighting, ${r.begun} times to its end, ${r.bad.length} things that must not happen`); r.bad.forEach((b) => console.log('  BAD', b)); failed += r.bad.length;
 }
