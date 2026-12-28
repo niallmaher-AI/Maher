@@ -27,6 +27,20 @@ await ev(() => {
   window.draw = g.scene.render.bind(g.scene); g.scene.render = () => {};
 });
 
+// --- Going round, first of all, while no place has been visited yet ---
+const twice = await ev(async () => {
+  // Everything that belongs to a chapter's place is there again the second time, although the place was taken down in between. One light, over the march of the dead, is kept for good.
+  const seen = async (n) => {
+    game.startChapter(n, false); game.director.clear(); await frame(3); const out = { lights: game.world.atmosphere.sources.length };
+    for (const land of ['mountain', 'city', 'older', 'camp', 'archive', 'moor', 'quiet', 'fallen', 'last']) for (const m of game.world[land]?.root.getChildMeshes() ?? []) { const name = `${land} ${m.name.replace(/[\d:]+/g, '#')}`; out[name] = (out[name] ?? 0) + 1; }
+    return out;
+  };
+  const first = {}, differs = {}; for (let n = 1; n <= 10; n++) first[n] = await seen(n);
+  for (let n = 1; n <= 10; n++) { const again = await seen(n), bad = [...new Set([...Object.keys(first[n]), ...Object.keys(again)])].filter((k) => Math.abs((first[n][k] ?? 0) - (again[k] ?? 0)) > (k === 'lights' ? 1 : 0)).map((k) => `${k} ${first[n][k] ?? 0} > ${again[k] ?? 0}`); if (bad.length) differs[n] = bad.slice(0, 12); }
+  return differs;
+});
+check('Everything in all ten chapters is there again on a second visit', !Object.keys(twice).length, twice);
+
 // --- The loop ---
 const loop = await ev(async () => {
   game.startChapter(2, false); let n = 0; const old = game.camera.update.bind(game.camera); game.camera.update = (...a) => { if (++n === 3) throw new Error('broken on purpose, once'); old(...a); };
@@ -75,6 +89,12 @@ const damaged = await ev(() => { const k = 'twin-souls.chapter-two.v1'; localSto
 check('A damaged save is replaced by the copy before it', damaged !== null, damaged);
 const nowhere = await ev(async () => { game.startChapter(2, false); game.player.x = NaN; await frame(2); const save = JSON.parse(localStorage.getItem('twin-souls.chapter-two.v1')); return { at: Number.isFinite(game.player.x), saved: Number.isFinite(save.player.x), walks: await walks() }; });
 check('A place that is not a number is mended, and never saved', nowhere.at && nowhere.saved && nowhere.walks, nowhere);
+
+// --- One place after another ---
+const statue = await ev(async () => { game.startChapter(10, false); const d = structuredClone(game.state.data); d.visiting = 9; d.flags.fk_held = true; game.begin(d); await frame(3); return game.cityLife.kings.map((k) => k.model.root.isEnabled()); });
+check('On a visit, a statue that has left its place is still away', statue.join() === 'true,true,true,false', statue);
+const picture = await ev(async () => { game.startChapter(5, false); for (let i = 0; i < 80 && !game.director.opens; i++) await D.advance(0.1); await D.advance(1.5); const opened = game.director.opens; game.startNew(); await D.advance(3); return { opened, mode: game.state.mode, talk: !!document.querySelector('.dialogue.on') }; });
+check('A new game, begun during the first picture of another chapter, is not troubled by it', picture.opened && picture.mode === 'explore' && !picture.talk, picture);
 
 // --- The graphics card ---
 const card = await ev(async () => {

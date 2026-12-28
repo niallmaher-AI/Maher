@@ -27,9 +27,10 @@ export class MountainLife {
   reset(): void {
     if (!this.here) return;
     const { atmosphere, mountain } = this.game.world;
-    if (!this.lights.length) {
+    if (!this.lights.length || this.lights[0].isDisposed()) { // The mountain is taken down while Kael is somewhere else.
+      this.lights = [];
       for (let i = 0; i < RANKS * 2; i++) this.lights.push(atmosphere.addFlame(0, 0, 0, 0.3, mountain!.root, false).mesh);
-      this.glow = atmosphere.addLight(0, 0, 0, EMBER, 8, 12);
+      this.glow ??= atmosphere.addLight(0, 0, 0, EMBER, 8, 12);
     }
     // Whoever still has the gorge to cross finds the bridge ready to choose when they start building.
     if (!this.game.state.has('m_crossed')) { this.game.build.page = 1; this.game.build.tool = 'bridge'; }

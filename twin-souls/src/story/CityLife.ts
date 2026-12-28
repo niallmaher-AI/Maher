@@ -30,7 +30,7 @@ const COME = 0.7, STROKED = 3.9;
 export class CityLife {
   cat: Cat | null = null;
   private kings: Actor[] = [];
-  private hearth: { light: { enabled: boolean } | null; mesh: { isVisible: boolean } } | null = null;
+  private hearth: ReturnType<Game['world']['atmosphere']['addFlame']> | null = null;
   /** The height of the water in each pound, and of the barge, as they are drawn. */
   private levels = [0, 0, 0];
   private bargeAt = deckAt(1);
@@ -69,18 +69,21 @@ export class CityLife {
     if (!this.cat) { this.cat = new Cat(g.scene, ...CAT_HOME); g.world.atmosphere.castShadow(this.cat.meshes.filter((m) => m.name !== 'catWhisker')); }
     this.trail = []; this.catStuck = 0; this.sniffed = ''; this.guide = null; this.told = {}; this.mewIn = 3; this.renaming = false; this.petting = this.slipping = null; this.cat.scared = false;
     if (!this.here) { this.bringCat(); return; }
-    if (!this.kings.length || this.kings[0].model.root.isDisposed()) { // The city is taken down while Kael is somewhere else.
-      const { root } = g.world.city!;
-      this.kings = STATUES.map((at) => { const a = g.story.person('king', at.x, PLINTH_TOP, at.z, 0); a.model.root.parent = root; return a; });
-      this.hearth = g.world.atmosphere.addFlame(HEARTH[0], HEARTH[1], HEARTH[2], 0.55, root);
-    }
+    this.setStatues(); if (g.chapter === 3) this.hideKing(3, false);
     this.bank = g.player.z > (CANAL.south + CANAL.north) / 2 ? 'north' : 'south';
     this.levels = this.marks.map(waterAt); this.bargeAt = this.bargeGoal; this.well = this.wellGoal; this.setWater();
     readKings(s.data.flags.kings).forEach((k, i) => this.kings[i].place(STATUES[i].x, PLINTH_TOP, STATUES[i].z, k * Math.PI / 2));
     this.placeCat();
   }
+  /** The statues, and the fire in Kael's own hearth. They are made again if the city was taken down while Kael was somewhere else. */
+  private setStatues(): void {
+    const g = this.game, city = g.world.city; if (!city || (this.kings.length && !this.kings[0].model.root.isDisposed())) return;
+    if (this.hearth) g.world.atmosphere.removeFlame(this.hearth);
+    this.kings = STATUES.map((at) => { const a = g.story.person('king', at.x, PLINTH_TOP, at.z, 0); a.model.root.parent = city.root; return a; });
+    this.hearth = g.world.atmosphere.addFlame(HEARTH[0], HEARTH[1], HEARTH[2], 0.55, city.root);
+  }
   /** In Chapter Nine the last of the four gets down. */
-  hideKing(i: number, gone: boolean): void { this.kings[i]?.model.root.setEnabled(!gone); }
+  hideKing(i: number, gone: boolean): void { this.setStatues(); this.kings[i]?.model.root.setEnabled(!gone); }
   private placeCat(): void {
     const c = this.cat!, s = this.game.state; c.speed = 0;
     if (!s.has('cat_fate')) { c.place(CX + 28.4, -1.47, -19.66, 3.5); c.resting = true; }
