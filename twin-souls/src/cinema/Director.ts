@@ -109,7 +109,7 @@ export class Director {
     world.atmosphere.mood = null; audio.moment(null); this.root.className = 'directed';
   }
   /** Drops everything, because another game is being loaded. */
-  clear(): void { this.endOpening(); this.end(); }
+  clear(): void { if (this.opening) this.opening.done = () => {}; this.endOpening(); this.end(); } // A conversation that waits for the first picture belongs to the old game, and must not begin in the new one.
   /** A picture is never worth more than the game. If filming fails, the scene goes on without it, and the camera returns to Kael. */
   private safely(work: () => void): void {
     try { work(); } catch (problem) {
